@@ -12,6 +12,7 @@ import { NetsmartzLogo } from '@/components/shared/BrandLockup';
 import OrbStage from '@/components/landing/OrbStage';
 import { cn } from '@/lib/utils';
 import { homePath } from '@/lib/rbac';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import { CodeInput, codeError } from '@/components/auth/MfaParts';
 
 // "Remember me" keeps the email address on this device so the field is filled
@@ -308,8 +309,25 @@ export default function LoginPage() {
                 )}
               </button>
             </form>
-            <p className="mt-6 text-center text-sm text-[var(--l-muted)]">
+            {isSupabaseConfigured() && (
+              <p className="mt-6 text-center text-sm text-[var(--l-muted)]">
+                <Link to="/login/code" data-testid="login-email-code-link"
+                  className="font-semibold text-[var(--l-link)] underline underline-offset-4 transition-colors hover:text-[var(--l-ink)]">
+                  Sign in with an email code
+                </Link>
+              </p>
+            )}
+            <p className="mt-3 text-center text-sm text-[var(--l-muted)]">
               New to NVIP?{' '}
+              {isSupabaseConfigured() && (
+                <>
+                  <Link to="/signup" data-testid="login-signup-link"
+                    className="font-semibold text-[var(--l-link)] underline underline-offset-4 transition-colors hover:text-[var(--l-ink)]">
+                    Create an account
+                  </Link>
+                  {' · '}
+                </>
+              )}
               <Link to="/request-demo" className="font-semibold text-[var(--l-link)] underline underline-offset-4 transition-colors hover:text-[var(--l-ink)]">
                 Book a demo
               </Link>

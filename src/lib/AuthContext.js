@@ -1,7 +1,9 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import {
-  authLogin, authLoginMfa, authLogout, authRegister, changePassword as changePasswordRequest, getMe, verifyMfaEnrollment,
+  authLogin, authLoginMfa, authLogout, authRegister, changePassword as changePasswordRequest, getMe, supabaseRegister,
+  supabaseSession, verifyMfaEnrollment,
 } from '@/lib/api';
+import { signOutSupabase } from '@/lib/supabase';
 import { creatableRoles as creatableRolesOf, hasPermission } from '@/lib/rbac';
 
 const AuthContext = createContext(null);
@@ -73,6 +75,8 @@ export function AuthProvider({ children }) {
     setToken(null);
     setUser(null);
     setRequiredAction(null);
+    // An email-code user also has a Supabase session; end it so the next sign-in asks for a new code.
+    signOutSupabase();
   }, []);
 
   const refreshMe = useCallback(async () => {
@@ -147,6 +151,13 @@ export function AuthProvider({ children }) {
     return startSession(r.data);
   };
 
+  /** Email-code sign-in: exchange a verified Supabase access token for an NVIP session. */
+  const signInWithEmailCode = async (supabaseToken) => startSession((await supabaseSession(supabaseToken)).data);
+
+  /** Email-code sign-up: create the workspace and its first admin, then start the NVIP session (idempotent). */
+  const registerWithEmailCode = async (supabaseToken, { fullName, companyName, timezone }) => startSession(
+    (await supabaseRegister(supabaseToken, { full_name: fullName, company_name: companyName, timezone })).data);
+
   /** Second step: the challenge from `login` and a code or one recovery code. */
   const completeMfaLogin = async (mfaToken, codes) => {
     const r = await authLoginMfa(mfaToken, codes);
@@ -179,7 +190,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={{
       user, token, loading, login, completeMfaLogin, completeMfaEnrollment, register, logout, hasRole, can, refreshMe,
-      changePassword,
+      changePassword, signInWithEmailCode, registerWithEmailCode,
       role: user?.role || null,
       creatableRoles: creatableRolesOf(user),
       requiredAction,

@@ -26,6 +26,7 @@ import AgentDetail from "@/pages/public/AgentDetail";
 import PricingPage from "@/pages/public/Pricing";
 import HowItWorks from "@/pages/public/HowItWorks";
 import RequestAccess from "@/pages/public/RequestAccess";
+import EmailCodeAuth from "@/pages/public/EmailCodeAuth";
 import { NextThemesBridge } from "@/context/ThemeContext";
 import MarketplaceListingsPage from "@/pages/MarketplaceListings";
 import MarketplaceDetailsPage from "@/pages/MarketplaceDetails";
@@ -279,6 +280,9 @@ function App() {
             <Route path="/how-it-works" element={<HowItWorks />} />
             <Route path="/request-demo" element={<RequestAccess kind="demo" />} />
             <Route path="/request-quote" element={<RequestAccess kind="quote" />} />
+            {/* Email-code sign-up and sign-in (Supabase proves the email; the backend issues the NVIP session). */}
+            <Route path="/signup" element={<EmailCodeAuth mode="signup" />} />
+            <Route path="/login/code" element={<EmailCodeAuth mode="signin" />} />
           </Route>
           {/* predev's mock sign-in is replaced by the real one. */}
           <Route path="/signin" element={<Navigate to="/login" replace />} />

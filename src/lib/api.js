@@ -42,6 +42,8 @@ const isValidToken = (token) => Boolean(token) && token !== 'undefined' && token
 
 const _addAuthInterceptor = (instance) => {
   instance.interceptors.request.use((config) => {
+    // A token given for this one request (logout, the Supabase sign-in exchange) is sent as given.
+    if (config._explicitToken) return config;
     const token = localStorage.getItem('estateops_token');
     // Only login is anonymous; creating a user (/auth/register) needs the creator's token.
     const isLogin = config.url?.includes('/auth/login');
@@ -99,6 +101,18 @@ export const authLoginMfa = (mfaToken, { code, recoveryCode } = {}) => authApi.p
 // Sent with the token being signed out explicitly: the stored copy is removed at the same moment.
 export const authLogout = (token) => authApi.post('/api/auth/logout', null,
   { headers: { Authorization: `Bearer ${token}` }, _explicitToken: true });
+// Email-code sign-up / sign-in: the Supabase access token is exchanged for an NVIP session (see lib/supabase.js).
+// register: { full_name, company_name, timezone } creates the workspace and its first admin (idempotent).
+export const supabaseRegister = (supabaseToken, body) => authApi.post('/api/auth/supabase/register', body,
+  { headers: { Authorization: `Bearer ${supabaseToken}` }, _explicitToken: true });
+export const supabaseSession = (supabaseToken) => authApi.post('/api/auth/supabase/session', null,
+  { headers: { Authorization: `Bearer ${supabaseToken}` }, _explicitToken: true });
+// The server's code and message from a { detail: { code, message } } refusal (or a plain detail string).
+export const errorDetail = (error) => {
+  const detail = error?.response?.data?.detail;
+  if (detail && typeof detail === 'object') return { code: detail.code || null, message: detail.message || null };
+  return { code: null, message: typeof detail === 'string' ? detail : null };
+};
 export const getMfaStatus = () => authApi.get('/api/auth/mfa');
 export const startMfaEnrollment = () => authApi.post('/api/auth/mfa/enroll');
 export const verifyMfaEnrollment = (code) => authApi.post('/api/auth/mfa/enroll/verify', { code });
