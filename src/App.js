@@ -43,6 +43,7 @@ import KnowledgeBasePage from "@/pages/KnowledgeBase";
 import ProspectingPage from "@/pages/Prospecting";
 import ConversionWorkspace from "@/pages/ConversionWorkspace";
 import BillingPage from "@/pages/Billing";
+import BookDemoPage from "@/pages/BookDemo";
 import StrategistPage from "@/pages/Strategist";
 import ForbiddenPage from "@/pages/Forbidden";
 import UsersAdminPage from "@/pages/admin/Users";
@@ -101,7 +102,7 @@ function SmartRoot() {
 // Pages that get the persistent left Sidebar instead of the TopBar. Everything
 // else in AppShell keeps the TopBar exactly as before.
 const SIDEBAR_SECTION_PATHS = ['/dashboard', '/prospecting', '/conversion', '/strategist', '/inbox', '/catalog', '/meetings', '/settings',
-  '/operations', '/leads', '/billing', '/reports', '/agents'];
+  '/operations', '/leads', '/billing', '/reports', '/agents', '/book-demo'];
 
 function AppShell() {
   const { user, token, loading } = useAuth();
@@ -145,6 +146,8 @@ function AppShell() {
       <Route path="/prospecting" element={<ModeRedirect instancesTo="/prospects"><ProspectingPage /></ModeRedirect>} />
       <Route path="/conversion" element={<ConversionWorkspace />} />
       <Route path="/billing" element={<ProtectedRoute roles={['tenant_admin']}><BillingPage /></ProtectedRoute>} />
+      {/* Book a Demo: the Tenant Admin asks NVIP's AI Receptionist to call, then follows the request and the demo. */}
+      <Route path="/book-demo" element={<ProtectedRoute roles={['tenant_admin']}><BookDemoPage /></ProtectedRoute>} />
       <Route path="/strategist" element={<StrategistPage />} />
       {/* The SDR Campaigns pages are hidden for now; Voice Campaigns is the campaign page. */}
       <Route path="/campaigns/*" element={<OldCampaignRouteRedirect />} />
