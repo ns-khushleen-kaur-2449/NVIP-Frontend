@@ -340,9 +340,15 @@ export default function CandidateProfile() {
       <BackLink />
       <CandidateHeader candidate={candidate} stage={stage} busy={busy} />
 
+      {/* Where the candidate is in the process, right under their name and across the page. */}
+      {pipeline ? (
+        <PipelineCard pipeline={pipeline} canManage={canManage} busy={acting} error={actionError}
+          onAdvance={advance} onDecide={decide} />
+      ) : <SkeletonRows rows={2} label="Loading the pipeline" />}
+
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
-          {/* Read the resume first, then its scores, then where the candidate is and moving them on. */}
+          {/* Read the resume first, then its scores, then calling the candidate. */}
           {resume !== undefined && (
             <ResumePanel resume={resume} canManage={canManage} onUpload={() => setUploading(true)} />
           )}
@@ -359,11 +365,6 @@ export default function CandidateProfile() {
                   resumeFailed={resumeFailed} onReplace={() => setUploading(true)} onRebuild={rebuild} />
               ))}
           </section>
-
-          {pipeline ? (
-            <PipelineCard pipeline={pipeline} canManage={canManage} busy={acting} error={actionError}
-              onAdvance={advance} onDecide={decide} />
-          ) : <SkeletonRows rows={2} label="Loading the pipeline" />}
 
           {canCall && !isFinalStage(candidate.stage) && (
             <CallCandidate request={(key) => callHiringCandidate(candidateId, key)} name={candidateName(candidate)}
