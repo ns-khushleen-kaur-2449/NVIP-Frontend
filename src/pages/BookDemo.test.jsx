@@ -250,6 +250,68 @@ describe('Book a Demo page', () => {
   });
 });
 
+describe('call transcripts', () => {
+  const ended = { status: 'ended', outcome: 'answered', attempt_number: 1, attempts: 1, duration_seconds: 120 };
+  const call = (overrides = {}) => ({ ...ended, started_at: NOW, ended_at: NOW, transcript: null, summary: null, ...overrides });
+
+  it('shows the Receptionist call transcript of a request only when asked', async () => {
+    respond({ requests: [request({ status: 'booked', receptionist_call: ended, call_duration_seconds: 120 })] });
+    api.getDemoRequestTranscript.mockResolvedValue({ data: { calls: [call({
+      transcript: 'AI: Hello, this is the NVIP AI receptionist.\nUser: Book the Outbound SDR demo.', summary: 'Booked a demo.' })] } });
+    renderPage();
+    const row = await screen.findByTestId(`request-${request().id}`);
+    expect(api.getDemoRequestTranscript).not.toHaveBeenCalled();
+    fireEvent.click(within(row).getByRole('button', { name: 'Show transcript' }));
+    expect(await within(row).findByText(/Book the Outbound SDR demo/)).toBeInTheDocument();
+    expect(within(row).getByText('Booked a demo.')).toBeInTheDocument();
+    expect(api.getDemoRequestTranscript).toHaveBeenCalledWith(request().id);
+    fireEvent.click(within(row).getByRole('button', { name: 'Hide transcript' }));
+    expect(within(row).queryByText(/Book the Outbound SDR demo/)).not.toBeInTheDocument();
+  });
+
+  it('offers no transcript while the call is not over', async () => {
+    respond({ requests: [request({ status: 'calling', receptionist_call: { status: 'live', attempt_number: 1, attempts: 1 } })] });
+    renderPage();
+    const row = await screen.findByTestId(`request-${request().id}`);
+    expect(within(row).queryByRole('button', { name: 'Show transcript' })).not.toBeInTheDocument();
+  });
+
+  it('shows the demo call transcript of a booking', async () => {
+    respond({ bookings: [booking({ status: 'completed', demo_call: ended, call_duration_seconds: 720, cancellable: false })] });
+    api.getDemoBookingTranscript.mockResolvedValue({ data: { calls: [call({ transcript: "AI: Hi, I'm the Outbound SDR agent." })] } });
+    renderPage();
+    const row = await screen.findByTestId(`booking-${booking().id}`);
+    fireEvent.click(within(row).getByRole('button', { name: 'Show transcript' }));
+    expect(await within(row).findByText("AI: Hi, I'm the Outbound SDR agent.")).toBeInTheDocument();
+    expect(api.getDemoBookingTranscript).toHaveBeenCalledWith(booking().id);
+  });
+
+  it('says so when no transcript has arrived yet', async () => {
+    respond({ requests: [request({ status: 'ended_no_booking', receptionist_call: ended })] });
+    api.getDemoRequestTranscript.mockResolvedValue({ data: { calls: [call()] } });
+    renderPage();
+    const row = await screen.findByTestId(`request-${request().id}`);
+    fireEvent.click(within(row).getByRole('button', { name: 'Show transcript' }));
+    expect(await within(row).findByText('No transcript for this call yet.')).toBeInTheDocument();
+  });
+
+  it('labels each call when there were several, and retries a failed load', async () => {
+    respond({ requests: [request({ status: 'booked', receptionist_call: { ...ended, attempt_number: 2, attempts: 2 } })] });
+    api.getDemoRequestTranscript.mockRejectedValueOnce(new Error('down'));
+    renderPage();
+    const row = await screen.findByTestId(`request-${request().id}`);
+    fireEvent.click(within(row).getByRole('button', { name: 'Show transcript' }));
+    expect(await within(row).findByRole('alert')).toHaveTextContent('The transcript could not be loaded.');
+    api.getDemoRequestTranscript.mockResolvedValueOnce({ data: { calls: [
+      call({ attempt_number: 1, attempts: 2, outcome: 'no_answer', transcript: null }),
+      call({ attempt_number: 2, attempts: 2, transcript: 'AI: Second try.' }),
+    ] } });
+    fireEvent.click(within(row).getByRole('button', { name: 'Try again' }));
+    expect(await within(row).findByText('AI: Second try.')).toBeInTheDocument();
+    expect(within(row).getByText(/Call 2/)).toBeInTheDocument();
+  });
+});
+
 describe('Book a Demo in the navigation', () => {
   it('is offered to the Tenant Admin only', () => {
     api.getBillingSubscription.mockResolvedValue({ data: { plan: 'free', plan_name: 'Free' } });

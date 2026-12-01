@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarPlus, PhoneCall } from 'lucide-react';
 import {
-  cancelDemoBooking, cancelDemoRequest, createDemoRequest, getDemoBookings, getDemoRequests,
+  cancelDemoBooking, cancelDemoRequest, createDemoRequest, getDemoBookingTranscript, getDemoBookings,
+  getDemoRequestTranscript, getDemoRequests,
 } from '@/lib/api';
+import DemoTranscript from '@/components/demos/DemoTranscript';
 import { useAuth } from '@/lib/AuthContext';
 import { errorMessage } from '@/hooks/useApiAction';
 import ConfirmDialog from '@/components/ops/ConfirmDialog';
@@ -210,6 +212,9 @@ function RequestsTable({ rows }) {
               {row.call_duration_seconds !== null && row.call_duration_seconds !== undefined && (
                 <p className="mt-1 text-xs text-muted-foreground">{formatDuration(row.call_duration_seconds)}</p>
               )}
+              {row.receptionist_call?.status === 'ended' && (
+                <DemoTranscript load={() => getDemoRequestTranscript(row.id)} />
+              )}
             </td>
             <td className="px-4 py-3">{formatWhen(row.created_at)}</td>
             <td className="px-4 py-3">{formatWhen(row.updated_at)}</td>
@@ -266,6 +271,9 @@ function BookingsTable({ rows, onCancel }) {
               <CallBadge call={row.demo_call} empty={row.status === 'booked' ? 'Scheduled' : '—'} />
               {row.status === 'booked' && row.next_attempt_at && row.demo_call?.status === 'ended' && (
                 <p className="mt-1 text-xs text-muted-foreground">Next try {formatWhen(row.next_attempt_at, row.timezone)}</p>
+              )}
+              {row.demo_call?.status === 'ended' && (
+                <DemoTranscript load={() => getDemoBookingTranscript(row.id)} />
               )}
             </td>
             <td className="px-4 py-3">{row.status === 'completed' ? formatDuration(row.call_duration_seconds) : '—'}</td>

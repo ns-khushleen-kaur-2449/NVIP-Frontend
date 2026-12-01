@@ -991,6 +991,9 @@ export const cancelDemoRequest = (id) => api.post(`/api/v1/demo-requests/${id}/c
 export const getDemoBookings = (params) => api.get('/api/v1/demo-bookings', { params });
 export const getDemoBooking = (id) => api.get(`/api/v1/demo-bookings/${id}`);
 export const cancelDemoBooking = (id) => api.post(`/api/v1/demo-bookings/${id}/cancel`);
+// The tenant's own calls with their transcripts: the Receptionist's (request) and the demo's (booking).
+export const getDemoRequestTranscript = (id) => api.get(`/api/v1/demo-requests/${id}/transcript`);
+export const getDemoBookingTranscript = (id) => api.get(`/api/v1/demo-bookings/${id}/transcript`);
 export const getBillingSubscription = () => api.get('/api/v1/billing/subscription');
 export const syncBillingSubscription = () => api.post('/api/v1/billing/sync');
 export const getBillingInvoices = () => api.get('/api/v1/billing/invoices');
