@@ -134,6 +134,26 @@ export const listTeams = () => api.get('/api/teams');
 export const listTenants = () => api.get('/api/admin/tenants/all');
 export const listAdminTenants = (params) => api.get('/api/admin/tenants', { params });
 export const createTenantWithAdmin = (data) => api.post('/api/admin/tenants/with-admin', data);
+// The setup wizard: create the tenant (its progress recorded), read and save where the wizard is.
+export const createTenant = (data) => api.post('/api/admin/tenants', data);
+export const getTenantOnboarding = (id) => api.get(`/api/admin/tenants/${id}/onboarding`);
+export const saveTenantOnboarding = (id, step, completed) => api.put(`/api/admin/tenants/${id}/onboarding`, { step, completed });
+// Readiness: one tenant's items, or {blocking, recommended} counts for a page of tenants (at most 100).
+export const getTenantReadiness = (id) => api.get(`/api/admin/tenants/${id}/readiness`);
+export const getTenantsReadiness = (ids) => api.get('/api/admin/tenants/readiness',
+  { params: new URLSearchParams(ids.map((id) => ['tenant_id', id])) });
+// Invite links (no email: the link is shown once to copy and share by hand).
+export const createInvitation = (data) => api.post('/api/v1/invitations', data);
+export const listInvitations = () => api.get('/api/v1/invitations');
+export const resendInvitation = (id) => api.post(`/api/v1/invitations/${id}/resend`);
+export const revokeInvitation = (id) => api.post(`/api/v1/invitations/${id}/revoke`);
+export const createTenantInvitation = (tenantId, data) => api.post(`/api/admin/tenants/${tenantId}/invitations`, data);
+export const listTenantInvitations = (tenantId) => api.get(`/api/admin/tenants/${tenantId}/invitations`);
+export const resendTenantInvitation = (tenantId, id) => api.post(`/api/admin/tenants/${tenantId}/invitations/${id}/resend`);
+export const revokeTenantInvitation = (tenantId, id) => api.post(`/api/admin/tenants/${tenantId}/invitations/${id}/revoke`);
+// Public (no sign-in): the invite page.
+export const getInvitation = (token) => api.get(`/api/v1/invitations/${encodeURIComponent(token)}`);
+export const acceptInvitation = (token, password) => api.post(`/api/v1/invitations/${encodeURIComponent(token)}/accept`, { password });
 // A reason is required; it is kept in the admin audit trail.
 export const suspendTenant = (id, reason) => api.post(`/api/admin/tenants/${id}/suspend`, { reason });
 export const activateTenant = (id, reason) => api.post(`/api/admin/tenants/${id}/activate`, { reason });
@@ -141,6 +161,8 @@ export const initiateTenantOffboarding = (id, reason) => api.post(`/api/admin/te
 export const cancelTenantOffboarding = (id, reason) => api.post(`/api/admin/tenants/${id}/offboarding/cancel`, { reason });
 // Grant (true) or revoke (false) a tenant's Apollo Preview access → the tenant, with apollo_access_enabled.
 export const setTenantApolloAccess = (id, enabled, reason) => api.put(`/api/admin/tenants/${id}/apollo-access`, { enabled, reason });
+// Super Admin: the tenant's default timezone (IANA id), with a reason (step-up, audited). 400 for an unknown name.
+export const setTenantTimezone = (id, defaultTimezone, reason) => api.put(`/api/admin/tenants/${id}/timezone`, { default_timezone: defaultTimezone, reason });
 // Super Admin only: the Vapi phone numbers a tenant may attach to its assistants (nothing is sent to Vapi).
 export const listTenantPhoneNumbers = (tenantId) => api.get(`/api/admin/tenants/${tenantId}/phone-numbers`);
 export const addTenantPhoneNumber = (tenantId, data) => api.post(`/api/admin/tenants/${tenantId}/phone-numbers`, data);
@@ -163,6 +185,10 @@ export const getAgentCatalog = () => api.get('/api/v1/agents/catalog');
 // The tenant's business profile: Tenant Admins and Managers read, Tenant Admins replace it (PUT, every field).
 export const getBusinessProfile = () => api.get('/api/v1/business-profile');
 export const updateBusinessProfile = (profile) => api.put('/api/v1/business-profile', profile);
+// Tenant Admin: their own tenant's default timezone (audited). New campaigns default to it; existing ones keep theirs.
+export const updateOwnTenantTimezone = (defaultTimezone) => api.put('/api/v1/tenant-timezone', { default_timezone: defaultTimezone });
+// Every IANA timezone the API accepts: [{ id, label, offset_minutes, common }], common zones first.
+export const getTimezones = () => api.get('/api/v1/timezones');
 // The tenant's own phone numbers, read-only: [{ id, vapi_phone_number_id, phone_number (E.164 or null), label,
 // inbound_mode, assistant_name }].
 export const listOwnPhoneNumbers = () => api.get('/api/v1/phone-numbers');
@@ -175,7 +201,11 @@ export const setAgentAccess = (id, accessScope, tenantIds = []) =>
   api.put(`/api/v1/agents/${id}/access`, { access_scope: accessScope, tenant_ids: tenantIds });
 export const listAgentAssistants = (id) => api.get(`/api/v1/agents/${id}/assistants`);
 export const registerAgentAssistant = (id, data) => api.post(`/api/v1/agents/${id}/assistants`, data);
-export const removeAgentAssistant = (id, rowId) => api.delete(`/api/v1/agents/${id}/assistants/${rowId}`);
+// ``force`` deletes an assistant organisations are calling through; it needs a reason (409 assistant_in_use otherwise).
+export const removeAgentAssistant = (id, rowId, { force = false, reason } = {}) => api.delete(
+  `/api/v1/agents/${id}/assistants/${rowId}`, force ? { params: { force: true }, data: { reason } } : undefined);
+// Switch the agent to another Vapi assistant: every organisation on the agent moves to it.
+export const replaceAgentAssistant = (id, data) => api.put(`/api/v1/agents/${id}/assistant`, data);
 // Super Admin only: a shared assistant's versions. Import reads Vapi; publish and restore change the assistant in Vapi.
 const assistantVersions = (id, rowId) => `/api/v1/agents/${id}/assistants/${rowId}/versions`;
 export const listAgentAssistantVersions = (id, rowId) => api.get(assistantVersions(id, rowId));
@@ -187,6 +217,12 @@ export const rollbackAgentAssistantVersion = (id, rowId, n) => api.post(`${assis
 // Whether this server has the agent's code and can run it: { key, has_code, contract_version, ok, problems }.
 // A draft whose prompt and first message come from the agent type's pack template (SDR's two types); then check/publish.
 export const createAgentAssistantDraftFromTemplate = (id, rowId) => api.post(`${assistantVersions(id, rowId)}/from-template`);
+// The live platform tools this agent's shared assistant may attach by Vapi id (model.toolIds): its code pack's.
+export const listAgentAttachableTools = (id) => api.get(`/api/v1/agents/${id}/attachable-tools`);
+// The agent row's voices per language and gender (settings.voices); only that key changes, follows is kept.
+export const setAgentVoices = (id, voices) => api.put(`/api/v1/agents/${id}/voices`, { voices });
+// What the Assistant Builder would use per approved language and gender: a one-time prefill of the Voices dialog.
+export const getAgentBuilderVoices = () => api.get('/api/v1/agents/voices/builder-defaults');
 export const getAgentHealth = (id) => api.get(`/api/v1/agents/${id}/health`);
 
 // ── Agent instances: the tenant's configured agent per agent type, with versions ──
@@ -211,6 +247,13 @@ export const rebaseAgentInstanceDraft = (agentType, version) => api.post(`${inst
 // F-08: the call this agent would make with version `version_n` (default: open draft, else published), built by the
 // server's own call code. body: { version_n?, prospect_id?, sample_lead?: { first_name, company, timezone, notes } }.
 export const previewAgentInstance = (agentType, body = {}) => api.post(`${instancePath(agentType)}/preview`, body);
+// The outbound opening line in another language (sdr_outbound only; saves nothing; a translation can take ~5 s).
+// body: { language, current_opening_line? } -> { language, opening_line, source: "template" | "translated",
+// fallback_reason, current_is_default, variables, unknown_variables, tips: { target, en }, example }.
+export const suggestOpeningLine = (agentType, body) => api.post(`${instancePath(agentType)}/opening-line/suggest`, body);
+// -> { language, tips: { target, en }, example, template, allowed_variables, recommended_variables, max_length }.
+export const getOpeningLineGuide = (agentType, language) =>
+  api.get(`${instancePath(agentType)}/opening-line/guide`, { params: { language } });
 // A new draft copying an older version.
 export const restoreAgentInstanceVersion = (agentType, version) =>
   api.post(`${instancePath(agentType)}/versions/${version}/restore`);
@@ -225,8 +268,20 @@ export const listHiringJobs = (params) => api.get(`${HIRING}/jobs`, { params });
 export const getHiringJob = (id) => api.get(`${HIRING}/jobs/${id}`);
 export const createHiringJob = (data) => api.post(`${HIRING}/jobs`, data);
 export const updateHiringJob = (id, data) => api.patch(`${HIRING}/jobs/${id}`, data);
+// Intake questions: `[{ text, section_key }]` (section_key is one of the resume sections, or null for "the AI decides").
 export const replaceHiringQuestions = (id, questions) =>
-  api.put(`${HIRING}/jobs/${id}/questions`, { questions: questions.map((text) => ({ question_text: text })) });
+  api.put(`${HIRING}/jobs/${id}/questions`, {
+    questions: questions.map(({ text, section_key: sectionKey }) => ({ question_text: text, section_key: sectionKey || null })),
+  });
+// The AI writes up to `count` (1 to 15) screening questions from the job's description: `{ questions, requested }`.
+// A proposal only, nothing is saved. 422 no description (detail.code "jd_required"), 503 no AI set up, 502 AI failed.
+export const generateHiringScreeningQuestions = (id, count) =>
+  api.post(`${HIRING}/jobs/${id}/screening-questions/generate`, { count });
+// Audio-screening questions: `[{ text, source }]` with source "manual" or "ai". An empty list clears them.
+export const replaceHiringScreeningQuestions = (id, questions) =>
+  api.put(`${HIRING}/jobs/${id}/screening-questions`, {
+    questions: questions.map(({ text, source }) => ({ question_text: text, source: source || 'manual' })),
+  });
 export const listHiringCandidates = (params) => api.get(`${HIRING}/candidates`, { params });
 export const createHiringCandidate = (data) => api.post(`${HIRING}/candidates`, data);
 export const updateHiringCandidate = (id, data) => api.patch(`${HIRING}/candidates/${id}`, data);
@@ -235,6 +290,53 @@ export const getHiringBooking = (id) => api.get(`${HIRING}/bookings/${id}`);
 // The same idempotency_key again returns the first booking (200) instead of a second one.
 export const createHiringBooking = (data) => api.post(`${HIRING}/bookings`, data);
 export const getHiringCandidate = (id) => api.get(`${HIRING}/candidates/${id}`);
+// Resumes. Upload one or up to 30 (PDF or Word, 5 MB each) for a job: a candidate is made for each usable file and its
+// details are read and its resume scored in the background. `{ accepted, rejected, results: [{ filename, status,
+// candidate_id, code, message }] }`: a file that cannot be used is rejected by name and the rest go ahead.
+export const uploadHiringResumes = (jobId, files) => {
+  const form = new FormData();
+  form.append('job_id', jobId);
+  files.forEach((file) => form.append('files', file));
+  return api.post(`${HIRING}/resumes`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+};
+// Add or replace one candidate's uploaded resume (202: it is read and scored in the background).
+export const attachHiringResume = (candidateId, file) => {
+  const form = new FormData();
+  form.append('file', file);
+  return api.post(`${HIRING}/candidates/${candidateId}/resume`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+};
+export const getHiringResume = (candidateId) => api.get(`${HIRING}/candidates/${candidateId}/resume`);
+// The uploaded file itself, as a Blob to save.
+export const downloadHiringResume = (candidateId) =>
+  api.get(`${HIRING}/candidates/${candidateId}/resume/file`, { responseType: 'blob' });
+// Every score of a candidate: `[{ kind, status, score, reason, bullets, categories, weights, failure_message }]`.
+export const listHiringScores = (candidateId) => api.get(`${HIRING}/candidates/${candidateId}/scores`);
+// Score the uploaded resume again (the first try failed, or the job's description was added).
+export const retryHiringResumeScore = (candidateId) =>
+  api.post(`${HIRING}/candidates/${candidateId}/scores/resume/retry`);
+// Where a candidate is in the pipeline: `{ stage, stage_label, next_stage, next_label, can_advance, blockers, warnings,
+// decisions, intake_completed, history }`. Blockers stop advancing; warnings are shown and may be accepted.
+export const getHiringPipeline = (candidateId) => api.get(`${HIRING}/candidates/${candidateId}/pipeline`);
+// The resume the AI wrote from the intake call: `{ status, failure_message, sections, has_pdf }`; 404 until one exists.
+export const getHiringAiResume = (candidateId) => api.get(`${HIRING}/candidates/${candidateId}/ai-resume`);
+export const downloadHiringAiResume = (candidateId) =>
+  api.get(`${HIRING}/candidates/${candidateId}/ai-resume/file`, { responseType: 'blob' });
+// Write the AI resume and the call's scores again (the first try failed).
+export const rebuildHiringAiResume = (candidateId) => api.post(`${HIRING}/candidates/${candidateId}/ai-resume/rebuild`);
+// Every call to a candidate, newest first: result, answers, the questions it was placed with, `has_transcript` and
+// `has_recording`, and `booking_id` to read them through the booking's transcript and recording routes.
+export const listHiringCandidateCalls = (candidateId) => api.get(`${HIRING}/candidates/${candidateId}/calls`);
+// Move to the next round. `expectedStage` refuses the move if someone else already moved the candidate (a stale screen).
+export const advanceHiringCandidate = (candidateId, expectedStage, note) =>
+  api.post(`${HIRING}/candidates/${candidateId}/advance`, { expected_stage: expectedStage, note: note || null });
+// A person's final decision: "selected" (from the last round) or "rejected" (from any round).
+export const decideHiringCandidate = (candidateId, decision, expectedStage, note) =>
+  api.post(`${HIRING}/candidates/${candidateId}/decision`,
+    { decision, expected_stage: expectedStage, note: note || null });
+// Place the intake call for a candidate (a booking is made if there is none open). One key per click, kept only to retry
+// that click. 201 placed; 200 that key's call again; 202 sent but not confirmed; 409 refused (detail.code).
+export const callHiringCandidate = (candidateId, idempotencyKey) =>
+  api.post(`${HIRING}/candidates/${candidateId}/calls`, { round: 'intake', idempotency_key: idempotencyKey });
 // Place the booking's intake call. One key per click, kept only to retry that click: the same key never dials twice.
 // 201 placed; 200 that key's call again; 202 sent but not confirmed; 409 refused (detail.code); 502/503 not placed.
 export const startHiringCall = (bookingId, idempotencyKey) =>
@@ -251,11 +353,43 @@ export const getHiringCallRecording = (bookingId, callId) =>
 const REAL_ESTATE = '/api/v1/real_estate';
 export const listRealEstateCalls = (params) => api.get(`${REAL_ESTATE}/calls`, { params });
 export const getRealEstateCall = (id) => api.get(`${REAL_ESTATE}/calls/${id}`);
-// { lead_name, phone_number, knowledge_base?, idempotency_key }. One key per submit, kept only to retry that submit.
+// { lead_name, phone_number, idempotency_key }: the call uses the organisation's saved knowledge base (a
+// knowledge_base field would be this call's own instead). One key per submit, kept only to retry that submit.
 // 201 placed; 200 that key's call again; 202 sent but not confirmed; 409/422 refused (detail.code); 502/503 not placed.
 export const startRealEstateCall = (data) => api.post(`${REAL_ESTATE}/calls`, data);
+// The organisation's saved knowledge base: { knowledge_base, version, saved_at, last_used }; version is null until one
+// is saved, last_used is the latest call's to start from. Saving (real_estate.call) publishes a new version.
+export const getRealEstateKnowledgeBase = () => api.get(`${REAL_ESTATE}/knowledge-base`);
+export const saveRealEstateKnowledgeBase = (knowledgeBase) => api.put(`${REAL_ESTATE}/knowledge-base`,
+  { knowledge_base: knowledgeBase });
+// Every saved version, newest first: { version, knowledge_base, saved_at, saved_by, current, restored_from }.
+export const listRealEstateKnowledgeBaseVersions = () => api.get(`${REAL_ESTATE}/knowledge-base/versions`);
+// Calls use that saved version from now on, as it is (no new version). Answers like GET.
+export const applyRealEstateKnowledgeBaseVersion = (version) => api.post(`${REAL_ESTATE}/knowledge-base/versions/${version}/use`);
 export const getRealEstateCallTranscript = (callId) => api.get(`${REAL_ESTATE}/calls/${callId}/transcript`);
 export const getRealEstateCallRecording = (callId) => api.get(`${REAL_ESTATE}/calls/${callId}/recording`);
+// Bulk calls (backend app/agents/real_estate/bulk.py). The intents a row may give: [{ code, label, effect }], effect
+// call | skip | general. The template is an Excel file (Name, Phone, Intent, Project) to save.
+export const listRealEstateBulkIntents = () => api.get(`${REAL_ESTATE}/bulk/intents`);
+export const downloadRealEstateBulkTemplate = () => api.get(`${REAL_ESTATE}/bulk/template`, { responseType: 'blob' });
+// Check an .xlsx or .csv; nothing is saved or dialled. { rows: [{ row, lead_name, phone_number, intent, project,
+// state: call | skipped | problem, code, message, warning }], to_call, skipped, problems, warnings, free_slots, limit,
+// calling_hours: { open, message, opens_at }, blocked, knowledge_base_version, can_start }.
+export const previewRealEstateBulkFile = (file) => {
+  const form = new FormData();
+  form.append('file', file);
+  return api.post(`${REAL_ESTATE}/bulk/preview`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+};
+// { file_name, idempotency_key, rows: the preview's rows to call }: every lead is called now. 201 started (the batch,
+// as GET), 200 that key's batch again, 409 hours closed / paused / not_enough_call_slots, 422 rows_not_callable.
+export const startRealEstateBatch = (data) => api.post(`${REAL_ESTATE}/bulk/batches`, data);
+export const listRealEstateBatches = (params) => api.get(`${REAL_ESTATE}/bulk/batches`, { params });
+// { id, file_name, created_at, lead_count, running, answered, not_answered, leads: [{ state, calls, call }] }.
+export const getRealEstateBatch = (id) => api.get(`${REAL_ESTATE}/bulk/batches/${id}`);
+// Call again by hand (nothing is retried on its own): one lead whose call was not answered, or every such lead of a
+// batch. { idempotency_key }; answers with the batch.
+export const callRealEstateLeadAgain = (callId, data) => api.post(`${REAL_ESTATE}/calls/${callId}/call-again`, data);
+export const callRealEstateBatchAgain = (batchId, data) => api.post(`${REAL_ESTATE}/bulk/batches/${batchId}/call-again`, data);
 // Users the caller may see (was /api/auth/users, which never existed).
 export const listUsers = () => authApi.get('/api/users', { params: { page_size: 100 } });
 
@@ -524,10 +658,13 @@ export const updateVoiceCampaign = (id, data) => api.patch(`/api/campaigns/${id}
 // One immediate outbound call (Single Call tab).  A number the contact rules hold back is a 409
 // { code, allowed_at, message }; allow_recent + reason calls it anyway (Tenant Admin / Manager only).
 // code "opted_out" (do-not-call) can never be overridden.
-export const initiateSmartsdrCall = ({ phone_number, user_name, assistant_id, prospect_id, allow_recent, reason }) => {
+export const initiateSmartsdrCall = ({ phone_number, user_name, assistant_id, prospect_id, allow_recent, reason, campaign_id, purpose }) => {
   const body = new URLSearchParams();
   body.append('phone_number', phone_number || '');
   body.append('user_name', user_name || '');
+  // What the call is about: a campaign's pitch, or a one-off purpose (shared Outbound SDR); neither = the default reason.
+  if (campaign_id) body.append('campaign_id', campaign_id);
+  if (purpose) body.append('purpose', purpose);
   if (assistant_id) {
     body.append('assistant_id', assistant_id);
   }
@@ -559,6 +696,8 @@ export const createKnowledgeBase = (payload, file) => {
 
 export const getCallLogs = (params) => api.get('/api/call-logs', { params });
 export const getCallLogDetail = (id) => api.get(`/api/call-logs/${id}`);
+// { agent_type, search }: one row per caller number from the call logs, newest first (features/call_logs/callers.py).
+export const getCallers = (params) => api.get('/api/call-logs/callers', { params });
 // { url, expires_at }: a freshly signed recording URL the <audio> element can play directly.
 export const getCallRecordingUrl = (id) => api.get(`/api/call-logs/${encodeURIComponent(id)}/recording-url`);
 export const deleteCallLog = (id) => api.delete(`/api/call-logs/${id}`);
@@ -666,10 +805,16 @@ export const updateTool = (id, data) => api.patch(`/api/admin/tools/${id}`, data
 export const syncTool = (id) => api.post(`/api/admin/tools/${id}/sync`);
 export const deleteTool = (id) => api.delete(`/api/admin/tools/${id}`);
 export const previewTool = (data) => api.post('/api/admin/tools/preview', data);
+// A tool that already exists in Vapi: fetch shows what would be saved (writes nothing); import saves it.
+export const fetchVapiTool = (vapiToolId, typeKey) => api.post('/api/admin/tools/vapi/fetch', { vapi_tool_id: vapiToolId, type_key: typeKey || null });
+export const importVapiTool = (vapiToolId, typeKey) => api.post('/api/admin/tools/vapi/import', { vapi_tool_id: vapiToolId, type_key: typeKey || null });
 // Create (or re-sync) the six appointment tools in Vapi; safe to re-run.
 export const registerAppointmentTools = () => api.post('/api/admin/tools/register');
 export const getToolTenants = (id) => api.get(`/api/admin/tools/${id}/tenants`);
 export const setToolTenants = (id, tenantIds, reason) => api.put(`/api/admin/tools/${id}/tenants`, { tenant_ids: tenantIds, reason });
+// Several tools at once: grant adds the tenants to each tool (its other tenants kept); grant=false removes them.
+export const setManyToolsTenants = (toolIds, tenantIds, grant, reason) => api.post('/api/admin/tools/tenant-access',
+  { tool_ids: toolIds, tenant_ids: tenantIds, grant, reason });
 // Tools on one assistant (tools granted to its tenant; Tenant Admin attaches/detaches).
 export const listAssistantTools = (assistantId) => api.get(`/api/v1/assistants/${assistantId}/tools`);
 // Tools an Assistant Builder agent can be given (granted to the tenant), each with the tool types it needs.
@@ -765,11 +910,14 @@ export const markAllNotificationsRead = () => api.post('/api/v1/notifications/re
 // Did the lead ask for a callback on this call, and was one scheduled?
 // { requested, unscheduled, callback_task_id, scheduled_call_id, prospect_id }
 export const getCallCallbackFollowUp = (callId) => api.get(`/api/call-logs/${encodeURIComponent(callId)}/callback-follow-up`);
+// Human handoffs of one call: status (requested, transfer_started, refused, callback_created), target, reason, summary.
+export const getCallHandoffs = (callId) => api.get(`/api/call-logs/${encodeURIComponent(callId)}/handoffs`);
 
 // ── Hand-offs: callbacks a person must make (Tenant Admin / Manager) ──
 // params: { status: open | done | cancelled }
 export const getCallbackHandoffs = (params) => api.get('/api/v1/callback-handoffs', { params });
-export const getCallbackHandoffCount = () => api.get('/api/v1/callback-handoffs/count');
+// { agent_type } (an agent workspace): only hand-offs made on that agent's calls.
+export const getCallbackHandoffCount = (params) => api.get('/api/v1/callback-handoffs/count', params ? { params } : undefined);
 export const getCallbackHandoffEvents = (id) => api.get(`/api/v1/callback-handoffs/${id}/events`);
 // action: done | cancel | schedule-call {scheduled_time, assistant_id?}; every body carries a reason.
 export const callbackHandoffAction = (id, action, body) => api.post(`/api/v1/callback-handoffs/${id}/${action}`, body);

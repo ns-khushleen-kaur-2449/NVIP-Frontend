@@ -10,7 +10,7 @@ import { errorMessage } from '@/hooks/useApiAction';
 import { useAuth } from '@/lib/AuthContext';
 import {
   createAgentInstanceDraft, discardAgentInstanceDraft, getAgentInstance, getAgentInstanceVersion, getBuilderLanguages,
-  getBusinessProfile, getCatalogItems, listOwnPhoneNumbers, publishAgentInstanceVersion, rebaseAgentInstanceDraft,
+  getBusinessProfile, getCatalogItems, getCatalogSettings, listOwnPhoneNumbers, publishAgentInstanceVersion, rebaseAgentInstanceDraft,
   restoreAgentInstanceVersion, updateAgentInstanceDraft,
 } from '@/lib/api';
 import { agentTypeLabel, canonicalAgentType, isConfigurableAgentType } from '@/lib/agents';
@@ -27,6 +27,8 @@ import { FieldUseProvider } from './fields';
 
 export const AUTOSAVE_MS = 1000;
 const BUILDER_LINK = '/voice_agent?tab=create';
+// Where "back" leads: the Agents page, or (in an agent workspace) that agent's Overview.
+const DEFAULT_BACK = Object.freeze({ to: '/agents', label: 'Agents' });
 
 /** Move focus to the first field with an error (after its step has rendered). */
 function focusField(path) {
@@ -51,7 +53,7 @@ function SaveIndicator({ status, error }) {
 }
 
 /** One agent type's configuration: wizard on first setup, tabs afterwards; drafts autosave; versions on the side. */
-export function AgentConfigEditor({ agentType, user }) {
+export function AgentConfigEditor({ agentType, user, back = DEFAULT_BACK }) {
   const steps = useMemo(() => stepsFor(agentType), [agentType]);
   const [state, setState] = useState('loading'); // loading | ready | error | not_in_plan | disabled
   const [stateMessage, setStateMessage] = useState(null);
@@ -77,6 +79,9 @@ export function AgentConfigEditor({ agentType, user }) {
   const draftRef = useRef(draft);
   const dirtyRef = useRef(false);
   const timerRef = useRef(null);
+  // The Business details step's save while it has unsaved changes (steps.jsx BusinessStep); null otherwise.
+  const businessFlushRef = useRef(null);
+  const flushBusiness = () => (businessFlushRef.current ? businessFlushRef.current() : Promise.resolve(true));
   draftRef.current = draft;
 
   const loadInstance = useCallback(async () => {
@@ -124,6 +129,9 @@ export function AgentConfigEditor({ agentType, user }) {
       .catch((e) => set({ numbers: null, numbersError: errorMessage(e, 'Your phone numbers could not be loaded.') }));
     getCatalogItems().then((r) => set({ catalog: r.data?.items || [] }))
       .catch((e) => set({ catalog: null, catalogError: errorMessage(e, 'The catalog could not be loaded.') }));
+    // Currency and number format for the catalog step's prices; without them prices show in INR.
+    Promise.resolve().then(() => getCatalogSettings()).then((r) => set({ catalogSettings: r.data || null }))
+      .catch(() => set({ catalogSettings: null }));
     getBuilderLanguages().then((r) => set({ languages: r.data || [] })).catch(() => set({ languages: [] }));
     return () => { cancelled = true; };
   }, []);
@@ -207,6 +215,7 @@ export function AgentConfigEditor({ agentType, user }) {
   const publish = async ({ force = false } = {}) => {
     const current = draftRef.current;
     if (!current) return;
+    if (!(await flushBusiness())) return;
     if (!(await save())) { toast.error('Fix the highlighted fields first'); return; }
     const problems = publishProblems(payloadRef.current, agentType);
     if (Object.keys(problems).length) { showErrors(problems); toast.error('Some required fields are missing'); return; }
@@ -302,15 +311,15 @@ export function AgentConfigEditor({ agentType, user }) {
   // ── Render ──
 
   const label = agentTypeLabel(agentType);
-  if (state === 'loading') return <Framed><div className="space-y-3"><Skeleton className="h-16" /><SkeletonRows rows={4} label="Loading the agent" /></div></Framed>;
-  if (state === 'error') return <Framed><ErrorState message={stateMessage} onRetry={load} /></Framed>;
+  if (state === 'loading') return <Framed back={back}><div className="space-y-3"><Skeleton className="h-16" /><SkeletonRows rows={4} label="Loading the agent" /></div></Framed>;
+  if (state === 'error') return <Framed back={back}><ErrorState message={stateMessage} onRetry={load} /></Framed>;
   if (state === 'disabled') {
-    return <Framed><EmptyState title="Agent configuration isn't enabled for your account" body={stateMessage}
+    return <Framed back={back}><EmptyState title="Agent configuration isn't enabled for your account" body={stateMessage}
       action={<Link className="underline" to={BUILDER_LINK}>Use the Assistant builder</Link>} /></Framed>;
   }
   if (state === 'not_in_plan') {
     return (
-      <Framed>
+      <Framed back={back}>
         <EmptyState title={`${label} isn't in your plan`} body={stateMessage}
           action={canManageBilling(user) ? <Link className="underline" to="/billing">See plans</Link> : 'Ask your Tenant Admin about plans.'} />
       </Framed>
@@ -328,8 +337,10 @@ export function AgentConfigEditor({ agentType, user }) {
   const previewVersion = draft?.version ?? instance?.published_version ?? null;
   const previewKey = savedAt ? savedAt.getTime() : 0;
   const panelProps = { agentType, payload, context, field, readOnly, errors, user, platform: instance?.platform || {},
-    versionNumber: previewVersion, refreshKey: previewKey };
-  const go = (id) => {
+    versionNumber: previewVersion, refreshKey: previewKey, businessFlush: businessFlushRef };
+  const go = async (id) => {
+    // Leaving Business details saves its edits first (they are not in the draft); a refused save stays on it.
+    if (id !== step.id && !(await flushBusiness())) return;
     setVisited((v) => new Set([...v, step.id]));
     setStepId(id);
     setTimeout(() => document.getElementById('setup-title')?.focus(), 0);
@@ -344,8 +355,8 @@ export function AgentConfigEditor({ agentType, user }) {
     // Full screen (App.js shows no app sidebar here): steps and versions | the step | what the agent will say.
     <div className="ops min-h-screen lg:grid lg:grid-cols-[270px_minmax(0,1fr)_380px]" data-testid="agent-config">
       <aside className="border-b border-border px-5 py-6 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:border-b-0 lg:border-r">
-        <Link to="/agents" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Agents
+        <Link to={back.to} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {back.label}
         </Link>
         <h1 id="setup-title" tabIndex={-1} className="mt-5 text-xl font-bold tracking-tight focus:outline-none">
           {mode === 'wizard' ? `Set up ${label}` : label}
@@ -420,7 +431,7 @@ export function AgentConfigEditor({ agentType, user }) {
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-5">
             <div className="flex gap-2">
               {index > 0 && <OpsButton variant="outline" onClick={() => go(steps[index - 1].id)}>Back</OpsButton>}
-              {editing && <OpsButton variant="outline" onClick={() => save().then((ok) => ok && toast.success('Draft saved'))}>Save draft</OpsButton>}
+              {editing && <OpsButton variant="outline" onClick={async () => { if (await flushBusiness() && await save()) toast.success('Draft saved'); }}>Save draft</OpsButton>}
               {editing && <OpsButton variant="quiet" onClick={() => setDiscarding(true)}>Discard draft</OpsButton>}
             </div>
             {index < steps.length - 1 ? (
@@ -461,11 +472,11 @@ export function AgentConfigEditor({ agentType, user }) {
 }
 
 /** A page that is not the editor (a refusal, loading): centred, with the way back (there is no app sidebar here). */
-function Framed({ children }) {
+function Framed({ children, back = DEFAULT_BACK }) {
   return (
     <div className="ops mx-auto max-w-3xl px-5 py-8">
-      <Link to="/agents" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Agents
+      <Link to={back.to} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {back.label}
       </Link>
       <div className="mt-6">{children}</div>
     </div>
@@ -475,6 +486,12 @@ function Framed({ children }) {
 /** /agents/:agentType — gated by agent type, the agent_instances feature and the role. */
 export default function AgentConfigPage() {
   const { agentType: raw } = useParams();
+  return <AgentConfigScreen agentType={raw} />;
+}
+
+/** One agent type's configuration with its gates (agent type, the agent_instances feature, the role); `back` is where
+ * its "back" link leads (an agent workspace passes its Overview). */
+export function AgentConfigScreen({ agentType: raw, back = DEFAULT_BACK }) {
   const agentType = canonicalAgentType(raw);
   const { user } = useAuth();
   let body;
@@ -489,7 +506,7 @@ export default function AgentConfigPage() {
   } else if (!canConfigureAgents(user)) {
     body = <EmptyState title="Managers and Tenant Admins set up agents" action={<Link className="underline" to="/agents">Back to agents</Link>} />;
   } else {
-    return <AgentConfigEditor key={agentType} agentType={agentType} user={user} />;
+    return <AgentConfigEditor key={agentType} agentType={agentType} user={user} back={back} />;
   }
-  return <Framed>{body}</Framed>;
+  return <Framed back={back}>{body}</Framed>;
 }

@@ -1,5 +1,6 @@
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import ScrollToTop from "@/components/shared/ScrollToTop";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, useAuth } from "@/lib/AuthContext";
@@ -15,6 +16,7 @@ import LegacyReportsPage from "@/pages/Reports";
 import PropertiesPage from "@/pages/Properties";
 import SettingsPage from "@/pages/Settings";
 import LoginPage from "@/pages/Login";
+import InviteAcceptPage from "@/pages/InviteAccept";
 import AgentRunsPage from "@/pages/AgentRuns";
 import VoiceCampaigns from "@/components/voice/VoiceCampaigns";
 import VoiceCampaignDetail from "@/components/voice/VoiceCampaignDetail";
@@ -71,6 +73,8 @@ import { adminRoutes } from "@/pages/admin/adminRoutes";
 import { featureOn } from "@/lib/rbac";
 import { ModeRedirect, OldCampaignRouteRedirect, VoiceAgentModeRedirect } from "@/components/auth/ModeRoutes";
 import CallLogsList from "@/components/voice/CallLogsList";
+import { AgentWorkspaceRoute } from "@/pages/agentWorkspace/AgentWorkspace";
+import { WorkspaceRedirect } from "@/pages/agentWorkspace/workspaceAgents";
 import ProspectsHub from "@/pages/ProspectsHub";
 import SingleCallPage from "@/pages/SingleCallPage";
 
@@ -85,7 +89,7 @@ function KnowledgeBaseRoute() {
   return <ExecAppShell><ProtectedRoute roles={ADMINS}><KnowledgeBasePage /></ProtectedRoute></ExecAppShell>;
 }
 
-/** Shows the NVIP agent catalog (cards) for guests; redirects logged-in users home (/admin/overview for a Super Admin, else /dashboard) */
+/** Shows the NVIP agent catalog (cards) for guests; redirects logged-in users home (/admin/overview for a Super Admin, else the Agents page) */
 function SmartRoot() {
   const { user, token, loading } = useAuth();
   if (loading) {
@@ -104,7 +108,7 @@ function SmartRoot() {
 const SIDEBAR_SECTION_PATHS = ['/dashboard', '/prospecting', '/conversion', '/strategist', '/inbox', '/catalog', '/meetings', '/settings',
   '/operations', '/leads', '/billing', '/reports', '/agents', '/book-demo'];
 
-function AppShell() {
+export function AppShell() {
   const { user, token, loading } = useAuth();
   const location = useLocation();
 
@@ -118,6 +122,12 @@ function AppShell() {
 
   if (!user && !token) {
     return <Navigate to="/login" replace />;
+  }
+
+  // NEW MODE: /agents/<slug>/<tab> is an agent's workspace, with its own sidebar (an old raw key such as
+  // /agents/sdr_outbound goes to that agent's Configuration tab). LEGACY MODE keeps the routes below as they are.
+  if (featureOn(user, 'agent_instances') && /^\/agents\/[^/]+/.test(location.pathname)) {
+    return <Routes><Route path="/agents/:agentSlug/*" element={<AgentWorkspaceRoute />} /></Routes>;
   }
 
   const useSidebar = SIDEBAR_SECTION_PATHS.some(
@@ -151,9 +161,10 @@ function AppShell() {
       <Route path="/strategist" element={<StrategistPage />} />
       {/* The SDR Campaigns pages are hidden for now; Voice Campaigns is the campaign page. */}
       <Route path="/campaigns/*" element={<OldCampaignRouteRedirect />} />
-      <Route path="/inbox" element={<InboxPage />} />
-      <Route path="/catalog" element={<FeatureRoute features={["product_catalog"]} name="Catalog"><CatalogPage /></FeatureRoute>} />
-      <Route path="/meetings" element={<MeetingsPage />} />
+      {/* NEW MODE: these live in the agent workspaces (WorkspaceRedirect); LEGACY MODE renders them as before. */}
+      <Route path="/inbox" element={<WorkspaceRedirect tab="inbox"><InboxPage /></WorkspaceRedirect>} />
+      <Route path="/catalog" element={<WorkspaceRedirect tab="catalog"><FeatureRoute features={["product_catalog"]} name="Catalog"><CatalogPage /></FeatureRoute></WorkspaceRedirect>} />
+      <Route path="/meetings" element={<WorkspaceRedirect tab="meetings"><MeetingsPage /></WorkspaceRedirect>} />
       {/* Appointments, callbacks, do-not-call and intent review (old /appointments, /callbacks and /do-not-call redirect). */}
       {operationsRoutes()}
       <Route path="/403" element={<ForbiddenPage />} />
@@ -255,7 +266,7 @@ function SidebarShell({ children }) {
       <Sidebar />
       <div className="flex-1 min-w-0 overflow-y-auto">
         <SidebarTopBar />
-        <div className="page-content bg-background">
+        <div className="page-content">
           {children}
         </div>
       </div>
@@ -268,6 +279,8 @@ function App() {
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="smartsdr-theme">
     <NextThemesBridge>
     <BrowserRouter>
+      {/* New pages open at the top instead of at the previous page's scroll position. */}
+      <ScrollToTop />
       <AuthProvider>
         {/* A Super Admin switch change seen by the /me refresh: leave a page that is no longer allowed (F-02). */}
         <FeatureLossWatcher />
@@ -290,6 +303,8 @@ function App() {
           {/* predev's mock sign-in is replaced by the real one. */}
           <Route path="/signin" element={<Navigate to="/login" replace />} />
           <Route path="/login" element={<LoginPage />} />
+          {/* Public: an invite link (no sign-in); the page keeps the token out of any Referer. */}
+          <Route path="/invite/:token" element={<InviteAcceptPage />} />
           <Route path="/register" element={<Navigate to="/login" replace />} />
           <Route path="/marketplace" element={<Navigate to="/" replace />} />
           <Route path="/marketplace/listings" element={<MarketplaceListingsPage />} />
@@ -310,12 +325,14 @@ function App() {
           <Route path="/hiring_agent/*" element={<SidebarShell><HiringRoute /></SidebarShell>} />
           {/* The Real Estate agent (AGENT_ROUTES.real_estate): tenant users with real_estate.view; the page checks the agent is available. */}
           <Route path="/real_estate_agent/*" element={<SidebarShell><RealEstateRoute /></SidebarShell>} />
-          <Route path="/voice-campaigns" element={<SidebarShell><FeatureRoute features={CAMPAIGN_FEATURES} name="Voice campaigns"><VoiceCampaigns /></FeatureRoute></SidebarShell>} />
-          <Route path="/voice-campaigns/new" element={<SidebarShell><FeatureRoute features={CAMPAIGN_FEATURES} name="Voice campaigns"><CampaignBuilderPage /></FeatureRoute></SidebarShell>} />
-          <Route path="/voice-campaigns/:campaignId" element={<SidebarShell><FeatureRoute features={CAMPAIGN_FEATURES} name="Voice campaigns"><VoiceCampaignDetail /></FeatureRoute></SidebarShell>} />
-          <Route path="/prospects" element={<SidebarShell><ModeRedirect legacyTo="/prospecting"><ProspectsHub /></ModeRedirect></SidebarShell>} />
-          <Route path="/call-logs" element={<SidebarShell><ModeRedirect legacyTo="/voice_agent?tab=logs"><CallLogsList /></ModeRedirect></SidebarShell>} />
-          <Route path="/single-call" element={<SidebarShell><ModeRedirect legacyTo="/voice_agent?tab=single"><SingleCallPage /></ModeRedirect></SidebarShell>} />
+          {/* NEW MODE: campaigns and single calls are Outbound SDR's; prospects and call logs open in the tenant's first
+              agent (Outbound SDR when it has it). Ids and query strings are kept. LEGACY MODE: as before. */}
+          <Route path="/voice-campaigns" element={<WorkspaceRedirect tab="campaigns" outboundOnly><SidebarShell><FeatureRoute features={CAMPAIGN_FEATURES} name="Voice campaigns"><VoiceCampaigns /></FeatureRoute></SidebarShell></WorkspaceRedirect>} />
+          <Route path="/voice-campaigns/new" element={<WorkspaceRedirect tab="campaigns" outboundOnly rest={() => 'new'}><SidebarShell><FeatureRoute features={CAMPAIGN_FEATURES} name="Voice campaigns"><CampaignBuilderPage /></FeatureRoute></SidebarShell></WorkspaceRedirect>} />
+          <Route path="/voice-campaigns/:campaignId" element={<WorkspaceRedirect tab="campaigns" outboundOnly rest={(p) => p.campaignId}><SidebarShell><FeatureRoute features={CAMPAIGN_FEATURES} name="Voice campaigns"><VoiceCampaignDetail /></FeatureRoute></SidebarShell></WorkspaceRedirect>} />
+          <Route path="/prospects" element={<SidebarShell><ModeRedirect legacyTo="/prospecting"><WorkspaceRedirect tab="prospects"><ProspectsHub /></WorkspaceRedirect></ModeRedirect></SidebarShell>} />
+          <Route path="/call-logs" element={<SidebarShell><ModeRedirect legacyTo="/voice_agent?tab=logs"><WorkspaceRedirect tab="call-logs"><CallLogsList /></WorkspaceRedirect></ModeRedirect></SidebarShell>} />
+          <Route path="/single-call" element={<SidebarShell><ModeRedirect legacyTo="/voice_agent?tab=single"><WorkspaceRedirect tab="single-call" outboundOnly><SingleCallPage /></WorkspaceRedirect></ModeRedirect></SidebarShell>} />
           {/* <Route path="/calls" element={<SidebarShell><CallsPage /></SidebarShell>} /> */}
           <Route path="/*" element={<AppShell />} />
         </Routes>

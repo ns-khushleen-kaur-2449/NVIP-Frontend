@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import AgentConfigPage, { AgentConfigEditor } from '@/pages/agentConfig/AgentConfigPage';
 import * as api from '@/lib/api';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
+import { resetOpeningLineGuides } from '@/lib/openingLines';
 
 jest.mock('@/lib/api', () => ({
   getAgentInstance: jest.fn(),
@@ -18,8 +19,11 @@ jest.mock('@/lib/api', () => ({
   updateBusinessProfile: jest.fn(),
   listOwnPhoneNumbers: jest.fn(),
   getCatalogItems: jest.fn(),
+  getCatalogSettings: jest.fn(),
   getBuilderLanguages: jest.fn(),
   previewAgentInstance: jest.fn(),
+  suggestOpeningLine: jest.fn(),
+  getOpeningLineGuide: jest.fn(),
 }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn(), info: jest.fn() } }));
 
@@ -49,7 +53,7 @@ const INSTANCE = {
 // What the server preview answers (POST /api/v1/agent-instances/{type}/preview): shown as is, never rendered here.
 const SERVER_PREVIEW = {
   mode: 'shared', first_message: 'Hi Asha, this is Riya from Acme Motors. Is now a good time?',
-  rendered_prompt: 'You are Riya, calling on behalf of Acme Motors.', variable_values: { agent_name: 'Riya' },
+  tenant_sections: { agent_name: { label: 'Agent name', value: 'Riya' } },
   call_settings: { transcriber: { language: 'en' }, maxDurationSeconds: 480 },
   caller_id: { source: 'tenant_number', number: '+911234567890' },
   missing_required: [{ code: 'agent_not_ready', label: 'The agent is missing details every call needs', fields: ['call_purpose'] }],
@@ -59,6 +63,7 @@ const STALE = { response: { status: 409, data: { detail: { code: 'stale_draft', 
 
 beforeEach(() => {
   jest.clearAllMocks();
+  resetOpeningLineGuides(); // the guide is cached per session
   api.getAgentInstance.mockResolvedValue({ data: INSTANCE });
   api.getAgentInstanceVersion.mockImplementation((type, n) => Promise.resolve({ data: { ...VERSIONS[n], created_at: at } }));
   api.getBusinessProfile.mockResolvedValue({ data: { company_name: 'Acme Motors', locations: [], source: 'api',
@@ -67,9 +72,40 @@ beforeEach(() => {
     { id: 'n-1', vapi_phone_number_id: 'pn-1', phone_number: null, label: 'Sales', inbound_mode: 'fixed', assistant_name: null },
   ] });
   api.getCatalogItems.mockResolvedValue({ data: { items: [] } });
-  api.getBuilderLanguages.mockResolvedValue({ data: [{ code: 'en', english_name: 'English' }] });
+  api.getCatalogSettings.mockResolvedValue({ data: { currency: 'INR', price_format: 'indian' } });
+  // As GET /api/v1/assistant-builder/languages answers: `name` is the English name (there is no english_name).
+  api.getBuilderLanguages.mockResolvedValue({ data: [
+    { code: 'en', name: 'English', native_name: 'English', status: 'approved', direction: 'ltr' },
+    { code: 'fr', name: 'French', native_name: 'Français', status: 'approved', direction: 'ltr' },
+  ] });
   api.previewAgentInstance.mockResolvedValue({ data: SERVER_PREVIEW });
   api.updateAgentInstanceDraft.mockImplementation((type, n, p) => Promise.resolve({ data: { version: n, payload: p } }));
+  api.getOpeningLineGuide.mockResolvedValue({ data: { language: 'en', tips: { target: ['Say who is calling first.'], en: [] },
+    example: 'Hi Sam', template: 'Hi', allowed_variables: ['lead_first_name'], recommended_variables: ['lead_first_name'], max_length: 500 } });
+});
+
+describe('the suggested opening line', () => {
+  test('the languages are named: the select and the "Can switch to" chips say French, not fr', async () => {
+    renderEditor(admin);
+    const nav = await screen.findByRole('navigation', { name: /Configuration|Setup steps/ });
+    await userEvent.click(within(nav).getByRole('button', { name: /Agent identity/ }));
+    const select = await screen.findByLabelText('Primary language');
+    await waitFor(() => expect(within(select).getByRole('option', { name: 'French' })).toHaveValue('fr'));
+    expect(within(select).getByRole('option', { name: 'English' })).toHaveValue('en');
+    expect(within(select).queryByRole('option', { name: 'fr' })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'French' })).toBeInTheDocument();
+  });
+
+  test('opening an existing draft on the identity step asks for no suggestion (the guide only)', async () => {
+    renderEditor(admin);
+    const nav = await screen.findByRole('navigation', { name: /Configuration|Setup steps/ });
+    await userEvent.click(within(nav).getByRole('button', { name: /Agent identity/ }));
+    expect(await screen.findByLabelText('Opening line')).toHaveValue('Hi {{lead_first_name}}');
+    await waitFor(() => expect(api.getOpeningLineGuide).toHaveBeenCalledWith('sdr_outbound', 'en'));
+    await act(() => new Promise((r) => setTimeout(r, 400))); // past the suggestion debounce
+    expect(api.suggestOpeningLine).not.toHaveBeenCalled();
+    expect(api.updateAgentInstanceDraft).not.toHaveBeenCalled();
+  });
 });
 
 const renderEditor = (user) => renderWithAuth(<AgentConfigEditor agentType="sdr_outbound" user={user} />, { user });
@@ -217,6 +253,38 @@ describe('feature gating', () => {
   });
 });
 
+describe('product catalog (step 2)', () => {
+  const ITEMS = [1, 2, 3, 4, 5].map((n) => ({ id: `p-${n}`, name: `Model ${n}`, category: 'SUV', price: n * 1000000, active: true }));
+
+  test('outbound: the price note, the count, the first three products with prices, then all of them', async () => {
+    api.getCatalogItems.mockResolvedValue({ data: { items: [...ITEMS, { id: 'old', name: 'Retired', price: 1, active: false }] } });
+    renderEditor(admin);
+    await userEvent.click(await screen.findByRole('button', { name: 'Product catalog' }));
+    expect(screen.getByTestId('catalog-price-note')).toHaveTextContent('Prices always come from your catalog');
+    const card = await screen.findByTestId('catalog-products');
+    await waitFor(() => expect(card).toHaveTextContent('5 active products'));
+    expect(card).toHaveTextContent('You pick which ones to feature in each campaign.');
+    expect(screen.getByRole('link', { name: /Manage catalog/ })).toHaveAttribute('href', '/catalog');
+    expect(screen.getAllByRole('row')).toHaveLength(1 + 3);
+    expect(card).toHaveTextContent('₹10,00,000');
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 5' }));
+    expect(screen.getAllByRole('row')).toHaveLength(1 + 5);
+    expect(card).not.toHaveTextContent('Retired');
+    expect(screen.getByRole('button', { name: 'Show fewer' })).toBeInTheDocument();
+  });
+
+  test('inbound: products are ticked as featured', async () => {
+    api.getCatalogItems.mockResolvedValue({ data: { items: ITEMS } });
+    renderWithAuth(<AgentConfigEditor agentType="sdr_inbound" user={admin} />, { user: admin });
+    await userEvent.click(await screen.findByRole('button', { name: 'Product catalog' }));
+    const box = await screen.findByRole('checkbox', { name: 'Feature Model 1' });
+    await userEvent.click(box);
+    expect(box).toBeChecked();
+    expect(screen.getByTestId('catalog-products')).toHaveTextContent('1 featured');
+  });
+});
+
 describe('business details (step 1)', () => {
   const openBusiness = async (user) => {
     renderEditor(user);
@@ -235,6 +303,36 @@ describe('business details (step 1)', () => {
     await userEvent.clear(name);
     await userEvent.type(name, 'Apex Motors');
     await userEvent.click(screen.getByRole('button', { name: 'Save business details' }));
+    await waitFor(() => expect(api.updateBusinessProfile).toHaveBeenCalledWith(expect.objectContaining({ company_name: 'Apex Motors' })));
+  });
+
+  test('edits are saved when the user moves on without pressing Save; a refused save stays on the step', async () => {
+    api.updateBusinessProfile
+      .mockRejectedValueOnce({ response: { status: 422, data: { detail: 'Invalid website' } } })
+      .mockResolvedValue({ data: { company_name: 'Apex Motors', locations: [], source: 'api', updated_at: at } });
+    await openBusiness(admin);
+    const name = screen.getByLabelText('Company name');
+    await waitFor(() => expect(name).toHaveValue('Acme Motors'));
+    expect(screen.queryByTestId('business-unsaved')).not.toBeInTheDocument();
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Apex Motors');
+    expect(screen.getByTestId('business-unsaved')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Next:/ }));
+    await waitFor(() => expect(api.updateBusinessProfile).toHaveBeenCalledTimes(1));
+    expect(screen.getByLabelText('Company name')).toHaveValue('Apex Motors'); // refused: still here, edits kept
+    await userEvent.click(screen.getByRole('button', { name: /^Next:/ }));
+    await waitFor(() => expect(api.updateBusinessProfile).toHaveBeenLastCalledWith(expect.objectContaining({ company_name: 'Apex Motors' })));
+    await waitFor(() => expect(screen.queryByLabelText('Company name')).not.toBeInTheDocument());
+  });
+
+  test('Save draft also saves unsaved business details', async () => {
+    api.updateBusinessProfile.mockResolvedValue({ data: { company_name: 'Apex Motors', locations: [], source: 'api', updated_at: at } });
+    await openBusiness(admin);
+    const name = screen.getByLabelText('Company name');
+    await waitFor(() => expect(name).toHaveValue('Acme Motors'));
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Apex Motors');
+    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(api.updateBusinessProfile).toHaveBeenCalledWith(expect.objectContaining({ company_name: 'Apex Motors' })));
   });
 

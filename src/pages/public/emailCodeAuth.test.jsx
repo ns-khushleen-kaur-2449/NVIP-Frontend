@@ -15,7 +15,8 @@ jest.mock('@/lib/supabase', () => ({
 }));
 
 const refusal = (code, message) => Object.assign(new Error(code), { response: { data: { detail: { code, message } } } });
-const DASHBOARD = <Route path="/dashboard" element={<p>Dashboard home</p>} />;
+// Where a signed-in Tenant Admin starts (rbac.homePath: the Agents page).
+const DASHBOARD = <Route path="/agents" element={<p>Agents home</p>} />;
 
 function open(mode, auth = {}) {
   return renderWithAuth(<EmailCodeAuth mode={mode} />, { path: mode === 'signup' ? '/signup' : '/login/code', routes: DASHBOARD, auth });
@@ -50,7 +51,7 @@ test('sign-up: details, code, then the workspace is created before the app opens
   expect(supabase.sendEmailCode).toHaveBeenCalledWith('asha@sample.example', { createUser: true });
   type('Code', '123456');
   fireEvent.click(screen.getByRole('button', { name: 'Verify and continue' }));
-  await screen.findByText('Dashboard home');
+  await screen.findByText('Agents home');
   expect(supabase.verifyEmailCode).toHaveBeenCalledWith('asha@sample.example', '123456');
   expect(registerWithEmailCode).toHaveBeenCalledWith('supabase-access-token',
     expect.objectContaining({ fullName: 'Asha Verma', companyName: 'Sample Traders', timezone: expect.any(String) }));
@@ -63,7 +64,7 @@ test('nothing is created and the app stays closed while the backend refuses', as
   type('Code', '123456');
   fireEvent.click(screen.getByRole('button', { name: 'Verify and continue' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('could not finish');
-  expect(screen.queryByText('Dashboard home')).not.toBeInTheDocument();
+  expect(screen.queryByText('Agents home')).not.toBeInTheDocument();
 });
 
 test('a malformed, wrong or expired code is reported and never sent to the backend', async () => {
@@ -113,7 +114,7 @@ test('a taken company name shows the agreed message and can be changed without a
   expect(screen.getByRole('alert')).toHaveTextContent('A workspace with this company name already exists.');
   type('Company name', 'Sample Traders India');
   fireEvent.click(screen.getByRole('button', { name: 'Create my workspace' }));
-  await screen.findByText('Dashboard home');
+  await screen.findByText('Agents home');
   expect(registerWithEmailCode).toHaveBeenLastCalledWith('supabase-access-token',
     expect.objectContaining({ companyName: 'Sample Traders India' }));
   expect(supabase.sendEmailCode).toHaveBeenCalledTimes(1);
@@ -129,7 +130,7 @@ test('an email that already has an account is sent to the password sign-in, neve
   const alert = await screen.findByRole('alert');
   expect(alert).toHaveTextContent('sign in with your existing credentials');
   expect(within(alert).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
-  expect(screen.queryByText('Dashboard home')).not.toBeInTheDocument();
+  expect(screen.queryByText('Agents home')).not.toBeInTheDocument();
 });
 
 test('sign-in: an existing account gets its session', async () => {
@@ -139,7 +140,7 @@ test('sign-in: an existing account gets its session', async () => {
   expect(supabase.sendEmailCode).toHaveBeenCalledWith('asha@sample.example', { createUser: false });
   type('Code', '123456');
   fireEvent.click(screen.getByRole('button', { name: 'Verify and continue' }));
-  await screen.findByText('Dashboard home');
+  await screen.findByText('Agents home');
   expect(signInWithEmailCode).toHaveBeenCalledWith('supabase-access-token');
 });
 
@@ -154,7 +155,7 @@ test('sign-in before sign-up was finished asks for the company, then creates the
   type('Full name', 'Asha Verma');
   type('Company name', 'Sample Traders');
   fireEvent.click(screen.getByRole('button', { name: 'Create my workspace' }));
-  await screen.findByText('Dashboard home');
+  await screen.findByText('Agents home');
   expect(registerWithEmailCode).toHaveBeenCalledWith('supabase-access-token',
     expect.objectContaining({ fullName: 'Asha Verma', companyName: 'Sample Traders' }));
 });

@@ -209,9 +209,13 @@ export function canUseAdmin(actor) {
   return hasPermission(actor, PERMISSIONS.ADMIN_ACCESS);
 }
 
-/** Where a user lands after signing in: the control area for a Super Admin, the dashboard for everyone else. */
+/**
+ * Where a user lands after signing in: the control area for a Super Admin, the Agents page for everyone else (every
+ * tenant role may view it), and the dashboard for an actor without that permission.
+ */
 export function homePath(actor) {
-  return canUseAdmin(actor) ? '/admin/overview' : '/dashboard';
+  if (canUseAdmin(actor)) return '/admin/overview';
+  return !actor || hasPermission(actor, PERMISSIONS.AGENTS_VIEW) ? '/agents' : '/dashboard';
 }
 
 /** May edit tenant settings (contact and appointment rules). */
@@ -232,7 +236,8 @@ export function featureEnabled(actor, key) {
 
 // Off unless a Super Admin switched them on (backend core.features.OFF_BY_DEFAULT). /api/auth/me sends them resolved;
 // a missing key here means off, never on.
-export const OFF_BY_DEFAULT_FEATURES = Object.freeze(['agent_instances', 'shared_assistants', 'allow_platform_caller_id']);
+export const OFF_BY_DEFAULT_FEATURES = Object.freeze(['agent_instances', 'shared_assistants', 'allow_platform_caller_id',
+  'all_tools']);
 
 /**
  * The signed-in tenant is in shared-assistant mode: the one place the UI reads it, always from the session's

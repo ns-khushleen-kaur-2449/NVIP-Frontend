@@ -1,25 +1,16 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import {
-  AudioLines, AudioWaveform, CalendarCheck, CalendarDays, CirclePlay, DatabaseZap, FlaskConical, Mail, Phone,
-  PhoneCall, ShieldCheck, UserCheck,
+  AudioWaveform, CalendarCheck, CalendarDays, CirclePlay, DatabaseZap, Mail, Phone,
+  PhoneCall, UserCheck,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ButtonLink } from '@/components/primitives';
 import { INTEGRATIONS } from '@/config/platform';
-import netsmartzOnLight from '@/assets/netsmartz-27-on-light.png';
-import netsmartzOnDark from '@/assets/netsmartz-27-on-dark.png';
 import zohoLogo from '@/assets/zoho.png';
 import twilioLogo from '@/assets/twilio.png';
 import OrbStage from './OrbStage';
 
 const EASE_OUT = [0.16, 1, 0.3, 1];
-
-/** True statements about the platform; the mockup's "deploy in minutes" style claims are not made. */
-const PROOF = [
-  { icon: FlaskConical, label: 'Sandboxed demo first' },
-  { icon: DatabaseZap, label: 'Your CRM stays in charge' },
-  { icon: ShieldCheck, label: 'Fixed guardrails' },
-];
 
 
 /** A floating capability chip around the orb. */
@@ -77,12 +68,13 @@ function HeroVisual({ reduce }) {
 }
 
 const INTEGRATION_MARKS = {
-  zoho: { logo: zohoLogo, className: 'h-10' },
+  // zoho.png has wide transparent margins: 30px tall draws the blocks at about the 16px icon height, and the negative
+  // margin keeps the tile's text row on the same baseline as the others. "CRM" completes it as "ZOHO CRM".
+  zoho: { logo: zohoLogo, className: '-my-[9px] h-[34px]', label: 'CRM' },
   twilio: { logo: twilioLogo, className: 'h-[22px]' },
   'google-calendar': { icon: CalendarDays },
   outlook: { icon: Mail },
   vapi: { icon: AudioWaveform },
-  elevenlabs: { icon: AudioLines },
 };
 
 /** What NVIP connects to. Only shipped integrations (config/platform.js). */
@@ -102,7 +94,7 @@ function IntegrationsStrip({ reduce }) {
             Connect the tools you already use and keep your workflows in sync.
           </p>
         </div>
-        <ul aria-label="Integrations" className="grid flex-1 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+        <ul aria-label="Integrations" className="grid flex-1 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5 [&>li:last-child]:col-span-2 sm:[&>li:last-child]:col-span-1">
           {INTEGRATIONS.map((item) => {
             const mark = INTEGRATION_MARKS[item.id] ?? {};
             const Icon = mark.icon;
@@ -111,7 +103,12 @@ function IntegrationsStrip({ reduce }) {
                 key={item.id}
                 className="flex h-[76px] flex-col items-center justify-center gap-1 rounded-2xl border border-[var(--nv-line)] px-2 text-center"
               >
-                {mark.logo ? (
+                {mark.logo && mark.label ? (
+                  <span className="flex items-center gap-1.5 whitespace-nowrap text-[0.9rem] font-bold tracking-[-0.015em]">
+                    <img src={mark.logo} alt={item.name.replace(` ${mark.label}`, '')} className={cn('w-auto object-contain', mark.className)} />
+                    {mark.label}
+                  </span>
+                ) : mark.logo ? (
                   <img src={mark.logo} alt={item.name} className={cn('w-auto max-w-full object-contain', mark.className)} />
                 ) : (
                   <span className="flex items-center gap-1.5 whitespace-nowrap text-[0.9rem] font-bold tracking-[-0.015em]">
@@ -146,37 +143,25 @@ export default function LandingHero() {
       <div aria-hidden className="nvp-hero-grid pointer-events-none absolute inset-0" />
       <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 pb-12 pt-10 sm:px-6 sm:pt-14 lg:grid-cols-12 lg:gap-4 lg:pb-14 lg:pt-12">
         <div className="lg:col-span-6 lg:pr-2">
-          {/* Brand lockup: the Netsmartz logo, with NVIP set under its right-hand foot (the SmartSDR arrangement). */}
-          <div className="flex w-fit max-w-full flex-col">
-            <motion.div {...rise(0)}>
-              <img
-                src={netsmartzOnLight}
-                width={860}
-                height={198}
-                alt="Netsmartz, celebrating 27 years"
-                className="nvp-logo-light h-[58px] w-auto max-w-full sm:h-[72px] lg:h-[80px]"
-              />
-              <img
-                src={netsmartzOnDark}
-                width={860}
-                height={198}
-                alt="Netsmartz, celebrating 27 years"
-                className="nvp-logo-dark h-[58px] w-auto max-w-full sm:h-[72px] lg:h-[80px]"
-              />
-            </motion.div>
-            <motion.p className="nvp-wordmark mt-2 self-end sm:mt-3" {...rise(0.06)}>
-              N<span className="text-[var(--nv-orange)]">VIP</span>
-              <span className="sr-only">, the Voice Intelligence Platform</span>
-            </motion.p>
-          </div>
-          <motion.h1 id="hero-title" className="nvp-display mt-6 max-w-[19ch] sm:mt-7" {...rise(0.12)}>
+          {/* Product name, straight under the header's Netsmartz logo, so it starts at "Voice". One colour; the
+              orange bar is the accent. It is the largest line here; the H1 below sits a step smaller. */}
+          <motion.div className="-ml-4 flex items-stretch gap-3 sm:-ml-5 sm:gap-4" {...rise(0)}>
+            <span aria-hidden className="w-1 shrink-0 rounded-full bg-gradient-to-b from-[#FE7725] to-[#FE7725]/0" />
+            <p className="nvp-fullname nvp-fullname--hero">
+              {/* Always two lines: "Voice Intelligence" then "Platform", at every width. */}
+              <span className="block">Voice Intelligence</span>
+              <span className="block">Platform</span>
+              <span className="sr-only"> (NVIP)</span>
+            </p>
+          </motion.div>
+          <motion.h1 id="hero-title" className="nvp-display mt-8 max-w-[22ch] sm:mt-10" {...rise(0.08)}>
             Meet the AI voice agents that move <span className="text-[var(--nvp-orange-text)]">your business forward.</span>
           </motion.h1>
-          <motion.p className="nvp-lede mt-5 max-w-[33rem] text-[var(--nv-muted)]" {...rise(0.18)}>
+          <motion.p className="nvp-lede mt-5 max-w-[32rem] text-[var(--nv-muted)]" {...rise(0.16)}>
             Automate conversations, qualify leads, manage customer interactions and book appointments — all through
             intelligent AI voice agents.
           </motion.p>
-          <motion.div className="mt-8 flex flex-wrap gap-3" {...rise(0.24)}>
+          <motion.div className="mt-9 flex flex-wrap gap-3" {...rise(0.24)}>
             <ButtonLink to="/request-demo" size="lg" className="shadow-[0_14px_28px_-14px_rgba(254,119,37,0.9)]">
               <Phone className="h-4 w-4" aria-hidden /> Book a demo
             </ButtonLink>
@@ -184,13 +169,6 @@ export default function LandingHero() {
               <CirclePlay className="h-[18px] w-[18px] text-[var(--nvp-orange-text)]" aria-hidden /> Explore AI agents
             </ButtonLink>
           </motion.div>
-          <motion.ul className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm font-medium text-[var(--nv-muted)]" {...rise(0.3)}>
-            {PROOF.map(({ icon: Icon, label }) => (
-              <li key={label} className="flex items-center gap-2">
-                <Icon className="h-4 w-4 text-[var(--nvp-orange-text)]" aria-hidden /> {label}
-              </li>
-            ))}
-          </motion.ul>
         </div>
         <div className="lg:col-span-6">
           <HeroVisual reduce={reduce} />

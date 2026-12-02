@@ -2,6 +2,10 @@
 import '@testing-library/jest-dom';
 import { TextDecoder, TextEncoder } from 'util';
 
+// Tests never reach a backend: the NVIP /app pages always serve their mock data here (src/api/client.js reads this
+// when a test file loads it), whatever a developer's local .env sets for running the app.
+process.env.REACT_APP_NVIP_USE_MOCKS = 'true';
+
 // react-router 7 needs these; this jsdom does not provide them.
 if (!global.TextEncoder) global.TextEncoder = TextEncoder;
 if (!global.TextDecoder) global.TextDecoder = TextDecoder;

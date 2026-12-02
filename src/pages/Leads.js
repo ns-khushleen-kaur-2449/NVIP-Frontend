@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import ProspectTimeline from '@/components/ops/ProspectTimeline';
 import EditLeadDialog from '@/components/leads/EditLeadDialog';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -15,7 +15,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Plus, Pencil, Search, Sparkles, X, ChevronRight, ChevronLeft, Users, Download, UserCog, ArrowRight, Archive, ArchiveRestore, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Search, Sparkles, X, ChevronRight, ChevronLeft, Users, Download, UserCog, Archive, ArchiveRestore, Trash2 } from 'lucide-react';
 import {
   getProspect, getProspects, createProspect,
   archiveProspect, restoreProspect, deleteProspect,
@@ -93,7 +93,8 @@ function ScoreCell({ lead }) {
   );
 }
 
-export default function LeadsPage() {
+/** `agentType` (an agent workspace): an agent that answers calls lists only the prospects who called it. */
+export default function LeadsPage({ agentType = '' }) {
   const { hasRole } = useAuth();
   const canArchive = hasRole('tenant_admin', 'manager');
   const canDelete = hasRole('tenant_admin');
@@ -125,6 +126,7 @@ export default function LeadsPage() {
       if (archivedView) params.archived = true;
       if (search) params.search = search;
       if (stageFilter && stageFilter !== 'all') params.stage = stageFilter;
+      if (agentType) params.agent_type = agentType;
       const r = await getProspects(params);
       const rows = r.data.prospects.map(toLeadRow);
       setLeads(rows);
@@ -136,7 +138,7 @@ export default function LeadsPage() {
       });
     } catch (e) { console.error(e); }
     setLoading(false);
-  }, [search, stageFilter, archivedView]);
+  }, [search, stageFilter, archivedView, agentType]);
 
   const changeView = (next) => {
     setView(next);
