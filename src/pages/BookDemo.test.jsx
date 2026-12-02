@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import BookDemo, { POLL_MS } from './BookDemo';
 import * as api from '@/lib/api';
 import { Sidebar } from '@/components/layout/Sidebar';
-import { toE164 } from '@/components/demos/demoUi';
+import { formatClock, toE164 } from '@/components/demos/demoUi';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
 
 jest.mock('@/lib/api');
@@ -236,6 +236,57 @@ describe('Book a Demo page', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel demo' }));
     await waitFor(() => expect(api.cancelDemoBooking).toHaveBeenCalledWith(booking().id));
     expect(await screen.findByText('Your demo was cancelled.')).toBeInTheDocument();
+  });
+
+  it('says why a call did not connect and when it will be tried again', async () => {
+    const retryAt = '2026-12-02T09:18:00Z';
+    respond({ requests: [request({ status: 'queued', status_reason: 'retry_after_platform_error', next_attempt_at: retryAt,
+      receptionist_attempts: 1, receptionist_call: { status: 'ended', outcome: 'platform_error', attempt_number: 1, attempts: 1 } })] });
+    renderPage();
+    const card = await screen.findByRole('region', { name: 'Your demo request' });
+    const said = `The call couldn't be connected (phone line problem). We'll try again at ${formatClock(retryAt)}.`;
+    expect(within(card).getByText(said)).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Demo requests table' })).getByText(said)).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Cancel request' })).toBeInTheDocument(); // queued again: cancellable
+  });
+
+  it('offers cancel while calling, checks the call first and shows a refusal as the backend gives it', async () => {
+    const calling = request({ status: 'calling', receptionist_attempts: 1,
+      receptionist_call: { status: 'placed', outcome: null, attempt_number: 1, attempts: 1 } });
+    respond({ requests: [calling] });
+    api.cancelDemoRequest.mockRejectedValue({ response: { status: 409, data: { detail: { code: 'call_in_progress',
+      message: "Our receptionist's call is ringing or in progress. You can cancel once it has ended." } } } });
+    renderPage();
+    const card = await screen.findByRole('region', { name: 'Your demo request' });
+    fireEvent.click(within(card).getByRole('button', { name: 'Cancel request' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('We will check the call first');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel request' }));
+    await waitFor(() => expect(api.cancelDemoRequest).toHaveBeenCalledWith(calling.id));
+    expect(await screen.findByText("Our receptionist's call is ringing or in progress. You can cancel once it has ended."))
+      .toBeInTheDocument();
+  });
+
+  it('reports a calling request whose call had already ended as closed, not cancelled', async () => {
+    const calling = request({ status: 'calling', receptionist_call: { status: 'placed', attempt_number: 1, attempts: 1 } });
+    respond({ requests: [calling] });
+    api.cancelDemoRequest.mockResolvedValue({ data: request({ status: 'ended_no_booking',
+      status_reason: 'call_ended_without_booking' }) });
+    renderPage();
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Your demo request' }))
+      .getByRole('button', { name: 'Cancel request' }));
+    respond({ requests: [request({ status: 'ended_no_booking', status_reason: 'call_ended_without_booking' })] });
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel request' }));
+    expect(await screen.findByText(/The call had already ended, so this request is closed/)).toBeInTheDocument();
+  });
+
+  it('never offers cancel while a call is being placed', async () => {
+    respond({ requests: [request({ status: 'queued', status_reason: 'call_unconfirmed',
+      receptionist_call: { status: 'uncertain', attempt_number: 1, attempts: 1 } })] });
+    renderPage();
+    const card = await screen.findByRole('region', { name: 'Your demo request' });
+    expect(within(card).getByText(/We are placing the call/)).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Cancel request' })).not.toBeInTheDocument();
   });
 
   it('pages through more requests', async () => {

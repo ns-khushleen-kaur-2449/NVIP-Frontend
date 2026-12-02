@@ -14,7 +14,7 @@ import { EmptyState, ErrorState, ScrollTable, SkeletonRows } from '@/components/
 import {
   ACTIVE_BOOKING_STATUSES, CONSENT_TEXT, CONSENT_TEXT_VERSION, NOTIFICATION_KIND, OPEN_REQUEST_STATUSES,
   bookingStatus, browserTimezone, callStatus, formatDuration, formatWhen, newIdempotencyKey, notificationStatus,
-  reasonText, requestStatus, shortId, toE164,
+  reasonText, requestReason, requestStatus, shortId, toE164,
 } from '@/components/demos/demoUi';
 
 const PAGE = 20;
@@ -162,8 +162,12 @@ function RequestForm({ user, onCreated, onInProgress }) {
 /** The request in progress: what has really happened so far (never "booked" before the backend says so). */
 function OpenRequest({ request, onCancel }) {
   const [label, tone] = requestStatus(request.status);
-  const reason = reasonText(request.status_reason);
+  const reason = requestReason(request);
   const callOpen = ['dialing', 'placed', 'uncertain', 'live'].includes(request.receptionist_call?.status);
+  // While calling, the backend asks the calling provider first and cancels only a call that ended or never started
+  // (a ringing or live call is refused with its reason); a call still being placed is never offered.
+  const cancellable = (request.status === 'queued' && !callOpen)
+    || (request.status === 'calling' && ['placed', 'live'].includes(request.receptionist_call?.status));
   return (
     <section aria-label="Your demo request" className="ops-card space-y-3 p-5">
       <div className="flex flex-wrap items-center gap-3">
@@ -176,7 +180,7 @@ function OpenRequest({ request, onCancel }) {
         {request.status === 'calling' && `Our AI receptionist is calling ${request.phone_e164}.`}
       </p>
       {reason && <p className="text-sm text-muted-foreground">{reason}</p>}
-      {request.status === 'queued' && !callOpen && (
+      {cancellable && (
         <OpsButton size="sm" variant="quiet" onClick={() => onCancel(request)}>Cancel request</OpsButton>
       )}
     </section>
@@ -205,7 +209,7 @@ function RequestsTable({ rows }) {
             <td className="px-4 py-3">{row.demo_agent?.name || <span className="text-muted-foreground">Not chosen yet</span>}</td>
             <td className="px-4 py-3">
               <Status value={row.status} map={requestStatus} />
-              {reasonText(row.status_reason) && <p className="mt-1 max-w-[220px] text-xs text-muted-foreground">{reasonText(row.status_reason)}</p>}
+              {requestReason(row) && <p className="mt-1 max-w-[220px] text-xs text-muted-foreground">{requestReason(row)}</p>}
             </td>
             <td className="px-4 py-3">
               <CallBadge call={row.receptionist_call} empty="Not called yet" />
@@ -345,8 +349,11 @@ export default function BookDemo() {
 
   const cancelRequest = async () => {
     try {
-      await cancelDemoRequest(confirm.row.id);
-      setNotice({ tone: 'info', text: 'Your demo request was cancelled.' });
+      const { data } = await cancelDemoRequest(confirm.row.id);
+      // A call that had already ended closes the request itself; the backend then returns it as the call left it.
+      setNotice({ tone: 'info', text: data?.status && data.status !== 'cancelled'
+        ? 'The call had already ended, so this request is closed. You can request a new call.'
+        : 'Your demo request was cancelled.' });
       await load();
       return true;
     } catch (error) {
@@ -371,7 +378,9 @@ export default function BookDemo() {
 
   const confirmProps = confirm?.kind === 'request'
     ? { title: 'Cancel this demo request?', confirmLabel: 'Cancel request', danger: true, onConfirm: cancelRequest,
-      description: 'Our AI receptionist will not call you for this request. You can ask for a new call at any time.' }
+      description: confirm.row.status === 'calling'
+        ? 'We will check the call first: a call that is ringing or in progress cannot be cancelled. If it has ended or never connected, the request is cancelled and you can ask for a new call.'
+        : 'Our AI receptionist will not call you for this request. You can ask for a new call at any time.' }
     : confirm?.kind === 'booking'
       ? { title: `Cancel the ${confirm.row.demo_agent?.name || ''} demo?`, confirmLabel: 'Cancel demo', danger: true,
         onConfirm: cancelBooking,

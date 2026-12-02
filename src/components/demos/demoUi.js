@@ -62,11 +62,11 @@ export const REASONS = {
   cancelled_by_tenant: 'Cancelled by you.',
   dialing: 'Placing the call now.',
   call_unconfirmed: 'We are confirming with our calling provider whether the call was placed. We never call twice.',
-  retry_after_no_answer: 'No answer. We will try again shortly.',
-  retry_after_platform_error: 'The call could not be placed. We will try again shortly.',
+  retry_after_no_answer: "You didn't answer. We will try again shortly.",
+  retry_after_platform_error: "The call couldn't be connected (phone line problem). We will try again shortly.",
   call_ended_without_booking: 'The call ended without a booking. You can request another call.',
-  no_answer_retries_exhausted: 'We could not reach you after several tries.',
-  platform_retries_exhausted: 'Our calling service failed several times.',
+  no_answer_retries_exhausted: "We couldn't reach you after several tries. Request a new call when you're free.",
+  platform_retries_exhausted: "We couldn't connect the call after several tries (phone line problem). Please request a new call later.",
   no_call_found: 'The call was never placed.',
   vapi_not_configured: 'Our calling service is not set up yet.',
   call_signing_not_configured: 'Our calling service is not set up yet.',
@@ -85,6 +85,34 @@ export const REASONS = {
 };
 
 export const reasonText = (code) => (code ? REASONS[code] || code : null);
+
+// A retry the Receptionist has scheduled: said with its time ("We'll try again at 14:48").
+const RETRY_REASONS = {
+  retry_after_no_answer: "You didn't answer.",
+  retry_after_platform_error: "The call couldn't be connected (phone line problem).",
+};
+
+/** A clock time (HH:MM) in a given zone, else the browser's; null when there is no valid moment. */
+export function formatClock(value, timeZone) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  try {
+    return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', ...(timeZone ? { timeZone } : {}) })
+      .format(date);
+  } catch {
+    return null;
+  }
+}
+
+/** A request's status reason in words; a queued retry says when it will be tried ("We'll try again at 14:48"). */
+export function requestReason(request) {
+  if (!request) return null;
+  const retry = RETRY_REASONS[request.status_reason];
+  const at = request.status === 'queued' ? formatClock(request.next_attempt_at) : null;
+  if (retry && at) return `${retry} We'll try again at ${at}.`;
+  return reasonText(request.status_reason);
+}
 
 export const OPEN_REQUEST_STATUSES = ['queued', 'calling'];
 export const ACTIVE_BOOKING_STATUSES = ['booked', 'in_progress'];
