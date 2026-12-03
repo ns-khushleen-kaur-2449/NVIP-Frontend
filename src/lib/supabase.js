@@ -29,11 +29,15 @@ function supabase() {
   return client;
 }
 
+// Supabase answers `otp_expired` ("Token has expired or is invalid") for a code that expired, was already used, or was
+// replaced by a newer one: the message must not claim it simply expired.
+export const CODE_NO_LONGER_VALID = 'This code is no longer valid. Request a new code and use the latest one.';
+
 /** A plain-language message for a Supabase Auth error. */
 export function supabaseErrorMessage(error) {
   const text = `${error?.message || ''}`.toLowerCase();
   const code = error?.code || '';
-  if (code === 'otp_expired' || text.includes('expired')) return 'That code has expired. Send a new one.';
+  if (code === 'otp_expired' || text.includes('expired')) return CODE_NO_LONGER_VALID;
   if (text.includes('invalid') && (text.includes('otp') || text.includes('token'))) return 'That code is not correct. Check it and try again.';
   if (code === 'otp_disabled' || text.includes('signups not allowed')) {
     return 'There is no NVIP account for this email yet. Create one instead.';

@@ -76,10 +76,15 @@ test('a malformed, wrong or expired code is reported and never sent to the backe
   expect(await screen.findByRole('alert')).toHaveTextContent('Enter the code');
   expect(supabase.verifyEmailCode).not.toHaveBeenCalled();
 
-  supabase.verifyEmailCode.mockRejectedValueOnce(new Error('That code has expired. Send a new one.'));
+  // Supabase's own refusal for an expired, used or superseded code, mapped by the real supabaseErrorMessage.
+  const { supabaseErrorMessage } = jest.requireActual('@/lib/supabase');
+  supabase.supabaseErrorMessage.mockImplementation(supabaseErrorMessage);
+  supabase.verifyEmailCode.mockRejectedValueOnce(Object.assign(new Error('Token has expired or is invalid'),
+    { code: 'otp_expired', status: 403 }));
   type('Code', '654321');
   fireEvent.click(screen.getByRole('button', { name: 'Verify and continue' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('expired');
+  expect(await screen.findByRole('alert'))
+    .toHaveTextContent('This code is no longer valid. Request a new code and use the latest one.');
   expect(registerWithEmailCode).not.toHaveBeenCalled();
 });
 

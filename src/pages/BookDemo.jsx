@@ -14,7 +14,7 @@ import { EmptyState, ErrorState, ScrollTable, SkeletonRows } from '@/components/
 import {
   ACTIVE_BOOKING_STATUSES, CONSENT_TEXT, CONSENT_TEXT_VERSION, NOTIFICATION_KIND, OPEN_REQUEST_STATUSES,
   bookingStatus, browserTimezone, callStatus, formatDuration, formatWhen, newIdempotencyKey, notificationStatus,
-  reasonText, requestReason, requestStatus, shortId, toE164,
+  bookingReason, requestReason, requestStatus, shortId, toE164, transcriptAvailable,
 } from '@/components/demos/demoUi';
 
 const PAGE = 20;
@@ -216,7 +216,7 @@ function RequestsTable({ rows }) {
               {row.call_duration_seconds !== null && row.call_duration_seconds !== undefined && (
                 <p className="mt-1 text-xs text-muted-foreground">{formatDuration(row.call_duration_seconds)}</p>
               )}
-              {row.receptionist_call?.status === 'ended' && (
+              {transcriptAvailable(row.receptionist_call) && (
                 <DemoTranscript load={() => getDemoRequestTranscript(row.id)} />
               )}
             </td>
@@ -269,14 +269,14 @@ function BookingsTable({ rows, onCancel }) {
             <td className="px-4 py-3">{row.timezone}</td>
             <td className="px-4 py-3">
               <Status value={row.status} map={bookingStatus} />
-              {reasonText(row.failure_reason) && <p className="mt-1 max-w-[220px] text-xs text-muted-foreground">{reasonText(row.failure_reason)}</p>}
+              {bookingReason(row) && <p className="mt-1 max-w-[220px] text-xs text-muted-foreground">{bookingReason(row)}</p>}
             </td>
             <td className="px-4 py-3">
               <CallBadge call={row.demo_call} empty={row.status === 'booked' ? 'Scheduled' : '—'} />
               {row.status === 'booked' && row.next_attempt_at && row.demo_call?.status === 'ended' && (
                 <p className="mt-1 text-xs text-muted-foreground">Next try {formatWhen(row.next_attempt_at, row.timezone)}</p>
               )}
-              {row.demo_call?.status === 'ended' && (
+              {transcriptAvailable(row.demo_call) && (
                 <DemoTranscript load={() => getDemoBookingTranscript(row.id)} />
               )}
             </td>

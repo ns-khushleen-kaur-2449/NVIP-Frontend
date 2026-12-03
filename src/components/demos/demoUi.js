@@ -22,7 +22,8 @@ export const BOOKING_STATUS = {
   no_show: ['No show', 'warn'],
   cancelled: ['Cancelled', 'neutral'],
   failed: ['Failed', 'bad'],
-  voided: ['Voided', 'neutral'],
+  // Given back by NVIP (a failure on our side, or a Super Admin): it does not count, so it can be booked again.
+  voided: ['Not counted', 'neutral'],
 };
 
 const CALL_STATUS = {
@@ -86,6 +87,29 @@ export const REASONS = {
 
 export const reasonText = (code) => (code ? REASONS[code] || code : null);
 
+// A booking's explanation depends on its status as well as its reason.  Only a VOIDED booking was given back (it does
+// not count, so the demo can be booked again); a booking that ended "failed" before failures on NVIP's side were voided
+// automatically still uses its demo up, and is never told otherwise.
+const GIVEN_BACK = "This booking was voided: it doesn't count, so you can book this demo again.";
+const VOIDED_FOR = {
+  dispatch_window_missed: `The demo call couldn't be started on time because of a problem on our side. ${GIVEN_BACK}`,
+  platform_retries_exhausted: `We couldn't connect the demo call after several tries because of a problem on our side. ${GIVEN_BACK}`,
+};
+const MANUALLY_VOIDED = "NVIP voided this booking: it doesn't count, so you can book this demo again.";
+const FAILED_FOR = {
+  dispatch_window_missed: 'The demo call could not be started on time.',
+  platform_retries_exhausted: "We couldn't connect the demo call after several tries.",
+};
+
+/** A booking's status explained: { status, failure_reason } as the backend sends them. */
+export function bookingReason(booking) {
+  if (!booking) return null;
+  const code = booking.failure_reason;
+  if (booking.status === 'voided') return VOIDED_FOR[code] || MANUALLY_VOIDED;
+  if (booking.status === 'failed') return FAILED_FOR[code] || reasonText(code);
+  return reasonText(code);
+}
+
 // A retry the Receptionist has scheduled: said with its time ("We'll try again at 14:48").
 const RETRY_REASONS = {
   retry_after_no_answer: "You didn't answer.",
@@ -121,6 +145,15 @@ const pick = (map, value) => map[value] || [value, 'neutral'];
 export const requestStatus = (value) => pick(REQUEST_STATUS, value);
 export const bookingStatus = (value) => pick(BOOKING_STATUS, value);
 export const notificationStatus = (value) => pick(NOTIFICATION_STATUS, value);
+
+/**
+ * A call that really connected: ended with the platform's own `answered` outcome (Vapi's end reason classified by the
+ * backend). `status: 'ended'` alone is never proof: a platform error, a missed call or no answer also end.
+ */
+export const callConnected = (call) => call?.status === 'ended' && call.outcome === 'answered';
+
+/** The transcript is offered only for a call that connected and whose transcript exists (`has_transcript`). */
+export const transcriptAvailable = (call) => callConnected(call) && call.has_transcript === true;
 
 /** A call attempt as words: its outcome once it ended, else its state. */
 export function callStatus(call) {

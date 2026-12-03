@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import BookDemo, { POLL_MS } from './BookDemo';
 import * as api from '@/lib/api';
 import { Sidebar } from '@/components/layout/Sidebar';
@@ -280,6 +280,34 @@ describe('Book a Demo page', () => {
     expect(await screen.findByText(/The call had already ended, so this request is closed/)).toBeInTheDocument();
   });
 
+  it('explains a voided booking by its reason and never tells a historical failed booking it can be booked again', async () => {
+    const bookingOf = (id, status, reason) => booking({ id, status, failure_reason: reason, cancellable: false });
+    respond({ bookings: [
+      bookingOf('b-missed', 'voided', 'dispatch_window_missed'),
+      bookingOf('b-retries', 'voided', 'platform_retries_exhausted'),
+      bookingOf('b-manual', 'voided', null),
+      bookingOf('b-old-fail', 'failed', 'dispatch_window_missed'),
+    ] });
+    renderPage();
+    const row = async (id) => screen.findByTestId(`booking-${id}`);
+    const missed = await row('b-missed');
+    expect(within(missed).getByText('Not counted')).toBeInTheDocument();
+    expect(within(missed).getByText(/couldn't be started on time because of a problem on our side\. This booking was voided: it doesn't count, so you can book this demo again\./)).toBeInTheDocument();
+    expect(within(missed).queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    const retries = await row('b-retries');
+    expect(within(retries).getByText('Not counted')).toBeInTheDocument();
+    expect(within(retries).getByText(/couldn't connect the demo call after several tries because of a problem on our side\. This booking was voided/)).toBeInTheDocument();
+    // Voided by a Super Admin for another reason: the generic wording.
+    const manual = await row('b-manual');
+    expect(within(manual).getByText('Not counted')).toBeInTheDocument();
+    expect(within(manual).getByText("NVIP voided this booking: it doesn't count, so you can book this demo again.")).toBeInTheDocument();
+    // Failed before the rule: it still uses the demo up, so it is never told otherwise.
+    const old = await row('b-old-fail');
+    expect(within(old).getByText('Failed')).toBeInTheDocument();
+    expect(within(old).getByText('The demo call could not be started on time.')).toBeInTheDocument();
+    expect(within(old).queryByText(/doesn't count|book this demo again/)).not.toBeInTheDocument();
+  });
+
   it('never offers cancel while a call is being placed', async () => {
     respond({ requests: [request({ status: 'queued', status_reason: 'call_unconfirmed',
       receptionist_call: { status: 'uncertain', attempt_number: 1, attempts: 1 } })] });
@@ -302,7 +330,9 @@ describe('Book a Demo page', () => {
 });
 
 describe('call transcripts', () => {
-  const ended = { status: 'ended', outcome: 'answered', attempt_number: 1, attempts: 1, duration_seconds: 120 };
+  // A call that connected (the platform's answered outcome) and whose transcript exists.
+  const ended = { status: 'ended', outcome: 'answered', attempt_number: 1, attempts: 1, duration_seconds: 120,
+    started_at: NOW, ended_at: NOW, has_transcript: true };
   const call = (overrides = {}) => ({ ...ended, started_at: NOW, ended_at: NOW, transcript: null, summary: null, ...overrides });
 
   it('shows the Receptionist call transcript of a request only when asked', async () => {
@@ -344,6 +374,43 @@ describe('call transcripts', () => {
     const row = await screen.findByTestId(`request-${request().id}`);
     fireEvent.click(within(row).getByRole('button', { name: 'Show transcript' }));
     expect(await within(row).findByText('No transcript for this call yet.')).toBeInTheDocument();
+  });
+
+  describe.each([
+    ['request', (callView) => ({ requests: [request({ status: 'ended_no_booking', receptionist_call: callView })] }),
+      () => `request-${request().id}`],
+    ['booking', (callView) => ({ bookings: [booking({ status: 'completed', cancellable: false, demo_call: callView })] }),
+      () => `booking-${booking().id}`],
+  ])('the transcript option on a %s', (_kind, rows, testId) => {
+    const shown = async (callView) => {
+      cleanup();                                   // each check sees only its own render
+      respond(rows(callView));
+      renderPage();
+      const row = await screen.findByTestId(testId());
+      return Boolean(within(row).queryByRole('button', { name: 'Show transcript' }));
+    };
+
+    it('1. is offered for a connected, completed call with a transcript', async () => {
+      expect(await shown(ended)).toBe(true);
+    });
+
+    it('2. is never offered for a call that ended without connecting, even if marked ended', async () => {
+      expect(await shown({ ...ended, outcome: null, started_at: null, duration_seconds: null })).toBe(false);
+    });
+
+    it('3. is never offered after a platform error', async () => {
+      expect(await shown({ ...ended, outcome: 'platform_error', started_at: null, duration_seconds: null, has_transcript: false })).toBe(false);
+      expect(await shown({ ...ended, outcome: 'platform_error' })).toBe(false);   // even if a log had text
+    });
+
+    it('4. is never offered when the call was not answered', async () => {
+      expect(await shown({ ...ended, outcome: 'no_answer', started_at: null, duration_seconds: null, has_transcript: false })).toBe(false);
+      expect(await shown({ ...ended, outcome: 'no_answer' })).toBe(false);        // e.g. a voicemail
+    });
+
+    it('5. is not offered for a connected call whose transcript is not available', async () => {
+      expect(await shown({ ...ended, has_transcript: false })).toBe(false);
+    });
   });
 
   it('labels each call when there were several, and retries a failed load', async () => {
