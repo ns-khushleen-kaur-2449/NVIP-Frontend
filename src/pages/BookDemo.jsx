@@ -4,6 +4,7 @@ import {
   cancelDemoBooking, cancelDemoRequest, createDemoRequest, getDemoBookingTranscript, getDemoBookings,
   getDemoRequestTranscript, getDemoRequests,
 } from '@/lib/api';
+import DemoResultCard from '@/components/demos/DemoResultCard';
 import DemoTranscript from '@/components/demos/DemoTranscript';
 import { useAuth } from '@/lib/AuthContext';
 import { errorMessage } from '@/hooks/useApiAction';
@@ -44,7 +45,8 @@ function CallBadge({ call, empty = 'Not started' }) {
 
 // Optional business context for personalising the demo call (all optional; blanks are never sent).
 export const CONTEXT_FIELDS = [
-  { name: 'product_name', label: 'What do you sell?', max: 120, placeholder: 'e.g. Appointment booking app for clinics' },
+  { name: 'product_name', label: 'What do you sell?', max: 120, placeholder: 'e.g. Appointment booking app for clinics',
+    hint: 'For the Real Estate demo, enter your project name: the demo call then uses it.' },
   { name: 'target_audience', label: 'Who do you sell to?', max: 200, placeholder: 'e.g. Independent dental clinics' },
   { name: 'sales_pitch', label: 'Your one-line pitch', max: 300, placeholder: 'e.g. Fewer no-shows with automatic reminders' },
 ];
@@ -137,12 +139,14 @@ function RequestForm({ user, onCreated, onInProgress }) {
           follows its standard script.
         </p>
         <div className="mt-3 space-y-3">
-          {CONTEXT_FIELDS.map(({ name, label, max, placeholder }) => (
+          {CONTEXT_FIELDS.map(({ name, label, max, placeholder, hint }) => (
             <div key={name} className="space-y-1">
               <label htmlFor={`demo-${name}`} className="text-sm font-medium">{label}</label>
               <input id={`demo-${name}`} type="text" maxLength={max} value={context[name]} placeholder={placeholder}
+                aria-describedby={hint ? `demo-${name}-hint` : undefined}
                 onChange={(event) => setContext((current) => ({ ...current, [name]: event.target.value }))}
                 className="h-10 w-full max-w-lg rounded-lg border border-border bg-card px-3 text-sm" />
+              {hint && <p id={`demo-${name}-hint`} className="text-xs text-muted-foreground">{hint}</p>}
             </div>
           ))}
         </div>
@@ -388,6 +392,8 @@ export default function BookDemo() {
       : null;
 
   const activeBookings = bookings?.filter((row) => ACTIVE_BOOKING_STATUSES.includes(row.status)) || [];
+  // Every finished demo call: what it was, and how to get the real agent (decided 04 Dec 2026).
+  const completedBookings = bookings?.filter((row) => row.status === 'completed') || [];
 
   return <>
     <main className="ops mx-auto max-w-[1280px] space-y-6 p-4 sm:p-6">
@@ -425,6 +431,13 @@ export default function BookDemo() {
           <p className="text-sm text-muted-foreground">
             You have {activeBookings.length === 1 ? 'a demo' : `${activeBookings.length} demos`} booked. The AI agent calls you at the booked time.
           </p>
+        )}
+
+        {completedBookings.length > 0 && (
+          <section aria-label="Demo results" className="space-y-3">
+            <h2 className="text-xl font-semibold tracking-tight">Your demo results</h2>
+            {completedBookings.map((row) => <DemoResultCard key={row.id} booking={row} />)}
+          </section>
         )}
 
         <section aria-label="Demo bookings" className="space-y-3">
