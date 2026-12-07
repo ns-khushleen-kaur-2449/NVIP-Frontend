@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import AgentsAdminPage from '@/pages/admin/AgentsAdmin';
@@ -75,7 +75,8 @@ describe('agent permissions', () => {
     expect(catalog(USERS.super_admin)).toBe(true);
     ['tenant_admin', 'manager', 'rep'].forEach((role) => expect(catalog(USERS[role])).toBe(false));
     renderWithAuth(<WorkspaceHeader />, { user: USERS.rep, path: '/dashboard' });
-    expect(screen.getByText('Agents')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
+    expect(screen.getByRole('link', { name: 'My agents' })).toHaveAttribute('href', '/agents');
   });
 });
 

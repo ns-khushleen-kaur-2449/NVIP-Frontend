@@ -20,7 +20,7 @@ function Where() {
 
 beforeEach(() => {
   jest.resetAllMocks();
-  api.getBillingSubscription.mockResolvedValue({ data: { plan: 'plus', plan_name: 'Plus' } });
+  api.getBillingSubscription.mockResolvedValue({ data: { plan: 'paid', plan_name: 'Outbound Lead Generation Starter' } });
 });
 
 test.each(['tenant_admin', 'manager', 'rep'])('an NVIP %s never sees the Assistant builder in the menu', (role) => {

@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, ArrowRight, Bot, Check, Clock, Loader2, Lock, Megaphone, Mic, PhoneIncoming, ShoppingCart, Sparkles,
+  AlertTriangle, ArrowRight, Bot, Check, Clock, Lock, Megaphone, Mic, PhoneIncoming, ShoppingCart, Sparkles,
 } from 'lucide-react';
-import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { errorText } from '@/components/admin/userBits';
 import {
@@ -56,14 +55,18 @@ function ToolList({ tools }) {
   );
 }
 
-/** The action of an agent the organisation hasn't bought: Purchase (billing) for those who manage billing. */
+/**
+ * The action of an agent the organisation hasn't bought: Purchase (billing) for those who manage billing. Pricing is per
+ * agent, so it opens that agent's plans on the Billing page.
+ */
 function PurchaseAction({ agent, user }) {
   if (!canManageBilling(user)) {
     return <span className="text-xs text-muted-foreground">Ask your Tenant Admin to purchase</span>;
   }
+  const billingKey = getAgentByBackendKey(agent.key)?.billingKey;
   return (
     <Button asChild className="group/btn px-5">
-      <Link to="/billing" data-testid={`agent-purchase-${agent.key}`}>
+      <Link to={billingKey ? `/billing?agent=${billingKey}` : '/billing'} data-testid={`agent-purchase-${agent.key}`}>
         <ShoppingCart aria-hidden="true" />Purchase<span className="sr-only"> {agent.name}</span>
       </Link>
     </Button>
@@ -411,30 +414,39 @@ export default function AgentsPage() {
     user,
   }) : [];
 
-  const cards = (() => {
-    if (newMode && instances?.failed) return [];
+  // Cards sorted into what the organisation can use now and what it could add, with counts for the summary.
+  const stats = { ready: 0, setup: 0, locked: 0 };
+  const { mine, addable } = (() => {
+    const mineList = [];
+    const lockedList = [];
+    if (newMode && instances?.failed) return { mine: mineList, addable: lockedList };
     if (!useTypes) {
       const owned = new Set((agents || []).map((agent) => agent.id));
       const purchasable = catalog.filter((entry) => !entry.usable && entry.has_screen !== false && !owned.has(entry.id));
-      return [
-        ...(agents || []).map((agent) => <LegacyCard key={agent.id} agent={agent} user={user} />),
-        ...purchasable.map((agent) => <LegacyCard key={agent.id} agent={agent} locked user={user} />),
-      ];
+      (agents || []).forEach((agent) => {
+        if (agentRoute(agent)) stats.ready += 1;
+        mineList.push(<LegacyCard key={agent.id} agent={agent} user={user} />);
+      });
+      purchasable.forEach((agent) => lockedList.push(<LegacyCard key={agent.id} agent={agent} locked user={user} />));
+      stats.locked = lockedList.length;
+      return { mine: mineList, addable: lockedList };
     }
     const shown = new Set(instances.types.map((entry) => entry.id));
     const typeOf = (entry) => entry.agent_type || canonicalAgentType(entry.key);
-    const list = [];
     const locked = [];
     instances.types.forEach((entry) => {
       const type = typeOf(entry);
       if (!entry.usable) {
-        // A type the tenant's pack runs (Inbound SDR) gets its own locked card; others join the group.
-        if (isConfigurableAgentType(type)) list.push(<NotInPlanCard key={entry.id} names={[agentTypeLabel(type)]} user={user} testId={`agent-card-${type}`} />);
+        // A type the tenant's pack runs (Inbound SDR) gets its own locked card; others get a Purchase card each.
+        if (isConfigurableAgentType(type)) lockedList.push(<NotInPlanCard key={entry.id} names={[agentTypeLabel(type)]} user={user} testId={`agent-card-${type}`} />);
         else locked.push(entry);
       } else if (!isConfigurableAgentType(type)) {
-        list.push(<LegacyCard key={entry.id} agent={entry} user={user} />);
+        if (agentRoute(entry)) stats.ready += 1;
+        mineList.push(<LegacyCard key={entry.id} agent={entry} user={user} />);
       } else {
-        list.push(
+        if (instanceState(instances.byType[type]) === INSTANCE_STATES.ACTIVE) stats.ready += 1;
+        else if (configurable) stats.setup += 1;
+        mineList.push(
           <AgentTypeCard key={entry.id} agentType={type} name={agentTypeLabel(type)} primary={type === 'sdr_outbound'}
             description={TYPE_DESCRIPTIONS[type] || entry.description}
             instance={instances.byType[type]} payload={instances.payloads[type]} languages={languages} user={user} phoneNumbers={phoneNumbers || []} campaigns={campaigns} />,
@@ -442,9 +454,9 @@ export default function AgentsPage() {
       }
     });
     instances.catalog.filter((entry) => !entry.usable && !shown.has(entry.id)).forEach((entry) => locked.push(entry));
-    // Each agent not bought gets its own card with a Purchase button.
-    locked.forEach((entry) => list.push(<LegacyCard key={entry.id} agent={entry} locked user={user} />));
-    return list;
+    locked.forEach((entry) => lockedList.push(<LegacyCard key={entry.id} agent={entry} locked user={user} />));
+    stats.locked = lockedList.length;
+    return { mine: mineList, addable: lockedList };
   })();
 
   // NVIP catalog agents the backend has no agent for, and that no backend list above mentions (by key or type).
@@ -455,49 +467,206 @@ export default function AgentsPage() {
   const comingSoon = waiting || instances?.failed ? [] : NVIP_AGENTS.filter(
     (agent) => !runsOnBackend(agent) && !backendKeys.has(agent.backend.catalogKey),
   );
+  const empty = mine.length === 0 && addable.length === 0;
 
   return (
-    <div className="ops max-w-6xl mx-auto space-y-8 pt-2" data-testid="agents-page">
-      {/* The header's active "Agents" tab already names the page: the title is for screen readers only, and the line on
-          what the page is for stays. */}
-      <header>
-        <h1 className="sr-only">Agents</h1>
-        <p className="max-w-xl text-sm text-muted-foreground sm:text-[0.95rem]">
-          {useTypes ? 'Set an agent up once. Campaigns and phone numbers then use it.' : 'The AI agents available to your organisation.'}
-        </p>
-      </header>
-      {useTypes && <h2 className="text-xl font-bold tracking-[-0.02em]">Your agents</h2>}
-      {useTypes && !instances.failed && readiness.length > 0 && (
-        <div role="status" className="ops-tone ops-tone-warn space-y-1 rounded-xl px-4 py-3 text-sm" data-testid="calling-readiness">
-          {readiness.map((issue) => (
-            <p key={issue.code}>
-              <span className="font-semibold">{issue.title}.</span>{' '}
-              {issue.fix?.to ? <Link className="underline" to={issue.fix.to}>{issue.fix.label}</Link> : issue.fix?.label}
-            </p>
-          ))}
-        </div>
-      )}
+    <div className="ops max-w-6xl mx-auto space-y-10 pt-2 pb-12" data-testid="agents-page">
+      <AgentsHero user={user} useTypes={useTypes} stats={waiting || instances?.failed || empty ? null : stats} />
+
+      {useTypes && !instances.failed && readiness.length > 0 && <ReadinessPanel issues={readiness} />}
 
       {waiting ? (
-        <div className="flex justify-center py-10" aria-busy="true"><Loader2 className="w-5 h-5 animate-spin text-primary" aria-label="Loading agents" /></div>
+        <SkeletonGrid />
       ) : instances?.failed ? (
-        <Card className="card-base p-8 text-center text-sm text-muted-foreground" role="alert">Agent setup couldn't be loaded. Refresh the page to try again.</Card>
-      ) : cards.length === 0 ? (
-        <Card className="card-base p-8 text-center text-sm text-muted-foreground">
-          No agents are available to your organisation yet. Ask your platform administrator to enable one.
-        </Card>
+        <EmptyState role="alert" icon={AlertTriangle} title="We couldn't load your agents"
+          text="Agent setup couldn't be loaded. Refresh the page to try again." />
+      ) : empty ? (
+        <EmptyState icon={Bot} title="No agents yet"
+          text="No agents are available to your organisation yet. Ask your platform administrator to enable one." />
       ) : (
-        <div className="grid auto-rows-fr gap-6 sm:grid-cols-2 lg:grid-cols-3">{cards}</div>
+        <>
+          {mine.length > 0 && (
+            <AgentSection id="your-agents" title="Your agents" count={mine.length}
+              hint={useTypes ? 'Open an agent to see its activity, or finish setting it up.' : 'Open an agent to start working with it.'}>
+              <div className="grid auto-rows-fr gap-6 sm:grid-cols-2 lg:grid-cols-3">{mine}</div>
+            </AgentSection>
+          )}
+          {addable.length > 0 && (
+            <AgentSection id="add-agents" title="Add to your workspace" count={addable.length}
+              hint="More agents run on the same platform. Add them to your plan when you need them."
+              action={canManageBilling(user) ? (
+                <Link to="/billing" className="nvw-link group/link inline-flex items-center gap-1.5 text-sm">
+                  Compare plans<ArrowRight className="h-4 w-4 transition-transform group-hover/link:translate-x-0.5" aria-hidden="true" />
+                </Link>
+              ) : null}>
+              <div className="grid auto-rows-fr gap-6 sm:grid-cols-2 lg:grid-cols-3">{addable}</div>
+            </AgentSection>
+          )}
+        </>
       )}
 
       {comingSoon.length > 0 && (
-        <section className="space-y-4 pt-2" aria-labelledby="nvip-more-agents" data-testid="nvip-coming-soon">
-          <h2 id="nvip-more-agents" className="text-xl font-bold tracking-[-0.02em]">More NVIP agents</h2>
+        <section className="space-y-5" aria-labelledby="nvip-more-agents" data-testid="nvip-coming-soon">
+          <SectionHeading id="nvip-more-agents" title="More NVIP agents" hint="On the way. Have a look at what they will do." />
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {comingSoon.map((agent) => <ComingSoonCard key={agent.type} agent={agent} />)}
           </div>
         </section>
       )}
+    </div>
+  );
+}
+
+/** "Good morning" / "Good afternoon" / "Good evening" for the viewer's local time. */
+function greeting(date = new Date()) {
+  const hour = date.getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function firstName(user) {
+  const source = user?.name || user?.full_name || '';
+  return source.trim().split(/\s+/)[0] || '';
+}
+
+/** The page's welcome: who is signed in, what the page is for, and how many agents are ready or waiting. */
+function AgentsHero({ user, useTypes, stats }) {
+  const name = firstName(user);
+  const org = user?.tenant?.name;
+  return (
+    <header className="nvw-agents-hero relative overflow-hidden rounded-[28px] border border-border px-6 py-8 sm:px-10 sm:py-10">
+      <div aria-hidden="true" className="nvw-agents-hero-glow" />
+      <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-xl space-y-3">
+          <p className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-[var(--nvw-orange-ink)]">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            {org ? `${org} · AI agents` : 'Your AI agents'}
+          </p>
+          <h1 className="nvw-h1">
+            {greeting()}{name ? `, ${name}` : ''}
+          </h1>
+          <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+            {useTypes
+              ? 'Set an agent up once. Campaigns and phone numbers then use it.'
+              : 'The AI agents available to your organisation, ready when you are.'}
+          </p>
+        </div>
+        {stats && (
+          <dl className="grid grid-cols-3 gap-3 sm:min-w-[24rem]" data-testid="agents-summary">
+            <Stat label="Ready" value={stats.ready} tone="good" />
+            <Stat label="Need setup" value={stats.setup} tone={stats.setup ? 'warn' : 'neutral'} />
+            <Stat label="Can add" value={stats.locked} tone="neutral" />
+          </dl>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function Stat({ label, value, tone }) {
+  const dot = { good: 'bg-emerald-500', warn: 'bg-amber-500', neutral: 'bg-muted-foreground/40' }[tone];
+  return (
+    <div className="rounded-2xl border border-border bg-card/70 px-4 py-3 backdrop-blur-sm">
+      <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        <span aria-hidden="true" className={cn('h-1.5 w-1.5 rounded-full', dot)} />
+        {label}
+      </dt>
+      <dd className="mt-1 text-2xl font-bold tabular-nums tracking-tight">{value}</dd>
+    </div>
+  );
+}
+
+/** What stops calling (no number, agent not published...), each with the link that fixes it. */
+function ReadinessPanel({ issues }) {
+  return (
+    <div role="status" className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.07] p-5 sm:p-6" data-testid="calling-readiness">
+      <div className="flex items-start gap-4">
+        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-500">
+          <AlertTriangle className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1 space-y-3">
+          <div>
+            <p className="font-semibold">A few things before your agents can call</p>
+            <p className="text-sm text-muted-foreground">Sort these out and calling starts on its own.</p>
+          </div>
+          <ul className="divide-y divide-amber-500/15 overflow-hidden rounded-xl border border-amber-500/20 bg-card/60">
+            {issues.map((issue) => (
+              <li key={issue.code} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
+                <span className="font-medium">{issue.title}</span>
+                {issue.fix?.to ? (
+                  <Link className="nvw-link group/link inline-flex items-center gap-1" to={issue.fix.to}>
+                    {issue.fix.label}<ArrowRight className="h-3.5 w-3.5 transition-transform group-hover/link:translate-x-0.5" aria-hidden="true" />
+                  </Link>
+                ) : issue.fix?.label ? <span className="text-muted-foreground">{issue.fix.label}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SectionHeading({ id, title, count, hint, action }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="space-y-1">
+        <h2 id={id} className="flex items-center gap-2.5 text-xl font-bold tracking-[-0.02em]">
+          {title}
+          {count != null && (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums text-muted-foreground">{count}</span>
+          )}
+        </h2>
+        {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function AgentSection({ id, children, ...heading }) {
+  return (
+    <section className="space-y-5" aria-labelledby={id}>
+      <SectionHeading id={id} {...heading} />
+      {children}
+    </section>
+  );
+}
+
+/** Card-shaped placeholders while the agents load, so the page doesn't jump when they arrive. */
+function SkeletonGrid() {
+  return (
+    <div className="space-y-5" aria-busy="true" aria-label="Loading agents" role="status">
+      <div className="h-6 w-40 animate-pulse rounded-md bg-muted" />
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="nvw-agent-card flex flex-col gap-4 p-6" aria-hidden="true">
+            <div className="flex items-center gap-4">
+              <div className="h-14 w-14 animate-pulse rounded-full bg-muted" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
+                <div className="h-3 w-1/3 animate-pulse rounded bg-muted" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <div className="h-3 w-full animate-pulse rounded bg-muted" />
+              <div className="h-3 w-5/6 animate-pulse rounded bg-muted" />
+            </div>
+            <div className="mt-6 h-9 w-28 animate-pulse rounded-lg bg-muted" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function EmptyState({ icon: Icon, title, text, role }) {
+  return (
+    <div role={role} className="flex flex-col items-center gap-3 rounded-[22px] border border-dashed border-border px-6 py-14 text-center">
+      <span aria-hidden="true" className="nvw-agent-icon h-14 w-14"><Icon className="h-6 w-6" /></span>
+      <p className="text-lg font-semibold">{title}</p>
+      <p className="max-w-md text-sm text-muted-foreground">{text}</p>
     </div>
   );
 }

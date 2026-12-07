@@ -218,11 +218,11 @@ describe('Admin items live in Settings, not the header', () => {
   });
 });
 
-describe('Dashboard is a single entry at the top of the nav', () => {
-  test.each(['super_admin', 'tenant_admin', 'manager', 'rep'])('%s has no second Dashboard under Voice Agent', (role) => {
+describe('The header has no Dashboard entry', () => {
+  test.each(['super_admin', 'tenant_admin', 'manager', 'rep'])('%s sees no Dashboard link, under Voice Agent or elsewhere', (role) => {
     const { container } = renderWithAuth(<WorkspaceHeader />, { user: USERS[role], path: '/voice_agent' });
     expect(container.querySelector('a[href="/voice_agent?tab=dashboard"]')).toBeNull();
-    expect(container.querySelectorAll('a[href="/dashboard"]')).toHaveLength(1);
+    expect(container.querySelectorAll('a[href="/dashboard"]')).toHaveLength(0);
   });
 });
 

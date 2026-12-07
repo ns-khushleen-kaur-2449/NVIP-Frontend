@@ -102,7 +102,7 @@ test('Not in plan: an unusable Inbound SDR and catalog agents the tenant cannot 
   // Each catalog agent not bought gets its own card with a Purchase button.
   const realEstate = screen.getByTestId('agent-card-real_estate');
   expect(realEstate).toHaveTextContent('Not in your plan');
-  expect(within(realEstate).getByRole('link', { name: /purchase/i })).toHaveAttribute('href', '/billing');
+  expect(within(realEstate).getByRole('link', { name: /purchase/i })).toHaveAttribute('href', '/billing?agent=real_estate');
   expect(screen.getAllByRole('link', { name: 'See plans' })[0]).toHaveAttribute('href', '/billing');
 });
 
@@ -115,7 +115,7 @@ test('legacy view: agents in the plan open, the rest of the catalog offers Purch
   ] });
   renderWithAuth(<AgentsPage />, { user: { ...USERS.tenant_admin, features: {} } });
   const hiring = await screen.findByTestId('agent-card-hiring');
-  expect(within(hiring).getByRole('link', { name: /purchase/i })).toHaveAttribute('href', '/billing');
+  expect(within(hiring).getByRole('link', { name: /purchase/i })).toHaveAttribute('href', '/billing?agent=hiring');
   expect(within(screen.getByTestId('agent-card-sdr')).queryByRole('link', { name: /purchase/i })).not.toBeInTheDocument();
   expect(screen.queryByTestId('agent-card-sdr_inbound')).not.toBeInTheDocument();
 });
