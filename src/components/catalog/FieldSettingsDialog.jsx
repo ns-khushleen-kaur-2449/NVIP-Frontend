@@ -65,7 +65,7 @@ export default function FieldSettingsDialog({ open, onOpenChange, column, onSave
     if (!open) return;
     Promise.resolve(getCatalogSettings())
       .then((res) => setLanguages(wordLanguages(res?.data).filter((l) => l.code !== PLAIN_WORD_LANGUAGE)))
-      .catch(() => setLanguages([]));  // Sales Reps may not read settings: no other-language names then
+      .catch(() => setLanguages([]));  // settings unreadable: no other-language names then
   }, [open]);
   useEffect(() => {
     if (open && column) {

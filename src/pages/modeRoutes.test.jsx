@@ -4,8 +4,6 @@ import { ModeRedirect, VoiceAgentModeRedirect, keepQuery } from '@/components/au
 import { accountReadiness } from '@/lib/campaignRefusals';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
 
-jest.mock('@/pages/VoiceAgent', () => function VoiceAgentStub() { return <p>Voice agent page</p>; });
-
 const NEW = { features: { agent_instances: true } };
 const SHARED = { features: { agent_instances: true, shared_assistants: true } };
 
@@ -62,9 +60,17 @@ describe('/voice_agent in the new mode', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/agents/sdr_outbound');
   });
 
-  test('Assistant requests stay reachable (Reps keep their change requests)', () => {
-    visit(<VoiceAgentModeRedirect />, '/va?tab=requests', { ...USERS.rep, ...SHARED });
-    expect(screen.getByText('Voice agent page')).toBeInTheDocument();
+  test('the retired tabs (Assistant requests) and an unknown tab go to the campaign builder', () => {
+    for (const query of ['?tab=requests', '?tab=csv', '?tab=other']) {
+      const { unmount } = visit(<VoiceAgentModeRedirect />, `/va${query}`, { ...USERS.tenant_admin, ...SHARED });
+      expect(screen.getByTestId('where')).toHaveTextContent('/voice-campaigns/new');
+      unmount();
+    }
+  });
+
+  test('the old Voice Agent page is gone even without the agent_instances flag', () => {
+    visit(<VoiceAgentModeRedirect />, '/va?tab=single', { ...USERS.tenant_admin, features: {} });
+    expect(screen.getByTestId('where')).toHaveTextContent('/single-call');
   });
 });
 

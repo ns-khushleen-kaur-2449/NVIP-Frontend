@@ -563,7 +563,7 @@ export function AgentConfigScreen({ agentType: raw, back = DEFAULT_BACK }) {
         action={<Link className="underline" to={BUILDER_LINK}>Open the Assistant builder</Link>} />
     );
   } else if (!canConfigureAgents(user)) {
-    body = <EmptyState title="Managers and Tenant Admins set up agents" action={<Link className="underline" to="/agents">Back to agents</Link>} />;
+    body = <EmptyState title="Tenant Admins set up agents" action={<Link className="underline" to="/agents">Back to agents</Link>} />;
   } else {
     return <AgentConfigEditor key={agentType} agentType={agentType} user={user} back={back} />;
   }

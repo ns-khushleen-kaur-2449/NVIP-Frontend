@@ -78,10 +78,3 @@ it('marks Upgrade Plan active on the billing page', async () => {
   await screen.findByTestId('current-plan');
 });
 
-it.each(['super_admin', 'manager', 'rep'])('does not show Upgrade Plan or the plan to a %s', (role) => {
-  renderWithAuth(<Sidebar />, { user: USERS[role], path: '/dashboard' });
-  expect(screen.queryByRole('link', { name: /Upgrade Plan/ })).not.toBeInTheDocument();
-  expect(screen.queryByTestId('current-plan')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /Logout/ })).toBeInTheDocument();
-  expect(api.getBillingSubscription).not.toHaveBeenCalled();
-});

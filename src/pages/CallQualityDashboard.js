@@ -991,7 +991,7 @@ const todayStr = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD in 
 export default function CallQualityDashboard() {
   
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = user?.role === 'super_admin' || user?.role === 'tenant_admin';
   const [searchParams] = useSearchParams();
   const dashView = searchParams.get('view') === 'analytics' ? 'analytics' : 'calls';
 

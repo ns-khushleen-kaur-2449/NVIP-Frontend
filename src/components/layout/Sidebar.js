@@ -30,8 +30,7 @@ const APP_NAV = [
 
 // Secondary surfaces, listed below Voice Agent.
 const PENDING_NAV = [
-  // Operations: appointments for everyone; callbacks, do-not-call and intent review only for
-  // Tenant Admins and Managers (pages/Operations.jsx gates each tab).
+  // Operations: appointments for everyone; administrative actions are Tenant Admin only.
   { path: '/operations',  label: 'Operations',   icon: ClipboardCheck,
     requires: (user) => canViewOperations(user) || featureEnabled(user, 'appointment_booking') },
   { path: '/prospecting', label: 'Prospecting',  icon: Users },
@@ -54,23 +53,9 @@ const VOICE_TABS = [
   // below falls back to the ?tab= form for every entry without one.
   { id: 'campaigns', label: 'Voice Campaigns',          icon: Megaphone, path: '/voice-campaigns' },
   { id: 'single',    label: 'Single Call',              icon: PhoneCall },
-  // Assistant Requests — hidden from the nav for now (the page and its links from notifications still work).
-  // Sales Reps propose assistant changes there; Managers and Tenant Admins review them. Restore this line and
-  // the canUseAssistantRequests import from '@/lib/rbac' to bring it back.
+  // Assistant Requests remain hidden from the nav.
   // { id: 'requests',  label: 'Assistant Requests',       icon: ClipboardCheck, requires: canUseAssistantRequests },
 ];
-
-// Report Agent views — hidden from the nav for now. Restore this array, the
-// reportOpen state, onReportAgent, the JSX group below, and the
-// ClipboardList/BarChart2/Table2/Sliders icon imports to bring the section back.
-// const REPORT_TABS = [
-//   { path: '/manager-dashboard',            label: 'Team Overview', icon: LayoutDashboard, roles: ['agent', 'manager', 'admin'] },
-//   { path: '/call-quality',                 label: 'Call Quality',  icon: BarChart2,       roles: ['agent', 'manager', 'admin'] },
-//   { path: '/call-quality?view=analytics',  label: 'Analytics',     icon: Activity,        roles: ['agent', 'manager', 'admin'] },
-//   { path: '/audio-upload',                 label: 'Audio Upload',  icon: Mic,             roles: ['agent', 'manager', 'admin'] },
-//   { path: '/sheets-sync',                  label: 'Sheets Sync',   icon: Table2,          roles: ['manager', 'admin'] },
-//   { path: '/weight-config',                label: 'Score Weights', icon: Sliders,         roles: ['admin'] },
-// ];
 
 // Colours live in index.css (.nvw-item): the active item is an orange pill with a navy label, as on the
 // public NVIP site. NavLinks are styled active through aria-current, plain Links through data-active.
@@ -90,10 +75,7 @@ function initialsOf(user) {
   return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || 'U';
 }
 
-const ROLE_LABELS = {
-  tenant_admin: 'Tenant Admin', super_admin: 'Super Admin', admin: 'Admin', manager: 'Manager',
-  agent: 'Sales Rep', sales_rep: 'Sales Rep',
-};
+const ROLE_LABELS = { tenant_admin: 'Tenant Admin', super_admin: 'Super Admin' };
 
 // Phone width: start collapsed (icons only) so the page keeps the screen.
 const startCollapsed = () => Boolean(window.matchMedia?.('(max-width: 767px)').matches);
@@ -102,7 +84,6 @@ export function Sidebar() {
   const [collapsed, setCollapsed] = useState(startCollapsed);
   // Voice Agent is the primary surface, so its sub-list starts expanded.
   const [voiceOpen, setVoiceOpen] = useState(true);
-  // const [reportOpen, setReportOpen] = useState(false);
   const location = useLocation();
   const { user, logout } = useAuth();
   const agentInstancesMode = featureOn(user, 'agent_instances');
@@ -271,43 +252,6 @@ export function Sidebar() {
               </div>
             )}
 
-            {/* Report Agent — hidden for now; same expandable pattern as Voice Agent above.
-            <button
-              onClick={() => setReportOpen((v) => !v)}
-              className={cn(itemClass(onReportAgent, collapsed), 'w-full')}
-              title="Report Agent"
-            >
-              <ClipboardList className={iconClass(onReportAgent)} />
-              {!collapsed && <span className="flex-1 text-left">Report Agent</span>}
-              {!collapsed && (
-                <ChevronDown className={cn('w-4 h-4 shrink-0 transition-transform duration-200', reportOpen ? 'rotate-180' : '')} />
-              )}
-            </button>
-
-            {(reportOpen || collapsed) && (
-              <div className={collapsed ? 'flex flex-col gap-1' : 'nvw-rail pl-6 flex flex-col gap-0.5'}>
-                {REPORT_TABS.filter((tab) => !user || tab.roles.includes(user.role)).map((tab) => {
-                  const [tabPath, tabQuery] = tab.path.split('?');
-                  const isActive = tabQuery
-                    ? location.pathname === tabPath && location.search.includes(tabQuery)
-                    : location.pathname === tabPath && !location.search.includes('view=');
-                  const Icon = tab.icon;
-                  const link = (
-                    <Link key={tab.path} to={tab.path} className={itemClass(isActive, collapsed)}>
-                      <Icon className={iconClass(isActive)} />
-                      {!collapsed && <span>{tab.label}</span>}
-                    </Link>
-                  );
-                  return collapsed ? (
-                    <Tooltip key={tab.path}>
-                      <TooltipTrigger asChild>{link}</TooltipTrigger>
-                      <TooltipContent side="right">{tab.label}</TooltipContent>
-                    </Tooltip>
-                  ) : link;
-                })}
-              </div>
-            )}
-            */}
 
             {!collapsed && PENDING_NAV.some((item) => !item.requires || item.requires(user)) && <p className="nvw-label pb-1.5 pt-4">Pipeline</p>}
             {PENDING_NAV.filter((item) => !item.requires || item.requires(user)).map((item) => {
@@ -330,14 +274,6 @@ export function Sidebar() {
         </ScrollArea>
 
         <div className="nvw-divider border-t px-3 py-3 space-y-1.5 shrink-0">
-          {/* Admin — hidden for now.
-          {hasRole('admin', 'manager') && (
-            <Link to="/admin" className={itemClass(false, collapsed)}>
-              <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--mist)] group-hover:text-[var(--pine)]" />
-              {!collapsed && <span>Admin</span>}
-            </Link>
-          )}
-          */}
           {/* Users, Teams and Tenants open from Settings → General → Administration (lib/adminNav.js), not from here. */}
           <NavLink to="/settings" aria-label={collapsed ? 'Settings' : undefined} className={({ isActive }) => itemClass(isActive, collapsed)}>
             <Settings className={iconClass()} />
@@ -353,7 +289,7 @@ export function Sidebar() {
                 <span className="block truncate text-[0.8rem] font-semibold text-[var(--nvw-side-ink)]" title={user?.email}>
                   {user?.name || user?.full_name || user?.email?.split('@')[0] || 'Signed in'}
                 </span>
-                {user?.email && <span className="block truncate text-[0.7rem] text-[var(--nvw-side-muted)]">{ROLE_LABELS[user?.role] || user.email}</span>}
+          {user?.email && <span className="block truncate text-[0.7rem] text-[var(--nvw-side-muted)]">{ROLE_LABELS[user?.role] || user.email}</span>}
               </span>
             )}
             <ThemeToggle className="h-8 w-8 shrink-0 border-[var(--nvw-side-line)] bg-[var(--nvw-raised)]" />

@@ -12,7 +12,7 @@ jest.mock('@/lib/api', () => ({
 }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
-const PREVIEW = { tenant_name: 'Aditi Enterprises', role: 'manager', email: 'riya@example.com', name: 'Riya',
+const PREVIEW = { tenant_name: 'Aditi Enterprises', role: 'tenant_admin', email: 'riya@example.com', name: 'Riya',
   expires_at: '2026-11-30T10:00:00Z' };
 
 const openPage = (token = 'tok-123') => render(
@@ -32,7 +32,7 @@ describe('the invite page', () => {
     api.acceptInvitation.mockResolvedValue({ data: { email: 'riya@example.com', message: 'Your account is ready.' } });
     openPage();
     expect(await screen.findByText('Join Aditi Enterprises')).toBeInTheDocument();
-    expect(screen.getByText(/invited as Manager/)).toBeInTheDocument();
+    expect(screen.getByText(/invited as Tenant Admin/)).toBeInTheDocument();
     expect(document.head.querySelector('meta[name="referrer"]').content).toBe('no-referrer');
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Str0ng!Passw0rd' } });
     fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'Different!1' } });
@@ -69,13 +69,13 @@ describe('inviting', () => {
   test('the dialog creates a link to copy (no email)', async () => {
     api.createInvitation.mockResolvedValue({ data: { invitation: { id: 'i-1' }, link: 'https://app.example.com/invite/abc' } });
     const onInvited = jest.fn();
-    render(<InviteDialog open onOpenChange={() => {}} roles={['manager', 'rep']} onInvited={onInvited} />);
+    render(<InviteDialog open onOpenChange={() => {}} onInvited={onInvited} />);
     const dialog = screen.getByTestId('invite-dialog');
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Riya' } });
     fireEvent.change(within(dialog).getByLabelText('Email'), { target: { value: 'riya@example.com' } });
-    fireEvent.change(within(dialog).getByLabelText('Role'), { target: { value: 'rep' } });
+    expect(within(dialog).queryByLabelText('Role')).not.toBeInTheDocument();  // always a Tenant Admin
     fireEvent.click(within(dialog).getByRole('button', { name: /Create invite link/ }));
-    await waitFor(() => expect(api.createInvitation).toHaveBeenCalledWith({ name: 'Riya', email: 'riya@example.com', role: 'rep' }));
+    await waitFor(() => expect(api.createInvitation).toHaveBeenCalledWith({ name: 'Riya', email: 'riya@example.com' }));
     expect(await within(dialog).findByLabelText('Invite link')).toHaveValue('https://app.example.com/invite/abc');
     expect(within(dialog).getByText(/shown\s+only now/)).toBeInTheDocument();
     expect(onInvited).toHaveBeenCalled();
@@ -83,12 +83,12 @@ describe('inviting', () => {
 
   test("a Super Admin invites a tenant's admin through the tenant route", async () => {
     api.createTenantInvitation.mockResolvedValue({ data: { invitation: { id: 'i-2' }, link: 'https://app.example.com/invite/x' } });
-    render(<InviteDialog open onOpenChange={() => {}} roles={['tenant_admin']} tenantId="t-9" />);
+    render(<InviteDialog open onOpenChange={() => {}} tenantId="t-9" />);
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'First Admin' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'admin@example.com' } });
     fireEvent.click(screen.getByRole('button', { name: /Create invite link/ }));
     await waitFor(() => expect(api.createTenantInvitation).toHaveBeenCalledWith('t-9',
-      { name: 'First Admin', email: 'admin@example.com', role: 'tenant_admin' }));
+      { name: 'First Admin', email: 'admin@example.com' }));
   });
 
   test('a refused invite shows why (e.g. one already pending)', async () => {
@@ -104,8 +104,8 @@ describe('inviting', () => {
 
 describe('the invites list', () => {
   const ROWS = [
-    { id: 'p', name: 'Pending P', email: 'p@x.co', role: 'rep', status: 'pending', expires_at: '2026-11-30T00:00:00Z' },
-    { id: 'u', name: 'Used U', email: 'u@x.co', role: 'rep', status: 'used', expires_at: '2026-11-30T00:00:00Z' },
+    { id: 'p', name: 'Pending P', email: 'p@x.co', role: 'tenant_admin', status: 'pending', expires_at: '2026-11-30T00:00:00Z' },
+    { id: 'u', name: 'Used U', email: 'u@x.co', role: 'tenant_admin', status: 'used', expires_at: '2026-11-30T00:00:00Z' },
   ];
 
   test('resend shows the new link; cancel revokes; a joined invite has neither', async () => {

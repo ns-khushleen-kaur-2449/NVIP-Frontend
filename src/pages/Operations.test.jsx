@@ -15,7 +15,6 @@ const callback = {
 
 beforeEach(() => {
   jest.resetAllMocks();
-  api.getAssistants.mockResolvedValue({ data: [] });
   api.getScheduledCalls.mockResolvedValue({ data: { scheduled_calls: [callback] } });
   api.getDoNotCallEntries.mockResolvedValue({ data: { entries: [{ id: 1 }, { id: 2 }] } });
   api.getDoNotCallHistory.mockResolvedValue({ data: { events: [] } });
@@ -89,23 +88,6 @@ describe('Operations page', () => {
     expect(screen.getByRole('tab', { name: 'History' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it.each(['/operations/intent-review', '/operations/callbacks', '/callbacks', '/do-not-call'])(
-    'sends a Sales Rep from %s to 403', async (path) => {
-      renderAt(path, USERS.rep);
-      expect(await screen.findByText('Forbidden page')).toBeInTheDocument();
-      expect(api.getIntentReviewQueue).not.toHaveBeenCalled();
-      expect(api.getScheduledCalls).not.toHaveBeenCalled();
-    });
-
-  it('gives a Sales Rep only the Appointments tab', async () => {
-    renderAt('/operations', USERS.rep);
-    expect(await screen.findByRole('heading', { name: 'Appointments' })).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: /^(Appointments|Callbacks|Do-not-call|Intent review)/ })).toHaveLength(1);
-    await waitFor(() => expect(tabLink('Appointments')).toHaveTextContent('3'));
-    expect(api.getIntentReviewQueue).not.toHaveBeenCalled();
-    expect(api.getDoNotCallEntries).not.toHaveBeenCalled();
-  });
-
   it('shows what is waiting on the tabs that can be counted cheaply', async () => {
     renderAt('/operations/callbacks');
     await waitFor(() => expect(tabLink('Intent review')).toHaveTextContent('12'));
@@ -123,7 +105,7 @@ describe('Operations page', () => {
 });
 
 describe('Sidebar', () => {
-  it.each(['manager', 'rep'])('has one Operations entry (and no separate screens) for a %s', (role) => {
+  it.each(['tenant_admin'])('has one Operations entry (and no separate screens) for a %s', (role) => {
     renderWithAuth(<Sidebar />, { user: USERS[role], path: '/dashboard' });
     expect(screen.getByRole('link', { name: 'Operations' })).toHaveAttribute('href', '/operations');
     for (const name of ['Appointments', 'Callbacks', 'Do-not-call']) {
@@ -132,26 +114,11 @@ describe('Sidebar', () => {
   });
 });
 
-describe('Do-not-call: lifting a block is for Tenant Admins (it applies to every team)', () => {
+describe('Do-not-call: a Tenant Admin removes and reverts', () => {
   const manual = { id: 5, phone_masked: '+91 98•••• 4321', source: 'user', source_label: 'Added by a person', reason: 'Asked by email',
     created_at: '2026-10-21T05:00:00Z', reviewed: false };
   const optOut = { id: 6, phone_masked: '+91 98•••• 1111', source: 'call', source_label: 'Asked on a call',
     created_at: '2026-10-21T05:00:00Z', reviewed: false, evidence: {} };
-
-  it('a Manager adds and confirms, but cannot remove or revert', async () => {
-    api.getDoNotCallEntries.mockResolvedValue({ data: { entries: [manual] } });
-    renderAt('/operations/do-not-call?tab=all');
-    expect(await screen.findByText('Tenant Admin only')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
-  });
-
-  it('a Manager reviewing an opt-out can confirm it but not revert it', async () => {
-    api.getDoNotCallEntries.mockResolvedValue({ data: { entries: [optOut] } });
-    renderAt('/operations/do-not-call?tab=review');
-    expect(await screen.findByRole('button', { name: 'Confirm opt-out' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Not an opt-out' })).not.toBeInTheDocument();
-    expect(screen.getByText(/only a tenant admin can take a number off the list/i)).toBeInTheDocument();
-  });
 
   it('a Tenant Admin can remove and revert', async () => {
     api.getDoNotCallEntries.mockResolvedValue({ data: { entries: [manual] } });

@@ -5,7 +5,7 @@ import * as api from '@/lib/api';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
 
 jest.mock('@/lib/api', () => ({
-  getAssistants: jest.fn(), getProspects: jest.fn(), getVoiceCampaigns: jest.fn(), initiateSmartsdrCall: jest.fn(),
+  getProspects: jest.fn(), getVoiceCampaigns: jest.fn(), initiateSmartsdrCall: jest.fn(),
   getAgentInstance: jest.fn(), listAvailableAgentTypes: jest.fn(),
 }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
@@ -18,7 +18,6 @@ beforeEach(() => {
   api.getProspects.mockResolvedValue({ data: { prospects: [{ prospect_id: 'p1', full_name: 'Alex Prospect', phone: '+15551234567' }] } });
   api.getVoiceCampaigns.mockResolvedValue({ data: { campaigns: [{ id: 'c1', name: 'Spring launch' }] } });
   // What /api/v1/assistants really returns: no agent type.
-  api.getAssistants.mockResolvedValue({ data: [{ id: 7, name: 'Main agent', vapi_assistant_id: 'own-1', is_live: true }] });
   api.listAvailableAgentTypes.mockResolvedValue({ data: [{ key: 'sdr', agent_type: 'sdr_outbound', usable: true, has_screen: true }] });
   api.getAgentInstance.mockResolvedValue({ data: { published_version: 2 } });
   api.initiateSmartsdrCall.mockResolvedValue({ data: { id: 'call-1' } });
@@ -39,7 +38,6 @@ test('Outbound SDR places a call without a tenant assistant ID', async () => {
   await waitFor(() => expect(api.initiateSmartsdrCall).toHaveBeenCalledWith({
     phone_number: '+15551234567', user_name: 'Alex Prospect', prospect_id: 'p1',
   }));
-  expect(api.getAssistants).not.toHaveBeenCalled();
 });
 
 test('Outbound SDR not published: the call waits for setup', async () => {
@@ -59,7 +57,6 @@ test('the retired flag does not enable a tenant assistant selection', async () =
   await waitFor(() => expect(api.initiateSmartsdrCall).toHaveBeenCalledWith({
     phone_number: '+15551234567', user_name: 'Alex Prospect', prospect_id: 'p1',
   }));
-  expect(api.getAssistants).not.toHaveBeenCalled();
 });
 
 test('a chosen campaign is sent, and calling waits until one is chosen', async () => {

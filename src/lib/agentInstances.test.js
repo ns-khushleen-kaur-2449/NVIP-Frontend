@@ -29,15 +29,12 @@ describe('feature flags are read, never assumed', () => {
     expect(featureOn({ features: {} }, 'campaigns')).toBe(true);
   });
 
-  test('agent instances: Managers and Tenant Admins with the flag', () => {
+  test('agent instances: Tenant Admins with the flag', () => {
     const on = { features: { agent_instances: true } };
-    expect(agentInstancesAvailable({ role: 'manager', ...on })).toBe(true);
     expect(agentInstancesAvailable({ role: 'tenant_admin', ...on })).toBe(true);
-    expect(agentInstancesAvailable({ role: 'rep', ...on })).toBe(false);
     expect(agentInstancesAvailable({ role: 'super_admin', ...on })).toBe(false);
-    expect(agentInstancesAvailable({ role: 'manager', features: {} })).toBe(false);
     expect(canForcePublish({ role: 'tenant_admin' })).toBe(true);
-    expect(canForcePublish({ role: 'manager' })).toBe(false);
+    expect(canForcePublish({ role: 'super_admin' })).toBe(false);
   });
 
   test('publishing is live on the shared agent regardless of the retired flag', () => {

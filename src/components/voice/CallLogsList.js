@@ -86,7 +86,7 @@ function formatTime(iso) {
 /** `agentType` (an agent workspace): the list is fixed to that agent type and its picker is hidden. */
 export default function CallLogsList({ assistantId = '', assistantName = '', onClearAssistant, agentType = '' }) {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = user?.role === 'super_admin' || user?.role === 'tenant_admin';
 
   const [page, setPage] = useState(1);
   const [searchParams, setSearchParams] = useSearchParams();

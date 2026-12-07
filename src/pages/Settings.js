@@ -24,7 +24,7 @@ import { getSettings, updateSettings } from '@/lib/api';
 export const SETTINGS_TABS = [
   { value: 'general', label: 'General', show: () => true },
   { value: 'calendar', label: 'Calendar', show: () => true },
-  { value: 'scheduling', label: 'Meeting scheduling', show: ({ hasRole, user }) => featureEnabled(user, 'appointment_booking') && hasRole('tenant_admin', 'manager') },
+  { value: 'scheduling', label: 'Meeting scheduling', show: ({ hasRole, user }) => featureEnabled(user, 'appointment_booking') && hasRole('tenant_admin') },
   { value: 'rules', label: 'Calling rules', show: ({ user }) => canViewOperations(user) },
   { value: 'scoring', label: 'Lead scoring', show: ({ user }) => canViewOperations(user) && featureEnabled(user, 'lead_scoring') },
   { value: 'integrations', label: 'Integrations', show: ({ hasRole, user }) => hasRole('tenant_admin') && featureEnabled(user, 'crm_zoho') },
@@ -144,8 +144,8 @@ export default function SettingsPage() {
           <CalendarConnections />
         </TabsContent>
 
-        {/* Meeting types and executives for the appointment tools: Tenant Admins edit, Managers view. */}
-        {hasRole('tenant_admin', 'manager') && (
+        {/* Meeting types and executives for the appointment tools: Tenant Admins view and edit. */}
+        {hasRole('tenant_admin') && (
           <TabsContent value="scheduling" className="mt-4">
             <SchedulingSetup canEdit={hasRole('tenant_admin')} />
           </TabsContent>
@@ -156,7 +156,7 @@ export default function SettingsPage() {
           <OperationsSettings />
         </TabsContent>
 
-        {/* Which lead score parameters are used: Tenant Admins edit, Managers view (LeadScoringSettings checks the role). */}
+        {/* Which lead score parameters are used: Tenant Admins view and edit (LeadScoringSettings checks the role). */}
         <TabsContent value="scoring" className="mt-4">
           <LeadScoringSettings />
         </TabsContent>

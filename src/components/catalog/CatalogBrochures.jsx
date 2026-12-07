@@ -7,7 +7,7 @@ import BrochureProducts from '@/components/admin/BrochureProducts';
 import { BrochureControl, DescriptionEditor, errorList, isDefaultBrochure } from '@/components/admin/brochureControls';
 
 // The Catalog page's brochures (moved from Settings → Meeting scheduling). They keep the /api/v1/scheduling
-// rules: Tenant Admins upload, Managers view. Meeting-type brochures stay with the meeting types in Settings.
+// rules: Tenant Admins upload. Meeting-type brochures stay with the meeting types in Settings.
 // A product's brochure is uploaded in the table's Brochure column (Catalog.jsx).
 
 /** The company brochure, at the top of the page. */

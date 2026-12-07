@@ -53,7 +53,7 @@ export default function CurrentPlan({ subscription, busy, onPortal, onCancel, on
           <Fact label="Current period">{formatDate(subscription.current_period_start)} – {formatDate(subscription.current_period_end)}</Fact>
           <Fact label={ends ? 'Plan ends' : 'Next renewal'}>{formatDate(subscription.current_period_end)}</Fact>
           <Fact label="Seats">
-            {details ? `${limitText(details.limits.manager_seats)} ${seatLabel(SEATS[0].label, details.limits.manager_seats)}, ${limitText(details.limits.rep_seats)} ${seatLabel(SEATS[1].label, details.limits.rep_seats)}` : '—'}
+            {details ? `${limitText(details.limits.admin_seats)} ${seatLabel(SEATS[0].label, details.limits.admin_seats)}` : '—'}
           </Fact>
         </dl>
       )}

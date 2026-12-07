@@ -25,6 +25,7 @@ jest.mock('@/lib/api', () => ({
   setAgentVoices: jest.fn(),
   listAvailableAgents: jest.fn(),
   getAgentHealth: jest.fn(),
+  getBillingSubscription: jest.fn(() => Promise.resolve({ data: {} })),
 }));
 
 const HEALTH = {

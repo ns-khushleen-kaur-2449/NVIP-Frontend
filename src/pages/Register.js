@@ -22,7 +22,6 @@ export default function RegisterPage() {
   const [name,         setName]         = useState('');
   const [email,        setEmail]        = useState('');
   const [password,     setPassword]     = useState('');
-  const [role,         setRole]         = useState('agent');
   const [showPassword, setShowPassword] = useState(false);
   const [loading,      setLoading]      = useState(false);
   const [visible,      setVisible]      = useState(false);
@@ -35,7 +34,7 @@ export default function RegisterPage() {
     if (password.length < 6) { toast.error('Password must be at least 6 characters'); return; }
     setLoading(true);
     try {
-      await register(name, email, password, role);
+      await register(name, email, password);
       toast.success('Account created successfully!');
       navigate('/dashboard');
     } catch (err) {
@@ -113,16 +112,6 @@ export default function RegisterPage() {
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="reg-role" className="block text-sm font-semibold text-[var(--ink)]">Role</label>
-              <select id="reg-role" value={role} onChange={e => setRole(e.target.value)}
-                className="w-full h-12 px-4 rounded-xl text-sm outline-none transition-all duration-200 appearance-none"
-                style={{ ...inputBase, cursor: 'pointer' }} onFocus={onFocus} onBlur={onBlur} data-testid="register-role-input">
-                <option value="agent">Sales Agent</option>
-                <option value="manager">Manager</option>
-                <option value="admin">Admin</option>
-              </select>
-            </div>
 
             <button type="submit" disabled={loading}
               className="w-full h-12 rounded-xl text-white font-bold text-sm transition-all duration-200 mt-1 disabled:opacity-60"

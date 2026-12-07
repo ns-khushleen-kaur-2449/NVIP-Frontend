@@ -7,10 +7,6 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import VoiceDashboard from '@/components/voice/VoiceDashboard';
 import Filters, { defaultFilters } from '@/components/analytics/Filters';
 import { AnalyticsProvider } from '@/components/analytics/Section';
-import RepDashboard from '@/components/analytics/roles/RepDashboard';
-import RepReports, { REP_REPORT_SECTIONS } from '@/components/analytics/roles/RepReports';
-import ManagerDashboard from '@/components/analytics/roles/ManagerDashboard';
-import ManagerReports, { MANAGER_REPORT_SECTIONS } from '@/components/analytics/roles/ManagerReports';
 import AdminDashboard from '@/components/analytics/roles/AdminDashboard';
 import AdminReports, { ADMIN_REPORT_SECTIONS } from '@/components/analytics/roles/AdminReports';
 import { exportReportsCsv } from '@/lib/analytics/service';
@@ -20,9 +16,7 @@ import { canViewAssistants, roleLabel } from '@/lib/rbac';
 // The page for the logged-in user's role. Which records each section contains is decided by the backend
 // (scope from the token); this only picks the layout that fits the role.
 const ROLE_VIEWS = {
-  rep: { scope: 'Your own prospects and activity', Dashboard: RepDashboard, Reports: RepReports, sections: REP_REPORT_SECTIONS, filter: null },
-  manager: { scope: 'Your team', Dashboard: ManagerDashboard, Reports: ManagerReports, sections: MANAGER_REPORT_SECTIONS, filter: 'rep' },
-  tenant_admin: { scope: 'Your whole organisation', Dashboard: AdminDashboard, Reports: AdminReports, sections: ADMIN_REPORT_SECTIONS, filter: 'team' },
+  tenant_admin: { scope: 'Your whole organisation', Dashboard: AdminDashboard, Reports: AdminReports, sections: ADMIN_REPORT_SECTIONS },
 };
 
 function useRoleView() {

@@ -1,5 +1,4 @@
 import { Card } from '@/components/ui/card';
-import ChangeNotice from './ChangeNotice';
 
 // ImportReport.columns[].used_as (backend catalog/importer.py).
 export const COLUMN_USES = {
@@ -76,7 +75,6 @@ export default function ImportReport({ report, onFieldSettings }) {
       )}
       {report.columns?.length > 0 && <ImportColumns columns={report.columns} />}
       <p className="text-xs text-muted-foreground">Products you added on this page are never deactivated by an import.</p>
-      {report.agents && <ChangeNotice agents={report.agents} />}
     </Card>
   );
 }

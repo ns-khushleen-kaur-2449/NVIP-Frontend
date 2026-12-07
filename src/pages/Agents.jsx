@@ -207,7 +207,7 @@ function AgentTypeCard({ agentType, name, description, instance, payload, langua
       {agentType === 'sdr_inbound' && <InboundNumberStatus phoneNumbers={phoneNumbers} />}
       {canConfigure ? <Button asChild variant={primary ? 'default' : 'outline'} className="w-full">
         <Link to={workspacePath(agentType, 'configuration')}>{state === INSTANCE_STATES.DRAFT ? 'Continue setup' : 'Set up agent'}</Link>
-      </Button> : <p className="text-sm text-muted-foreground">Your Tenant Admin or Manager manages agent setup.</p>}
+      </Button> : <p className="text-sm text-muted-foreground">Your Tenant Admin manages agent setup.</p>}
     </article>
   );
 }
@@ -260,7 +260,7 @@ export function NotInPlanCard({ names, user, testId = 'agent-card-locked' }) {
 }
 
 /**
- * The agents the signed-in user's organisation may use. With agent instances on (and a Manager or Tenant Admin),
+ * The agents the signed-in user's organisation may use. With agent instances on (and a Tenant Admin),
  * SDR's agent types show their configuration state; otherwise the cards open the agents' screens as before.
  * Nothing here reveals how an agent is set up in Vapi.
  */

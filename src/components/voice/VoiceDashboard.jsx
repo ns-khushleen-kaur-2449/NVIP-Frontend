@@ -1,9 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import { RotateCw } from 'lucide-react';
-import { toast } from 'sonner';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getVoiceDashboardSummary, pauseAssistant, resumeAssistant } from '@/lib/api';
+import { getVoiceDashboardSummary } from '@/lib/api';
 import usePolling from '@/hooks/usePolling';
 import {
   RANGES, formatClock, formatCount, formatDelta, formatDuration, formatRate, userTimeZone, windowFor,
@@ -74,7 +73,6 @@ export default function VoiceDashboard({ onNavigate, embedded = false, superAdmi
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [agentOptions, setAgentOptions] = useState([]);
-  const [busyId, setBusyId] = useState(null);
   const latestRequest = useRef(0);
 
   const load = useCallback(async ({ quiet = false } = {}) => {
@@ -100,18 +98,6 @@ export default function VoiceDashboard({ onNavigate, embedded = false, superAdmi
   // Load on filter change, then every 30 s while the tab is visible.
   usePolling(() => load({ quiet: true }), REFRESH_MS, [load]);
 
-  const toggleAgent = async (agent, pausing) => {
-    setBusyId(agent.id);
-    try {
-      await (pausing ? pauseAssistant(agent.id) : resumeAssistant(agent.id));
-      toast.success(`${agent.name} ${pausing ? 'paused' : 'resumed'}`);
-      await load({ quiet: true });
-    } catch (err) {
-      toast.error(err?.response?.data?.detail || `Could not ${pausing ? 'pause' : 'resume'} ${agent.name}`);
-    } finally {
-      setBusyId(null);
-    }
-  };
 
   const rangeMeta = RANGES.find((r) => r.id === range);
   const compare = rangeMeta.compare;
@@ -199,11 +185,7 @@ export default function VoiceDashboard({ onNavigate, embedded = false, superAdmi
 
           <AgentTable
             agents={data.agents}
-            busyId={busyId}
-            onPause={(agent) => toggleAgent(agent, true)}
-            onResume={(agent) => toggleAgent(agent, false)}
             onAssignLeads={() => onNavigate?.('builder')}
-            onManageAgents={() => onNavigate?.('create')}
           />
 
           <AgentCalls range={range} superAdmin={superAdmin} />

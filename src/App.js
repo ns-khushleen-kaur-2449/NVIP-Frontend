@@ -35,7 +35,6 @@ import MarketplaceDetailsPage from "@/pages/MarketplaceDetails";
 // import AdminDashboardPage from "@/pages/AdminDashboard";
 import AudioUploadPage from "@/pages/AudioUpload";
 import CallQualityDashboard from "@/pages/CallQualityDashboard";
-import ManagerDashboard from "@/pages/ManagerDashboard";
 import ProjectsPage from "@/pages/Projects";
 // import AgentPerformancePage from "@/pages/AgentPerformance";
 import GoogleSheetsSyncPage from "@/pages/GoogleSheetsSync";
@@ -49,7 +48,6 @@ import BookDemoPage from "@/pages/BookDemo";
 import StrategistPage from "@/pages/Strategist";
 import ForbiddenPage from "@/pages/Forbidden";
 import UsersAdminPage from "@/pages/admin/Users";
-import TeamsAdminPage from "@/pages/admin/Teams";
 import AgentsPage from "@/pages/Agents";
 import AgentConfigPage from "@/pages/agentConfig/AgentConfigPage";
 import CampaignBuilderPage from "@/pages/campaignBuilder/CampaignBuilderPage";
@@ -78,9 +76,8 @@ import { WorkspaceRedirect } from "@/pages/agentWorkspace/workspaceAgents";
 import ProspectsHub from "@/pages/ProspectsHub";
 import SingleCallPage from "@/pages/SingleCallPage";
 
-// The backend's roles (lib/rbac.js).  Older routes said "admin", a role that never existed.
+// The backend's supported account roles are defined in lib/rbac.js.
 const ADMINS = ['super_admin', 'tenant_admin'];
-const ADMINS_AND_MANAGERS = ['super_admin', 'tenant_admin', 'manager'];
 
 /** The Knowledge Base: legacy mode only; hidden in NEW MODE (sent to the Agents page). */
 function KnowledgeBaseRoute() {
@@ -142,16 +139,16 @@ export function AppShell() {
       <Route path="/welcome" element={<DashboardPage />} />
       <Route path="/leads" element={<ModeRedirect instancesTo="/prospects"><LeadsPage /></ModeRedirect>} />
       <Route path="/research" element={
-        <ProtectedRoute roles={ADMINS_AND_MANAGERS}><ResearchPage /></ProtectedRoute>
+        <ProtectedRoute roles={ADMINS}><ResearchPage /></ProtectedRoute>
       } />
       {/* Reports & Analytics for every role; the backend scopes the data. The previous Reports page is kept at /reports/legacy. */}
       <Route path="/reports" element={<ReportsPage />} />
       <Route path="/reports/legacy" element={
-        <ProtectedRoute roles={ADMINS_AND_MANAGERS}><LegacyReportsPage /></ProtectedRoute>
+        <ProtectedRoute roles={ADMINS}><LegacyReportsPage /></ProtectedRoute>
       } />
       <Route path="/properties" element={<PropertiesPage />} />
       <Route path="/agent-runs" element={
-        <ProtectedRoute roles={ADMINS_AND_MANAGERS}><AgentRunsPage /></ProtectedRoute>
+        <ProtectedRoute roles={ADMINS}><AgentRunsPage /></ProtectedRoute>
       } />
       <Route path="/prospecting" element={<ModeRedirect instancesTo="/prospects"><ProspectingPage /></ModeRedirect>} />
       <Route path="/conversion" element={<ConversionWorkspace />} />
@@ -172,7 +169,6 @@ export function AppShell() {
       <Route path="/settings/users" element={
         <SuperAdminGoesTo to="/admin/tenant-users"><RequirePermission perm={PERMISSIONS.USERS_VIEW}><UsersAdminPage /></RequirePermission></SuperAdminGoesTo>
       } />
-      <Route path="/settings/teams" element={<RequirePermission perm={PERMISSIONS.TEAMS_MANAGE}><TeamsAdminPage /></RequirePermission>} />
       <Route path="/settings/tenants" element={<Navigate to="/admin/tenants" replace />} />
       {/* The agent catalog moved into the platform area with the rest of the Super Admin's pages. */}
       <Route path="/settings/agents" element={<Navigate to="/admin/agent-catalog" replace />} />
@@ -314,9 +310,7 @@ function App() {
           <Route path="/projects" element={<ExecAppShell><ProjectsPage /></ExecAppShell>} />
           <Route path="/audio-upload" element={<SidebarShell><AudioUploadPage /></SidebarShell>} />
           <Route path="/call-quality" element={<SidebarShell><CallQualityDashboard /></SidebarShell>} />
-          <Route path="/manager-dashboard" element={<SidebarShell><ManagerDashboard /></SidebarShell>} />
-          {/* <Route path="/agent-performance" element={<ExecAppShell><ProtectedRoute roles={ADMINS_AND_MANAGERS}><AgentPerformancePage /></ProtectedRoute></ExecAppShell>} /> */}
-          <Route path="/sheets-sync" element={<SidebarShell><ProtectedRoute roles={ADMINS_AND_MANAGERS}><GoogleSheetsSyncPage /></ProtectedRoute></SidebarShell>} />
+          <Route path="/sheets-sync" element={<SidebarShell><ProtectedRoute roles={ADMINS}><GoogleSheetsSyncPage /></ProtectedRoute></SidebarShell>} />
           <Route path="/weight-config" element={<SidebarShell><ProtectedRoute roles={ADMINS}><WeightConfigPage /></ProtectedRoute></SidebarShell>} />
           <Route path="/knowledge-base" element={<KnowledgeBaseRoute />} />
 

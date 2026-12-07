@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Bookmark, Loader2, RefreshCw, Search, Share2, Sparkles, Users } from 'lucide-react';
+import { ArrowRight, Bookmark, Loader2, RefreshCw, Search, Sparkles, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   AlertDialog,
@@ -17,7 +17,6 @@ import FilterBuilder from '@/components/prospecting/FilterBuilder';
 import Notice from '@/components/prospecting/Notice';
 import ProspectResults from '@/components/prospecting/ProspectResults';
 import SaveFilterDialog from '@/components/prospecting/SaveFilterDialog';
-import ShareProspectsDialog from '@/components/prospecting/ShareProspectsDialog';
 import useFilterBuilder from '@/components/prospecting/useFilterBuilder';
 import { DEFAULT_PAGE_SIZE, buildFilterPayload, describeApiError } from '@/components/prospecting/filterUtils';
 import {
@@ -35,10 +34,9 @@ import {
  * conditions). With `onUseSelected`, results get checkboxes and the ticked prospects
  * ([{ id, name, phone }], picked across pages) are handed to it, e.g. to the
  * Lead-to-Campaign Builder. The campaign API re-checks every id; this only guides.
- * `canShareProspects` (Tenant Admin, Manager) adds "Share with team" for the ticked prospects.
  */
 export default function AiFilterSearch({
-  savedFiltersAvailable = true, canShare = false, loadRequest = null, onSaved, onUseSelected = null, canShareProspects = false,
+  savedFiltersAvailable = true, canShare = false, loadRequest = null, onSaved, onUseSelected = null,
 }) {
   const builder = useFilterBuilder();
   const { conditions, incomplete, parsing } = builder;
@@ -55,7 +53,6 @@ export default function AiFilterSearch({
   const latestSearch = useRef(0);
   // Prospects ticked for a campaign: prospect_id -> { id, name, phone } (lib/prospectSelection).
   const [selection, setSelection] = useState(() => new Map());
-  const [shareOpen, setShareOpen] = useState(false);
 
   // Saving the filter on screen.
   const [saveOpen, setSaveOpen] = useState(false);
@@ -125,7 +122,7 @@ export default function AiFilterSearch({
   const showingAll = Boolean(searched) && (searched.payload?.conditions || []).length === 0;
 
   const capMessage = `A campaign can have at most ${MAX_CAMPAIGN_CONTACTS.toLocaleString()} contacts.`;
-  const selectable = Boolean(onUseSelected) || canShareProspects;
+  const selectable = Boolean(onUseSelected);
   const rowSelection = selectable ? {
     isSelected: (id) => selection.has(id),
     disabledReason: unselectableReason,
@@ -291,11 +288,6 @@ export default function AiFilterSearch({
                     Clear
                   </Button>
                 )}
-                {canShareProspects && (
-                  <Button type="button" size="sm" variant="outline" disabled={selectedCount === 0} onClick={() => setShareOpen(true)}>
-                    <Share2 className="w-4 h-4 mr-1.5" /> Share with team
-                  </Button>
-                )}
                 {onUseSelected && (
                   <Button type="button" size="sm" disabled={selectedCount === 0} className="bg-primary text-primary-foreground"
                     onClick={() => onUseSelected(Array.from(selection.values()))}>
@@ -349,10 +341,6 @@ export default function AiFilterSearch({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      {canShareProspects && (
-        <ShareProspectsDialog open={shareOpen} onOpenChange={setShareOpen} prospectIds={Array.from(selection.keys())} />
-      )}
 
       {savedFiltersAvailable && (
         <SaveFilterDialog

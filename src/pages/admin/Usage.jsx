@@ -59,7 +59,7 @@ export default function UsagePage() {
           </div>
           <Card className="card-base p-4 overflow-auto">
             <table className="w-full text-sm">
-              <thead><tr className="text-left border-b"><th className="p-2">Tenant</th><th className="p-2">Dial attempts</th><th className="p-2">Connected</th><th className="p-2">Minutes</th><th className="p-2">Minutes limit (this month)</th><th className="p-2">Outbound calls</th><th className="p-2">Cost</th><th className="p-2">Managers</th><th className="p-2">Sales reps</th><th className="p-2" /><th className="p-2" /></tr></thead>
+              <thead><tr className="text-left border-b"><th className="p-2">Tenant</th><th className="p-2">Dial attempts</th><th className="p-2">Connected</th><th className="p-2">Minutes</th><th className="p-2">Minutes limit (this month)</th><th className="p-2">Outbound calls</th><th className="p-2">Cost</th><th className="p-2">Tenant Admin seats</th><th className="p-2" /><th className="p-2" /></tr></thead>
               <tbody>
                 {data.tenants.map((row) => (
                   <tr key={row.tenant_id} className="border-b last:border-0" data-testid={`usage-row-${row.tenant_id}`}>
@@ -70,8 +70,7 @@ export default function UsagePage() {
                     <td className="p-2 tabular-nums">{row.monthly_minutes_limit ? `${row.month_minutes ?? 0} / ${row.monthly_minutes_limit}` : 'No limit'}</td>
                     <td className="p-2 tabular-nums"><UsedOf seat={row.monthly_calls} /></td>
                     <td className="p-2 tabular-nums">{money(row.cost)}</td>
-                    <td className="p-2 tabular-nums"><UsedOf seat={row.manager_seats} /></td>
-                    <td className="p-2 tabular-nums"><UsedOf seat={row.rep_seats} /></td>
+                    <td className="p-2 tabular-nums"><UsedOf seat={row.admin_seats} /></td>
                     <td className="p-2">{row.limit_warning && <Badge variant="outline" className={row.limit_warning === 'over' ? 'text-destructive border-destructive/40' : 'text-amber-700 border-amber-500/40'}>{WARNINGS[row.limit_warning]}</Badge>}</td>
                     <td className="p-2 text-right"><Button variant="outline" size="sm" onClick={() => setEditing(row)}>Edit limits</Button></td>
                   </tr>

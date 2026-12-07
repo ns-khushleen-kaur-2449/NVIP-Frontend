@@ -68,7 +68,7 @@ function Confirm({ open, title, description, warnings = [], confirmLabel, tone, 
 }
 
 /**
- * Where the candidate is: the steps, what blocks the next one, and, for Tenant Admins and Managers, moving them on
+ * Where the candidate is: the steps, what blocks the next one, and, for Tenant Admins, moving them on
  * (to the next round) or deciding (selecting from the last round, or rejecting from any). Everything is checked by the
  * backend; a move is refused if someone else already moved the candidate (the screen was out of date).
  * Warnings (for example "the intake call has not been completed") are shown and may be accepted.

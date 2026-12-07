@@ -17,13 +17,12 @@ import {
   homePath,
 } from './rbac';
 
-const ROLES = ['super_admin', 'tenant_admin', 'manager', 'rep'];
+const ROLES = ['super_admin', 'tenant_admin'];
 
 /** The spec, written independently of rbac.js. */
 function expected(actorRole, targetRole, sameTenant, sameTeam) {
   if (actorRole === 'super_admin') return targetRole === 'tenant_admin';
-  if (actorRole === 'tenant_admin') return ['manager', 'rep'].includes(targetRole) && sameTenant;
-  if (actorRole === 'manager') return targetRole === 'rep' && sameTenant && sameTeam;
+  if (actorRole === 'tenant_admin') return targetRole === 'tenant_admin' && sameTenant;
   return false;
 }
 
@@ -31,9 +30,7 @@ const actorOf = (role) => ({ id: 1, role, tenant_id: role === 'super_admin' ? nu
 
 function targetOf(actor, role, sameTenant, sameTeam) {
   const tenant = sameTenant ? (actor.tenant_id || 't-1') : 't-2';
-  let manager = null;
-  if (role === 'rep') manager = sameTeam && actor.role === 'manager' ? actor.id : 99;
-  return { id: 2, role, tenant_id: role === 'super_admin' ? null : tenant, manager_user_id: manager };
+  return { id: 2, role, tenant_id: role === 'super_admin' ? null : tenant, manager_user_id: null };
 }
 
 describe('canManageUser: actor role x target role x same/different tenant x same/different team', () => {
@@ -55,8 +52,8 @@ describe('canManageUser: actor role x target role x same/different tenant x same
   });
 
   test('ids from the server (numbers or strings) and tenant UUIDs compare by value', () => {
-    const manager = { id: 7, role: 'manager', tenant_id: 'a1b2', manager_user_id: null };
-    expect(canManageUser(manager, { id: '8', role: 'rep', tenant_id: 'a1b2', manager_user_id: '7' })).toBe(true);
+    const admin = { id: 7, role: 'tenant_admin', tenant_id: 'a1b2', manager_user_id: null };
+    expect(canManageUser(admin, { id: '8', role: 'tenant_admin', tenant_id: 'a1b2', manager_user_id: null })).toBe(true);
   });
 
   test('missing actor or target is never allowed', () => {
@@ -68,9 +65,7 @@ describe('canManageUser: actor role x target role x same/different tenant x same
 describe('creatableRoles / canCreate', () => {
   test.each([
     ['super_admin', ['tenant_admin']],
-    ['tenant_admin', ['manager', 'rep']],
-    ['manager', ['rep']],
-    ['rep', []],
+    ['tenant_admin', ['tenant_admin']],
   ])('%s may create %j', (role, roles) => {
     const actor = actorOf(role);
     expect(creatableRoles(actor)).toEqual(roles);
@@ -88,8 +83,7 @@ describe('creatableRoles / canCreate', () => {
 
 describe('permissions', () => {
   test('each role has exactly its dashboard permission', () => {
-    const dashboards = { super_admin: PERMISSIONS.DASHBOARD_PLATFORM, tenant_admin: PERMISSIONS.DASHBOARD_TENANT,
-      manager: PERMISSIONS.DASHBOARD_TEAM, rep: PERMISSIONS.DASHBOARD_OWN };
+    const dashboards = { super_admin: PERMISSIONS.DASHBOARD_PLATFORM, tenant_admin: PERMISSIONS.DASHBOARD_TENANT };
     ROLES.forEach((role) => {
       const own = ROLE_PERMISSIONS[role].filter((p) => p.startsWith('dashboard.'));
       expect(own).toEqual([dashboards[role]]);
@@ -98,8 +92,7 @@ describe('permissions', () => {
 
   test('only a super admin manages tenants, only a tenant admin manages teams, a rep sees no users', () => {
     expect(ROLES.filter((r) => hasPermission(actorOf(r), PERMISSIONS.TENANTS_MANAGE))).toEqual(['super_admin']);
-    expect(ROLES.filter((r) => hasPermission(actorOf(r), PERMISSIONS.TEAMS_MANAGE))).toEqual(['tenant_admin']);
-    expect(hasPermission(actorOf('rep'), PERMISSIONS.USERS_VIEW)).toBe(false);
+    expect(hasPermission(actorOf('tenant_admin'), PERMISSIONS.USERS_VIEW)).toBe(true);
   });
 
   test('every role views agents, only a super admin manages the catalog', () => {
@@ -108,54 +101,54 @@ describe('permissions', () => {
   });
 
   test('hiring mirrors the backend: tenant users view, admins and managers manage and call, a super admin has none', () => {
-    expect(ROLES.filter((r) => hasPermission(actorOf(r), PERMISSIONS.HIRING_VIEW))).toEqual(['tenant_admin', 'manager', 'rep']);
+    expect(ROLES.filter((r) => hasPermission(actorOf(r), PERMISSIONS.HIRING_VIEW))).toEqual(['tenant_admin']);
     [PERMISSIONS.HIRING_MANAGE, PERMISSIONS.HIRING_CALL].forEach((perm) => {
-      expect(ROLES.filter((r) => hasPermission(actorOf(r), perm))).toEqual(['tenant_admin', 'manager']);
+      expect(ROLES.filter((r) => hasPermission(actorOf(r), perm))).toEqual(['tenant_admin']);
     });
   });
 
   test('server-provided permissions win', () => {
-    expect(hasPermission({ role: 'rep', permissions: ['users.view'] }, 'users.view')).toBe(true);
+    expect(hasPermission({ role: 'tenant_admin', permissions: ['users.view'] }, 'users.view')).toBe(true);
     expect(hasPermission(null, 'users.view')).toBe(false);
   });
 });
 
 
 describe('canViewAssistants (backend AssistantAction.VIEW: Manager and up)', () => {
-  it.each([['super_admin', false], ['tenant_admin', true], ['manager', true], ['rep', false]])('%s -> %s', (role, expected) => {
+  it.each([['super_admin', false], ['tenant_admin', true]])('%s -> %s', (role, expected) => {
     expect(canViewAssistants({ role })).toBe(expected);
   });
   it('refuses no user', () => {
     expect(canViewAssistants(null)).toBe(false);
-    expect(ASSISTANT_VIEWER_ROLES).not.toContain('rep');
+    expect(ASSISTANT_VIEWER_ROLES).toEqual(['tenant_admin']);
   });
 });
 
-describe('canCreateCampaigns (backend CAMPAIGN_CREATOR_ROLES: Tenant Admin, Manager, Sales Rep)', () => {
-  it.each([['super_admin', false], ['tenant_admin', true], ['manager', true], ['rep', true], ['unknown', false]])('%s -> %s', (role, expected) => {
+describe('canCreateCampaigns', () => {
+  it.each([['super_admin', false], ['tenant_admin', true], ['unknown', false]])('%s -> %s', (role, expected) => {
     expect(canCreateCampaigns({ role })).toBe(expected);
   });
   it('refuses no user', () => {
     expect(canCreateCampaigns(null)).toBe(false);
-    expect(CAMPAIGN_CREATOR_ROLES).toEqual(['tenant_admin', 'manager', 'rep']);
+    expect(CAMPAIGN_CREATOR_ROLES).toEqual(['tenant_admin']);
   });
   it('manages campaigns with the same roles', () => {
-    for (const role of ['super_admin', 'tenant_admin', 'manager', 'rep']) {
+    for (const role of ['super_admin', 'tenant_admin']) {
       expect(canManageCampaigns({ role })).toBe(canCreateCampaigns({ role }));
     }
   });
 });
 
-describe('canDeleteCampaigns (backend: Tenant Admin, Manager; never Sales Rep or Super Admin)', () => {
-  it.each([['super_admin', false], ['tenant_admin', true], ['manager', true], ['rep', false]])('%s -> %s', (role, expected) => {
+describe('canDeleteCampaigns', () => {
+  it.each([['super_admin', false], ['tenant_admin', true]])('%s -> %s', (role, expected) => {
     expect(canDeleteCampaigns({ role })).toBe(expected);
   });
 });
 
 describe('canLiftDoNotCall', () => {
   it('is a Tenant Admin only: an entry blocks the number for every team', () => {
-    expect(['super_admin', 'tenant_admin', 'manager', 'rep'].map((role) => canLiftDoNotCall({ role })))
-      .toEqual([false, true, false, false]);
+    expect(['super_admin', 'tenant_admin'].map((role) => canLiftDoNotCall({ role })))
+      .toEqual([false, true]);
     expect(canLiftDoNotCall(null)).toBe(false);
   });
 });
@@ -169,13 +162,13 @@ describe('platform control area (backend SUPER_ADMIN_PERMISSIONS, require_super_
   });
 
   test('a super admin lands on /admin/overview, everyone else on the Agents page', () => {
-    expect(ROLES.map((r) => homePath(actorOf(r)))).toEqual(['/admin/overview', '/agents', '/agents', '/agents']);
+    expect(ROLES.map((r) => homePath(actorOf(r)))).toEqual(['/admin/overview', '/agents']);
     expect(homePath(null)).toBe('/agents');
-    expect(homePath({ role: 'rep', permissions: ['dashboard.own'] })).toBe('/dashboard');
+    expect(homePath({ role: 'tenant_admin', permissions: ['dashboard.tenant'] })).toBe('/dashboard');
   });
 
   test('the server\'s permissions decide when present', () => {
     expect(canUseAdmin({ role: 'super_admin', permissions: [] })).toBe(false);
-    expect(canUseAdmin({ role: 'rep', permissions: ['users.view'] })).toBe(false);
+    expect(canUseAdmin({ role: 'tenant_admin', permissions: ['users.view'] })).toBe(false);
   });
 });

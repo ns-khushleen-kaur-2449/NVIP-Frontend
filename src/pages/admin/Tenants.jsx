@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   activateTenant, addTenantPhoneNumber, cancelTenantOffboarding, createTenantWithAdmin, initiateTenantOffboarding,
-  getTenantSettings, getTenantsReadiness, listAdminTenants, listTenantPhoneNumbers, removeTenantPhoneNumber, setTenantApolloAccess,
+  getTenantSettings, getTenantsReadiness, listAdminTenants, listTenantPhoneNumbers, removeTenantPhoneNumber,
   setTenantPhoneNumberInboundMode, suspendTenant,
 } from '@/lib/api';
 import { generateTemporaryPassword } from '@/lib/passwords';
@@ -53,7 +53,7 @@ export function PlanCell({ plan }) {
   );
 }
 
-function NewTenantDialog({ open, onOpenChange, onCreated, nvip }) {
+function NewTenantDialog({ open, onOpenChange, onCreated }) {
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -100,7 +100,6 @@ function NewTenantDialog({ open, onOpenChange, onCreated, nvip }) {
         {created ? (
           <div className="space-y-3" data-testid="tenant-created">
             <p className="text-sm"><span className="font-medium">{created.tenant}</span> is ready. Share these sign-in details with {created.email} securely:</p>
-            {nvip && <p className="text-sm" data-testid="nvip-included">Included: every tool, Outbound SDR and Inbound SDR.</p>}
             <div className="flex items-center gap-2">
               <code className="flex-1 rounded bg-muted px-3 py-2 text-sm">{created.password}</code>
               <Button variant="outline" size="icon" aria-label="Copy password"
@@ -364,14 +363,13 @@ function PhoneNumbersDialog({ tenant, onClose }) {
   );
 }
 
-/** Super Admin: every tenant, with its users; create, suspend and activate, grant Apollo access and give phone numbers. */
+/** Super Admin: every tenant, with its users; create, suspend, activate and manage phone numbers. */
 export default function TenantsPage() {
   const [tenants, setTenants] = useState(null);
   const [creating, setCreating] = useState(false);
   const [confirming, setConfirming] = useState(null);
   const [offboarding, setOffboarding] = useState(null);
   const [cancelling, setCancelling] = useState(null);
-  const [apolloChange, setApolloChange] = useState(null);
   const [bounding, setBounding] = useState(null);
   const [zoning, setZoning] = useState(null);
   const [settingsOf, setSettingsOf] = useState(null);
@@ -387,8 +385,6 @@ export default function TenantsPage() {
   const [total, setTotal] = useState(0);
   // Readiness counts for the tenants on this page only: {tenant_id: {blocking, recommended}}; null while loading.
   const [readiness, setReadiness] = useState(null);
-  // Whether onboarding creates NVIP tenants now (SHARED_ASSISTANTS_FOR_NEW_TENANTS, the staging gate); null: unknown.
-  const [newTenantsNvip, setNewTenantsNvip] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -396,7 +392,6 @@ export default function TenantsPage() {
       const rows = response.data.tenants || [];
       setTenants(rows);
       setTotal(response.data.total || 0);
-      setNewTenantsNvip(typeof response.data.new_tenants_nvip === 'boolean' ? response.data.new_tenants_nvip : null);
       setReadiness(null);
       if (rows.length) {
         Promise.resolve().then(() => getTenantsReadiness(rows.map((t) => t.tenant_id)))
@@ -445,24 +440,6 @@ export default function TenantsPage() {
     }
   };
 
-  // Grant or revoke Apollo access; the backend applies it to the tenant's next Apollo request and audits it.
-  // The switch shows the saved value only, so it changes after the reload.
-  const changeApolloAccess = async (tenant, reason) => {
-    const grant = !tenant.apollo_access_enabled;
-    setBusyId(tenant.tenant_id);
-    try {
-      await setTenantApolloAccess(tenant.tenant_id, grant, reason);
-      toast.success(grant ? `Apollo access granted to ${tenant.name}` : `Apollo access revoked for ${tenant.name}`);
-      await load();
-      return true;
-    } catch (e) {
-      toast.error(errorText(e, 'Could not change Apollo access'));
-      return false;
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   return (
     <div className="max-w-6xl mx-auto space-y-6" data-testid="tenants-page">
       <div className="flex items-start justify-between gap-4 flex-wrap">
@@ -475,15 +452,6 @@ export default function TenantsPage() {
           <Button asChild className="bg-primary text-primary-foreground"><Link to="/admin/tenants/new"><Plus className="w-4 h-4 mr-1" /> New tenant</Link></Button>
         </div>
       </div>
-
-      {newTenantsNvip === false && (
-        <div role="status" data-testid="new-tenants-legacy"
-          className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
-          New tenants are created as <span className="font-medium">legacy</span> tenants (their own Assistant builder, tools
-          granted one by one): SHARED_ASSISTANTS_FOR_NEW_TENANTS is off on this server. Turn it on once the staging check
-          passes to create NVIP tenants (shared assistants, every tool).
-        </div>
-      )}
 
       <Card className="card-base p-4">
         <div className="flex flex-wrap gap-3 mb-4">
@@ -500,7 +468,7 @@ export default function TenantsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Tenant</TableHead><TableHead>Tenant Admin</TableHead><TableHead>Status</TableHead><TableHead>Readiness</TableHead><TableHead>Apollo</TableHead><TableHead>Users</TableHead>
+                  <TableHead>Tenant</TableHead><TableHead>Tenant Admin</TableHead><TableHead>Status</TableHead><TableHead>Readiness</TableHead><TableHead>Users</TableHead>
                   <TableHead>Admins</TableHead><TableHead>Active agents</TableHead><TableHead>Dial attempts (all time)</TableHead><TableHead>Plan</TableHead><TableHead>Created</TableHead><TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -533,13 +501,6 @@ export default function TenantsPage() {
                           <Link to={`/admin/tenants/${tenant.tenant_id}/setup`}>Continue setup</Link>
                         </Button>
                       )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <Switch checked={tenant.apollo_access_enabled === true} disabled={busyId === tenant.tenant_id}
-                          aria-label={`Apollo access for ${tenant.name}`} onCheckedChange={() => setApolloChange(tenant)} />
-                        <span className="text-xs text-muted-foreground">{tenant.apollo_access_enabled ? 'Enabled' : 'Disabled'}</span>
-                      </div>
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-sm">{tenant.active_user_count} active / {tenant.user_count}</TableCell>
                     <TableCell className="text-sm">{tenant.admin_count}</TableCell>
@@ -583,7 +544,7 @@ export default function TenantsPage() {
         <div className="mt-3 flex items-center justify-between text-sm text-muted-foreground"><span>{total} tenants</span><div className="flex items-center gap-2"><Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Previous</Button><span>Page {page} of {Math.max(1, Math.ceil(total / 25))}</span><Button size="sm" variant="outline" disabled={page >= Math.max(1, Math.ceil(total / 25))} onClick={() => setPage((value) => value + 1)}>Next</Button></div></div>
       </Card>
 
-      <NewTenantDialog open={creating} onOpenChange={setCreating} onCreated={load} nvip={newTenantsNvip === true} />
+      <NewTenantDialog open={creating} onOpenChange={setCreating} onCreated={load} />
       <PhoneNumbersDialog tenant={numbersFor} onClose={() => setNumbersFor(null)} />
       <Dialog open={Boolean(invitesFor)} onOpenChange={(open) => !open && setInvitesFor(null)}>
         <DialogContent className="sm:max-w-[640px]" data-testid="tenant-invites-dialog">
@@ -635,19 +596,6 @@ export default function TenantsPage() {
         confirmLabel="Cancel offboarding"
         reasonPlaceholder="Why is offboarding being cancelled?"
         onConfirm={(reason) => changeOffboarding(cancelling, reason, true)}
-      />
-      <ReasonDialog
-        open={Boolean(apolloChange)}
-        onOpenChange={(open) => !open && setApolloChange(null)}
-        title={apolloChange ? (apolloChange.apollo_access_enabled
-          ? `Revoke Apollo access for ${apolloChange.name}?` : `Grant Apollo access to ${apolloChange.name}?`) : ''}
-        description={apolloChange && (apolloChange.apollo_access_enabled
-          ? 'Apollo Preview stops working for its users from their next request. Nothing else changes.'
-          : 'Its Tenant Admins, Managers and Sales Reps can use Apollo Preview from their next request. Searches use the platform Apollo account.')}
-        confirmLabel={apolloChange?.apollo_access_enabled ? 'Revoke access' : 'Grant access'}
-        danger={apolloChange?.apollo_access_enabled}
-        reasonPlaceholder="Why? At least 3 characters; it is kept in the platform audit trail."
-        onConfirm={(reason) => changeApolloAccess(apolloChange, reason)}
       />
     </div>
   );

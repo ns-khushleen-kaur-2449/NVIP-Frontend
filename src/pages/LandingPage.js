@@ -49,15 +49,13 @@ const PLANS = [
       { icon: AudioLines, value: '450', label: 'voice minutes' },
     ],
     seats: [
-      { icon: UserCog, value: '1', label: 'Manager seat' },
-      { icon: Users, value: '3', label: 'Sales Rep seats' },
+      { icon: Users, value: '5', label: 'Tenant Admin seats' },
     ],
     features: [
       { icon: Mail, label: 'Email support' },
     ],
     addons: [
-      { label: 'Extra Manager seat', price: '$39', period: '/month' },
-      { label: 'Extra Sales Rep seat', price: '$19', period: '/month' },
+      { label: 'Extra Tenant Admin seat', price: '$39', period: '/month' },
     ],
     cta: 'Choose Plus',
   },
@@ -71,16 +69,14 @@ const PLANS = [
       { icon: AudioLines, value: '3,000', label: 'voice minutes' },
     ],
     seats: [
-      { icon: UserCog, value: '3', label: 'Manager seats' },
-      { icon: Users, value: '15', label: 'Sales Rep seats' },
+      { icon: Users, value: '19', label: 'Tenant Admin seats' },
     ],
     features: [
       { icon: Mail, label: 'Priority email support' },
       { icon: CalendarSync, label: 'CRM & calendar integration' },
     ],
     addons: [
-      { label: 'Extra Manager seat', price: '$29', period: '/month' },
-      { label: 'Extra Sales Rep seat', price: '$15', period: '/month' },
+      { label: 'Extra Tenant Admin seat', price: '$29', period: '/month' },
     ],
     cta: 'Choose Pro',
   },
@@ -94,8 +90,7 @@ const PLANS = [
       { icon: AudioLines, value: '10,500', label: 'voice minutes' },
     ],
     seats: [
-      { icon: UserCog, value: 'Unlimited', label: 'Manager seats' },
-      { icon: Users, value: 'Unlimited', label: 'Sales Rep seats' },
+      { icon: Users, value: 'Unlimited', label: 'Tenant Admin seats' },
     ],
     features: [
       { icon: Mail, label: 'Priority email support' },
@@ -103,7 +98,7 @@ const PLANS = [
       { icon: Headset, label: 'Dedicated customer success manager' },
     ],
     addons: [],
-    addonsNote: 'Unlimited Manager and Sales Rep seats are included.',
+    addonsNote: 'Unlimited Tenant Admin seats are included.',
     cta: 'Choose Pro+',
   },
 ];

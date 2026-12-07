@@ -10,14 +10,14 @@ const SECTION_NAMES = {
   meetings: 'Meetings', reports: 'Reports & Analytics', operations: 'Operations', settings: 'Settings', billing: 'Billing',
   leads: 'Leads', 'call-logs': 'Call logs', 'single-call': 'Single call', hiring_agent: 'Hiring Agent',
   real_estate_agent: 'Real Estate Agent', strategist: 'AI Strategist', 'knowledge-base': 'Knowledge Base',
-  'call-quality': 'Call Quality', 'manager-dashboard': 'Team Overview', 'audio-upload': 'Audio Upload',
+  'call-quality': 'Call Quality', 'audio-upload': 'Audio Upload',
   'sheets-sync': 'Sheets Sync', 'weight-config': 'Scoring Criteria',
 };
 
 // Voice Agent's views are ?tab= values rather than paths.
 const VOICE_TABS = {
-  builder: 'Lead-to-Campaign Builder', logs: 'Call Logs', create: 'Create Agent', kb: 'Knowledge Base',
-  csv: 'CSV Call Campaign', single: 'Single Call', requests: 'Assistant Requests',
+  builder: 'Lead-to-Campaign Builder', logs: 'Call Logs', kb: 'Knowledge Base',
+  csv: 'CSV Call Campaign', single: 'Single Call',
 };
 
 const titleCase = (segment) => segment.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());

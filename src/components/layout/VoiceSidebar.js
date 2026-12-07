@@ -9,7 +9,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useAuth } from '@/lib/AuthContext';
 
 const NAV_ITEMS = [
-  { path: '/voice_agent', label: 'Voice Agent', icon: PhoneCall,     roles: ['rep', 'manager', 'tenant_admin'] },
+  { path: '/voice_agent', label: 'Voice Agent', icon: PhoneCall,     roles: ['tenant_admin'] },
 ];
 
 const navLinkClass = (isActive, collapsed) => cn(
@@ -107,7 +107,7 @@ export const VoiceSidebar = () => {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-medium truncate text-gray-900">{user.name}</p>
-                  <p className="text-[10px] text-gray-400 capitalize">{user.role}</p>
+                  <p className="text-[10px] text-gray-400">{user.role === 'super_admin' ? 'Super Admin' : 'Tenant Admin'}</p>
                 </div>
               </div>
             )}

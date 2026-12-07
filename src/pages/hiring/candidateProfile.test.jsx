@@ -204,17 +204,6 @@ describe('Hiring: the candidate profile', () => {
     expect(items[1]).toHaveTextContent('Intake call booked');
   });
 
-  test('a rep sees everything and can change nothing', async () => {
-    open('rep');
-    await screen.findByTestId('candidate-name');
-    for (const name of [/advance to/i, 'Reject', 'Select candidate', 'Edit', 'Replace', /call/i]) {
-      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
-    }
-    expect(screen.getByTestId('resume-name')).toBeInTheDocument();
-    expect(screen.getByTestId('score-resume')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /download/i })).toBeInTheDocument();
-  });
-
   test('a candidate who was not found says so', async () => {
     api.getHiringCandidate.mockRejectedValue({ response: { status: 404, data: { detail: 'Candidate not found' } } });
     open();
@@ -388,14 +377,6 @@ describe('Hiring: the AI resume and the overall score', () => {
     expect(panel.getByRole('alert')).toHaveTextContent(/did not say enough/i);
     await user.click(panel.getByRole('button', { name: /write again/i }));
     expect(api.rebuildHiringAiResume).toHaveBeenCalledWith('c-1');
-  });
-
-  test('a rep can read it but not write it again', async () => {
-    api.getHiringAiResume.mockResolvedValue({ data: { ...AI_RESUME, status: 'failed', sections: [], has_pdf: false,
-      failure_message: 'Nothing said.' } });
-    open('rep');
-    const panel = within(await screen.findByRole('region', { name: 'AI resume' }));
-    expect(panel.queryByRole('button', { name: /write again/i })).not.toBeInTheDocument();
   });
 
   test('the overall score is shown first, ahead of the resume score', async () => {

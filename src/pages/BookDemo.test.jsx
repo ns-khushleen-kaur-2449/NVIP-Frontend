@@ -436,7 +436,7 @@ describe('Book a Demo in the navigation', () => {
     const { unmount } = renderWithAuth(<Sidebar />, { user: USERS.tenant_admin, path: '/dashboard' });
     expect(screen.getByRole('link', { name: /Book a Demo/ })).toHaveAttribute('href', '/book-demo');
     unmount();
-    renderWithAuth(<Sidebar />, { user: USERS.manager, path: '/dashboard' });
+    renderWithAuth(<Sidebar />, { user: USERS.super_admin, path: '/dashboard' });
     expect(screen.queryByRole('link', { name: /Book a Demo/ })).not.toBeInTheDocument();
   });
 });

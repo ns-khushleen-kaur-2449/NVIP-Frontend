@@ -16,7 +16,7 @@ import useHiringData from './useHiringData';
 // Statuses change as calls end and their summaries arrive.
 const REFRESH_MS = 30000;
 
-/** Bookings: one candidate's intake call for one job.  Tenant Admins and Managers create them. */
+/** Bookings: one candidate's intake call for one job.  Tenant Admins create them. */
 export default function BookingsTab() {
   const { can } = useAuth();
   const canManage = can(PERMISSIONS.HIRING_MANAGE);

@@ -10,8 +10,6 @@ jest.mock('@/components/shared/ThemeToggle', () => () => null);
 jest.mock('@/pages/admin/Tenants', () => () => <div>tenants-page</div>);
 jest.mock('@/pages/admin/TenantAdmins', () => () => <div>tenant-admins-page</div>);
 jest.mock('@/pages/admin/PlatformUsers', () => () => <div>platform-users-page</div>);
-jest.mock('@/pages/admin/AgentImport', () => () => <div>agents-page</div>);
-jest.mock('@/pages/admin/Agents', () => () => <div>agents-list-page</div>);
 
 const api = require('@/lib/api');
 
@@ -38,19 +36,18 @@ describe('SuperAdminRoute', () => {
     expect(screen.getByTestId('admin-layout')).toBeInTheDocument();
   });
 
-  test.each(['tenant_admin', 'manager', 'rep'])('a %s is sent to 403 and never calls the admin API', (role) => {
+  test.each(['tenant_admin'])('a %s is sent to 403 and never calls the admin API', (role) => {
     renderAdmin('/admin/overview', USERS[role]);
     expect(screen.getByText('forbidden-page')).toBeInTheDocument();
     expect(screen.queryByTestId('admin-layout')).not.toBeInTheDocument();
     expect(api.getAdminOverview).not.toHaveBeenCalled();
   });
 
-  test.each(['tenant_admin', 'manager', 'rep'])('a %s never reaches the tenant list or its Apollo controls', (role) => {
+  test.each(['tenant_admin'])('a %s never reaches the tenant list', (role) => {
     renderAdmin('/admin/tenants', USERS[role]);
     expect(screen.getByText('forbidden-page')).toBeInTheDocument();
     expect(screen.queryByTestId('tenants-page')).not.toBeInTheDocument();
     expect(api.listAdminTenants).not.toHaveBeenCalled();
-    expect(api.setTenantApolloAccess).not.toHaveBeenCalled();
   });
 
   test('a signed-out visitor is sent to the login page', () => {
@@ -89,10 +86,10 @@ describe('SuperAdminBoundary', () => {
 });
 
 describe('AdminLayout', () => {
-  test('the sidebar has Overview, Tenants, Users, Audit Logs, Agents, Agent catalog and Tools, and Tools shows the tools manager', () => {
+  test('the sidebar has Overview, Tenants, Users, Audit Logs, Agent catalog and Tools, and Tools shows the tools manager', () => {
     renderAdmin('/admin/tools', USERS.super_admin);
     const nav = screen.getByRole('navigation', { name: 'Platform admin' });
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Overview', 'Tenants', 'Platform users', 'Tenant admins', 'User hierarchy', 'CRM integrations', 'Operations', 'Usage', 'Controls', 'Audit Logs', 'Agents', 'Agent catalog', 'Tools', 'Security']);
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Overview', 'Tenants', 'Platform users', 'Tenant admins', 'CRM integrations', 'Operations', 'Usage', 'Controls', 'Audit Logs', 'Agent catalog', 'Tools', 'Security']);
     expect(screen.getByText('tools-manager')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /back to app/i })).not.toBeInTheDocument();
   });
@@ -128,17 +125,16 @@ describe('Overview page', () => {
 });
 
 describe('Tenants and Users in the platform area', () => {
-  test.each([['/admin/tenants', 'tenants-page'], ['/admin/users', 'platform-users-page'], ['/admin/tenant-users', 'tenant-admins-page'], ['/admin/agents/import', 'agents-page'],
-    ['/admin/agents', 'agents-list-page']])('%s opens for a Super Admin', (path, page) => {
+  test.each([['/admin/tenants', 'tenants-page'], ['/admin/users', 'platform-users-page'], ['/admin/tenant-users', 'tenant-admins-page']])('%s opens for a Super Admin', (path, page) => {
     renderAdmin(path, USERS.super_admin);
     expect(screen.getByText(page)).toBeInTheDocument();
   });
 
-  test.each(['tenant_admin', 'manager', 'rep'])('a %s cannot open any platform admin page', (role) => {
-    ['/admin/tenants', '/admin/users', '/admin/tenant-users', '/admin/audit-logs', '/admin/agents/import'].forEach((path) => {
+  test.each(['tenant_admin'])('a %s cannot open any platform admin page', (role) => {
+    ['/admin/tenants', '/admin/users', '/admin/tenant-users', '/admin/audit-logs'].forEach((path) => {
       const { unmount } = renderAdmin(path, USERS[role]);
       expect(screen.getByText('forbidden-page')).toBeInTheDocument();
-      expect(screen.queryByText(/tenants-page|tenant-admins-page|platform-users-page|agents-page/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/tenants-page|tenant-admins-page|platform-users-page/)).not.toBeInTheDocument();
       unmount();
     });
   });

@@ -14,7 +14,6 @@ const callback = {
 
 beforeEach(() => {
   jest.resetAllMocks();
-  api.getAssistants.mockResolvedValue({ data: [{ id: 1, name: 'Riya', vapi_assistant_id: 'asst-1', is_live: true }] });
   api.getScheduledCalls.mockResolvedValue({ data: { scheduled_calls: [callback] } });
   api.getVoiceCampaigns.mockResolvedValue({ data: { campaigns: [] } });
 });

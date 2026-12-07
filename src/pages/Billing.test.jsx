@@ -10,13 +10,13 @@ jest.mock('@/components/billing/billingUi', () => ({ ...jest.requireActual('@/co
 
 const PLANS = [
   { key: 'plus', name: 'Plus', rank: 1, description: 'For solo agents and small sales teams.', monthly_amount_usd: 249, intervals: ['month'],
-    limits: { calls_per_month: 150, voice_minutes: 450, manager_seats: 1, rep_seats: 3 }, features: ['Email support'],
-    addons: [{ label: 'Extra Manager seat', monthly_amount_usd: 39 }, { label: 'Extra Sales Rep seat', monthly_amount_usd: 19 }] },
+    limits: { calls_per_month: 150, voice_minutes: 450, admin_seats: 5 }, features: ['Email support'],
+    addons: [{ label: 'Extra Tenant Admin seat', monthly_amount_usd: 39 }] },
   { key: 'pro', name: 'Pro', rank: 2, description: 'For growing teams scaling voice outreach.', monthly_amount_usd: 1499, intervals: ['month'],
-    limits: { calls_per_month: 1000, voice_minutes: 3000, manager_seats: 3, rep_seats: 15 }, features: ['Priority email support', 'CRM & calendar integration'],
-    addons: [{ label: 'Extra Manager seat', monthly_amount_usd: 29 }, { label: 'Extra Sales Rep seat', monthly_amount_usd: 15 }] },
+    limits: { calls_per_month: 1000, voice_minutes: 3000, admin_seats: 19 }, features: ['Priority email support', 'CRM & calendar integration'],
+    addons: [{ label: 'Extra Tenant Admin seat', monthly_amount_usd: 29 }] },
   { key: 'pro_plus', name: 'Pro+', rank: 3, description: 'For large teams with high-volume outreach.', monthly_amount_usd: 3999, intervals: ['month'],
-    limits: { calls_per_month: 3500, voice_minutes: 10500, manager_seats: null, rep_seats: null },
+    limits: { calls_per_month: 3500, voice_minutes: 10500, admin_seats: null },
     features: ['Priority email support', 'CRM & calendar integration', 'Dedicated customer success manager'], addons: [] },
 ];
 
@@ -49,8 +49,8 @@ it('shows three cards, Plus, Pro and Pro+, and no Current plan box on Free', asy
   expect(plan('Pro').getByText('$1,499')).toBeInTheDocument();
   expect(plan('Pro+').getByText('$3,999')).toBeInTheDocument();
   expect(plan('Pro').getByText('Most popular')).toBeInTheDocument();
-  expect(plan('Pro+').getAllByText('Unlimited')).toHaveLength(2);
-  expect(plan('Plus').getByText('Extra Manager seat')).toBeInTheDocument();
+  expect(plan('Pro+').getAllByText('Unlimited')).toHaveLength(1);
+  expect(plan('Plus').getByText('Extra Tenant Admin seat')).toBeInTheDocument();
   // No yearly price is configured, so there is no monthly/annual switch.
   expect(screen.queryByRole('group', { name: 'Billing interval' })).not.toBeInTheDocument();
 });

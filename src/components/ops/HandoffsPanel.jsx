@@ -86,7 +86,7 @@ function HandoffActionDialog({ action, handoff, assistants, zone, onClose, onDon
 
 /**
  * Callbacks a person must make (GET /api/v1/callback-handoffs): the lead asked for a person, or the
- * AI may not call them.  Tenant Admins and Managers act on them with a reason.  `onChanged` lets the
+ * AI may not call them.  Tenant Admins act on them with a reason.  `onChanged` lets the
  * page refresh its tab count.
  */
 export default function HandoffsPanel({ assistants, zone, onChanged }) {

@@ -10,7 +10,6 @@ import {
   createInvitation, createTenantInvitation, listInvitations, listTenantInvitations, resendInvitation,
   resendTenantInvitation, revokeInvitation, revokeTenantInvitation,
 } from '@/lib/api';
-import { roleLabel } from '@/lib/rbac';
 
 /**
  * Invite links: no email is sent. The link is shown once, to copy and share by hand; it works once and expires.
@@ -53,22 +52,22 @@ export function LinkPanel({ link }) {
   );
 }
 
-/** Invite one person: name, email, role.  `roles`: the roles the inviter may give. */
-export function InviteDialog({ open, onOpenChange, roles, tenantId, onInvited, title = 'Invite a user' }) {
-  const [form, setForm] = useState({ name: '', email: '', role: roles[0] || '' });
+/** Invite one Tenant Admin. The backend supplies the role; there is no role picker. */
+export function InviteDialog({ open, onOpenChange, tenantId, onInvited, title = 'Invite a user' }) {
+  const [form, setForm] = useState({ name: '', email: '' });
   const [link, setLink] = useState(null);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (open) { setForm({ name: '', email: '', role: roles[0] || '' }); setLink(null); setError(null); }
+    if (open) { setForm({ name: '', email: '' }); setLink(null); setError(null); }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async (event) => {
     event.preventDefault();
     setSaving(true); setError(null);
     try {
-      const res = await calls(tenantId).create({ name: form.name.trim(), email: form.email.trim(), role: form.role });
+      const res = await calls(tenantId).create({ name: form.name.trim(), email: form.email.trim() });
       setLink(res.data.link);
       onInvited?.();
     } catch (e) {
@@ -99,14 +98,7 @@ export function InviteDialog({ open, onOpenChange, roles, tenantId, onInvited, t
               <Input className="mt-1" required type="email" value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })} />
             </label>
-            {roles.length > 1 && (
-              <label className="block text-sm font-medium">Role
-                <select className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={form.role}
-                  onChange={(e) => setForm({ ...form, role: e.target.value })}>
-                  {roles.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}
-                </select>
-              </label>
-            )}
+            <p className="text-sm text-muted-foreground">This invitation creates a Tenant Admin account.</p>
             {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
             <DialogFooter>
               <Button type="submit" disabled={saving}>
@@ -159,7 +151,7 @@ export function InvitationsList({ tenantId, refreshKey }) {
             <div key={row.id} className="flex items-center gap-3 p-3 text-sm" data-testid={`invite-${row.id}`}>
               <div className="flex-1 min-w-0">
                 <p className="font-medium truncate">{row.name} <span className="text-muted-foreground font-normal">· {row.email}</span></p>
-                <p className="text-xs text-muted-foreground">{roleLabel(row.role)} · expires {new Date(row.expires_at).toLocaleDateString()}</p>
+                <p className="text-xs text-muted-foreground">Tenant Admin · expires {new Date(row.expires_at).toLocaleDateString()}</p>
               </div>
               <Badge variant="outline" className={`text-[11px] ${STATUS_STYLE[row.status] || ''}`}>{STATUS_LABELS[row.status] || row.status}</Badge>
               {row.status !== 'used' && (

@@ -1,4 +1,4 @@
-import { AudioLines, CalendarSync, Headset, Mail, PhoneCall, UserCog, Users } from 'lucide-react';
+import { AudioLines, CalendarSync, Headset, Mail, PhoneCall, Users } from 'lucide-react';
 import { DEFAULT_TIME_ZONE } from '@/lib/ops';
 
 /** Window event the Billing page sends when the organisation's plan is known or changes; the sidebar listens. */
@@ -33,8 +33,7 @@ export const USAGE = [
   { key: 'voice_minutes', icon: AudioLines, label: 'voice minutes' },
 ];
 export const SEATS = [
-  { key: 'manager_seats', icon: UserCog, label: 'Manager' },
-  { key: 'rep_seats', icon: Users, label: 'Sales Rep' },
+  { key: 'admin_seats', icon: Users, label: 'Tenant Admin' },
 ];
 
 export function featureIcon(label) {

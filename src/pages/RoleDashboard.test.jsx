@@ -28,18 +28,9 @@ describe('Dashboard page', () => {
     expect(screen.getAllByRole('heading', { name: 'Dashboard' })).toHaveLength(1);
   });
 
-  test('the Tenant Admin gets the Book a Demo action; other roles do not', async () => {
-    const { unmount } = renderWithAuth(<RoleDashboard />, { user: USERS.tenant_admin, path: '/dashboard' });
+  test('a Tenant Admin gets the Book a Demo action', async () => {
+    renderWithAuth(<RoleDashboard />, { user: USERS.tenant_admin, path: '/dashboard' });
     expect(await screen.findByRole('link', { name: /Book a Demo/ })).toHaveAttribute('href', '/book-demo');
-    unmount();
-    renderWithAuth(<RoleDashboard />, { user: USERS.manager, path: '/dashboard' });
-    await waitFor(() => expect(api.getRoleDashboard).toHaveBeenCalled());
-    expect(screen.queryByRole('link', { name: /Book a Demo/ })).not.toBeInTheDocument();
   });
 
-  test('a Sales Rep, who cannot view assistants, does not get the voice section', async () => {
-    renderWithAuth(<RoleDashboard />, { user: USERS.rep, path: '/dashboard' });
-    await waitFor(() => expect(api.getRoleDashboard).toHaveBeenCalled());
-    expect(screen.queryByTestId('voice-dashboard')).not.toBeInTheDocument();
-  });
 });

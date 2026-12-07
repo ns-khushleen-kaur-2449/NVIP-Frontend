@@ -2,8 +2,6 @@
 export const PERIODS = [['today', 'Today'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['90d', 'Last 90 days'], ['custom', 'Custom range']];
 export const CAMPAIGNS = [['all', 'All campaigns'], ['auto-mfg-india', 'Auto Mfg – India'], ['saas-mid-market', 'SaaS Mid-Market'], ['webinar-follow-up', 'Webinar Follow-up']];
 export const CHANNELS = [['all', 'All channels'], ['call', 'Call'], ['email', 'Email'], ['sms', 'SMS']];
-export const REPS = [['all', 'Whole team'], ['anita-r', 'Anita R.'], ['dev-s', 'Dev S.'], ['meera-k', 'Meera K.'], ['raj-p', 'Raj P.']];
-export const TEAMS = [['all', 'All teams'], ['north', 'Team North'], ['south', 'Team South'], ['enterprise', 'Enterprise']];
 
 export const defaultFilters = (extra = {}) => ({ period: '7d', from: '', to: '', campaign: 'all', channel: 'all', ...extra });
 
@@ -22,7 +20,7 @@ function Select({ label, options, value, onChange }) {
 
 /**
  * One row of filters above the content. `show` picks which apply here: period always; campaign and channel on
- * Reports; 'rep' for a Manager, 'team' for a Tenant Admin.
+ * Reports; campaign and channel are the only optional breakdowns.
  */
 export default function Filters({ value, onChange, show = [] }) {
   const set = (key) => (v) => onChange({ ...value, [key]: v });
@@ -41,8 +39,6 @@ export default function Filters({ value, onChange, show = [] }) {
       )}
       {show.includes('campaign') && <Select label="Campaign" options={CAMPAIGNS} value={value.campaign} onChange={set('campaign')} />}
       {show.includes('channel') && <Select label="Channel" options={CHANNELS} value={value.channel} onChange={set('channel')} />}
-      {show.includes('rep') && <Select label="Rep" options={REPS} value={value.rep} onChange={set('rep')} />}
-      {show.includes('team') && <Select label="Team" options={TEAMS} value={value.team} onChange={set('team')} />}
     </div>
   );
 }

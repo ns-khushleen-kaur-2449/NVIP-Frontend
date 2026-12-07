@@ -5,67 +5,55 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { authRegister, getUserSeats, listTeams, listTenants } from '@/lib/api';
+import { authRegister, getUserSeats, listTenants } from '@/lib/api';
 import { useAuth } from '@/lib/AuthContext';
-import { ROLES, roleLabel } from '@/lib/rbac';
+import { ROLES } from '@/lib/rbac';
 import { generateTemporaryPassword } from '@/lib/passwords';
 import { errorText, EMAIL_IN_USE, EmailInUse } from '@/components/admin/userBits';
 
 const fieldClass = 'mt-1';
 
 /**
- * Add a user.  The role list is exactly creatableRoles(actor).
- * - Super Admin: must pick the tenant.
- * - Tenant Admin adding a Sales Rep: must pick the team (a Manager).
- * - Manager: no tenant or team choice; the backend uses the Manager's own.
+ * Add a Tenant Admin (the only role anyone creates; there is no role picker).
+ * - Super Admin: must pick the tenant (in the app a Super Admin is sent to /admin/tenant-users instead).
+ * - Tenant Admin: adds another Tenant Admin to their own tenant.
  * The password is temporary: the new user must change it at first login.
  */
-export default function AddUserDialog({ open, onOpenChange, onCreated, defaultRole = null }) {
-  const { user: actor, creatableRoles } = useAuth();
+export default function AddUserDialog({ open, onOpenChange, onCreated }) {
+  const { user: actor } = useAuth();
   const [form, setForm] = useState(null);
   const [tenants, setTenants] = useState([]);
-  const [managers, setManagers] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [created, setCreated] = useState(null);
   const [seats, setSeats] = useState(null);
 
   const isSuperAdmin = actor?.role === ROLES.SUPER_ADMIN;
-  const isTenantAdmin = actor?.role === ROLES.TENANT_ADMIN;
 
   useEffect(() => {
     if (!open) return;
-    const role = defaultRole && creatableRoles.includes(defaultRole) ? defaultRole : creatableRoles[0] || '';
-    setForm({ name: '', email: '', password: generateTemporaryPassword(), role, tenant_id: '', manager_user_id: '' });
+    setForm({ name: '', email: '', password: generateTemporaryPassword(), tenant_id: '' });
     setError(null);
     setCreated(null);
     Promise.resolve(getUserSeats()).then((r) => setSeats(r?.data || null)).catch(() => setSeats(null));
     if (isSuperAdmin) {
       listTenants().then((r) => setTenants((r.data.tenants || []).filter((t) => t.status === 'active'))).catch(() => setTenants([]));
     }
-    if (isTenantAdmin) {
-      listTeams().then((r) => setManagers((r.data.teams || []).map((t) => t.manager).filter((m) => m.status === 'active')))
-        .catch(() => setManagers([]));
-    }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!form) return null;
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const needsTenant = isSuperAdmin;
-  const needsTeam = isTenantAdmin && form.role === ROLES.REP;
-  const seat = seats?.[form.role];
+  const seat = seats?.tenant_admin;  // GET /api/users/seats: {tenant_admin: {used, limit, full}}
 
   const save = async () => {
     const problems = [];
     if (!form.name.trim()) problems.push('Name is required');
     if (!form.email.trim()) problems.push('Email is required');
-    if (!form.role) problems.push('Choose a role');
     if (needsTenant && !form.tenant_id) problems.push('Choose a tenant');
-    if (needsTeam && !form.manager_user_id) problems.push('Choose a team');
     if (problems.length) { setError(problems.join('. ')); return; }
-    const body = { name: form.name.trim(), email: form.email.trim(), password: form.password, role: form.role };
+    const body = { name: form.name.trim(), email: form.email.trim(), password: form.password };
     if (needsTenant) body.tenant_id = form.tenant_id;
-    if (needsTeam) body.manager_user_id = Number(form.manager_user_id);
     setSaving(true);
     setError(null);
     try {
@@ -115,20 +103,14 @@ export default function AddUserDialog({ open, onOpenChange, onCreated, defaultRo
               </div>
             </label>
             <div>
-              <span className="text-xs font-medium text-muted-foreground">Role</span>
-              <Select value={form.role} onValueChange={(role) => set({ role, manager_user_id: '' })}>
-                <SelectTrigger className={fieldClass} aria-label="Role" data-testid="role-select"><SelectValue placeholder="Choose a role" /></SelectTrigger>
-                <SelectContent>
-                  {creatableRoles.map((role) => <SelectItem key={role} value={role}>{roleLabel(role)}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
+            <p className="text-sm text-muted-foreground">This user will be created as a Tenant Admin.</p>
             {seat && (
               <p className={`text-xs ${seat.full ? 'text-destructive' : 'text-muted-foreground'}`} data-testid="seat-count">
-                {roleLabel(form.role)} seats: {seat.used} used{seat.limit === null ? '' : ` of ${seat.limit}`}
+                Tenant Admin seats: {seat.used} used{seat.limit === null ? '' : ` of ${seat.limit}`}
                 {seat.full ? '. No free seats: contact the platform administrator.' : ''}
               </p>
             )}
+            </div>
             {needsTenant && (
               <div>
                 <span className="text-xs font-medium text-muted-foreground">Tenant</span>
@@ -140,21 +122,9 @@ export default function AddUserDialog({ open, onOpenChange, onCreated, defaultRo
                 </Select>
               </div>
             )}
-            {needsTeam && (
-              <div>
-                <span className="text-xs font-medium text-muted-foreground">Team</span>
-                <Select value={String(form.manager_user_id)} onValueChange={(manager_user_id) => set({ manager_user_id })}>
-                  <SelectTrigger className={fieldClass} aria-label="Team" data-testid="team-select"><SelectValue placeholder="Choose a team" /></SelectTrigger>
-                  <SelectContent>
-                    {managers.map((m) => <SelectItem key={m.id} value={String(m.id)}>{m.name}'s team</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                {!managers.length && <p className="text-[11px] text-amber-600 mt-1">Create a Manager first: a team is a Manager and their Sales Reps.</p>}
-              </div>
-            )}
             {error && error !== EMAIL_IN_USE && <p className="text-xs text-red-600" role="alert">{error}</p>}
             <DialogFooter>
-              <Button onClick={save} disabled={saving || !creatableRoles.length || Boolean(seat?.full)} className="bg-primary text-primary-foreground">
+              <Button onClick={save} disabled={saving || Boolean(seat?.full)} className="bg-primary text-primary-foreground">
                 {saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />} Create user
               </Button>
             </DialogFooter>

@@ -25,7 +25,6 @@ import MyAgents from './pages/workspace/MyAgents';
 import AgentWorkspace from './pages/workspace/AgentWorkspace';
 import Orders from './pages/workspace/Orders';
 import Usage from './pages/workspace/Usage';
-import Team from './pages/workspace/Team';
 import Integrations from './pages/workspace/Integrations';
 
 function RequireSession() {
@@ -69,7 +68,6 @@ const PAGES = {
   agents: <MyAgents />,
   orders: <Orders />,
   usage: <Usage />,
-  team: <Team />,
   integrations: <Integrations />,
 };
 

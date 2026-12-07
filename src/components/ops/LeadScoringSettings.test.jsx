@@ -123,12 +123,6 @@ describe('Recalculating scores', () => {
     await waitFor(() => expect(api.getLeadScoringOverview).toHaveBeenCalledTimes(2)); // counts refreshed
   });
 
-  it('is not offered to a Manager', async () => {
-    await open(USERS.manager);
-    await screen.findByTestId('lead-overview');
-    expect(screen.queryByRole('button', { name: 'Recalculate scores' })).not.toBeInTheDocument();
-  });
-
   it('says when it failed, and that nothing changed', async () => {
     api.rescoreLeadScores.mockRejectedValue({ response: { status: 503, data: { detail: 'Lead scoring is not available' } } });
     await open(USERS.tenant_admin);
@@ -171,13 +165,6 @@ it('shows parameters, weights and thresholds', async () => {
   expect(screen.getByText(/HOT 70–100 · WARM 40–69 · COLD 0–39/)).toBeInTheDocument();
   expect(screen.getByText(/fit · 60 points/i)).toBeInTheDocument();
   expect(api.getLeadScoringConfig).toHaveBeenCalledWith({});
-});
-
-it('is read-only for a Manager', async () => {
-  await open(USERS.manager);
-  expect(screen.getByText('View only.')).toBeInTheDocument();
-  expect(box('Seniority')).toBeDisabled();
-  expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
 });
 
 it('lets a Tenant Admin edit, but never intent status', async () => {

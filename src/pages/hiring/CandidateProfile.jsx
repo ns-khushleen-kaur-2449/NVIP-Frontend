@@ -227,7 +227,7 @@ function callBlocker(candidate, pipeline) {
 
 /**
  * One candidate: their details, where they are in the pipeline (and moving them on), every score, their resume, and
- * their calls. Tenant Admins and Managers change things; reps read. It refreshes by itself while a resume is being read
+ * their calls. Tenant Admins change things. It refreshes by itself while a resume is being read
  * or a score worked out.
  */
 export default function CandidateProfile() {

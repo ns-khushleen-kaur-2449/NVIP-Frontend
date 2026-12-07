@@ -17,7 +17,6 @@ jest.mock('@/lib/api', () => ({
   getBillingSubscription: jest.fn(() => Promise.resolve({ data: {} })),
   authRegister: jest.fn(),
   listTenants: jest.fn(),
-  listTeams: jest.fn(),
 }));
 
 beforeEach(() => {
@@ -26,30 +25,19 @@ beforeEach(() => {
     { tenant_id: 't-1', name: 'Apex Motors', status: 'active' },
     { tenant_id: 't-9', name: 'Old Co', status: 'suspended' },
   ] } });
-  api.listTeams.mockResolvedValue({ data: { teams: [
-    { manager: { id: 3, name: 'Manu Manager', status: 'active' }, members: [] },
-  ], unassigned: [] } });
   api.authRegister.mockResolvedValue({ data: { user: { id: 50, email: 'new@x.co' } } });
 });
-
-const roleOptions = async (user) => {
-  await user.click(screen.getByTestId('role-select'));
-  const options = await screen.findAllByRole('option');
-  return options.map((o) => o.textContent);
-};
 
 async function fillBasics(user) {
   await user.type(screen.getByLabelText('Name'), 'New Person');
   await user.type(screen.getByLabelText('Email'), 'new@x.co');
 }
 
-describe('Add User dialog', () => {
+describe('Add User dialog (always a Tenant Admin; no role picker)', () => {
   test('a taken email is shown beside the email field, with the generic message only', async () => {
     api.authRegister.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'This email is already in use' } } });
     const user = userEvent.setup();
     renderWithAuth(<AddUserDialog open onOpenChange={() => {}} />, { user: USERS.tenant_admin });
-    await user.click(screen.getByTestId('role-select'));
-    await user.click(await screen.findByRole('option', { name: 'Manager' }));
     await fillBasics(user);
     await user.click(screen.getByRole('button', { name: /create user/i }));
     const message = await screen.findByText(/This email is already in use/);
@@ -59,24 +47,20 @@ describe('Add User dialog', () => {
   });
 
   test('another 409, such as a full seat limit, is shown as it is', async () => {
-    api.authRegister.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'No Manager seats left' } } });
+    api.authRegister.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'No Tenant Admin seats left' } } });
     const user = userEvent.setup();
     renderWithAuth(<AddUserDialog open onOpenChange={() => {}} />, { user: USERS.tenant_admin });
-    await user.click(screen.getByTestId('role-select'));
-    await user.click(await screen.findByRole('option', { name: 'Manager' }));
     await fillBasics(user);
     await user.click(screen.getByRole('button', { name: /create user/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('No Manager seats left');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No Tenant Admin seats left');
     expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'false');
   });
 
-  test('super admin: only Tenant Admin, and a tenant picker is required', async () => {
+  test('super admin: a tenant picker is required, and there is no role picker', async () => {
     const user = userEvent.setup();
     renderWithAuth(<AddUserDialog open onOpenChange={() => {}} />, { user: USERS.super_admin });
-    expect(await roleOptions(user)).toEqual(['Tenant Admin']);
-    await user.keyboard('{Escape}');
+    expect(screen.queryByTestId('role-select')).not.toBeInTheDocument();
     expect(screen.getByTestId('tenant-select')).toBeInTheDocument();
-    expect(screen.queryByTestId('team-select')).not.toBeInTheDocument();
     await fillBasics(user);
     await user.click(screen.getByRole('button', { name: /create user/i }));
     expect(screen.getByRole('alert')).toHaveTextContent('Choose a tenant');
@@ -92,64 +76,26 @@ describe('Add User dialog', () => {
     expect(options).toEqual(['Apex Motors']);
   });
 
-  test('tenant admin: Manager and Sales Rep; a Sales Rep needs a team', async () => {
+  test('tenant admin: no role, tenant or team picker; the body carries none of them', async () => {
     const user = userEvent.setup();
     renderWithAuth(<AddUserDialog open onOpenChange={() => {}} />, { user: USERS.tenant_admin });
-    expect(await roleOptions(user)).toEqual(['Manager', 'Sales Rep']);
-    await user.click(screen.getByRole('option', { name: 'Sales Rep' }));
-    expect(screen.getByTestId('team-select')).toBeInTheDocument();
-    expect(screen.queryByTestId('tenant-select')).not.toBeInTheDocument();
-    await fillBasics(user);
-    await user.click(screen.getByRole('button', { name: /create user/i }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Choose a team');
-    expect(api.authRegister).not.toHaveBeenCalled();
-
-    await user.click(screen.getByTestId('team-select'));
-    await user.click(await screen.findByRole('option', { name: "Manu Manager's team" }));
-    await user.click(screen.getByRole('button', { name: /create user/i }));
-    await waitFor(() => expect(api.authRegister).toHaveBeenCalledTimes(1));
-    expect(api.authRegister.mock.calls[0][0]).toMatchObject({ role: 'rep', manager_user_id: 3 });
-    expect(api.authRegister.mock.calls[0][0]).not.toHaveProperty('tenant_id');
-  });
-
-  test('tenant admin adding a Manager: no team picker', async () => {
-    const user = userEvent.setup();
-    renderWithAuth(<AddUserDialog open onOpenChange={() => {}} />, { user: USERS.tenant_admin });
-    await roleOptions(user);
-    await user.click(screen.getByRole('option', { name: 'Manager' }));
-    expect(screen.queryByTestId('team-select')).not.toBeInTheDocument();
-  });
-
-  test('manager: only Sales Rep, no tenant or team picker; tenant and team come from the manager', async () => {
-    const user = userEvent.setup();
-    renderWithAuth(<AddUserDialog open onOpenChange={() => {}} />, { user: USERS.manager });
-    expect(await roleOptions(user)).toEqual(['Sales Rep']);
-    await user.keyboard('{Escape}');
-    expect(screen.queryByTestId('tenant-select')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('team-select')).not.toBeInTheDocument();
+    for (const id of ['role-select', 'tenant-select', 'team-select']) expect(screen.queryByTestId(id)).not.toBeInTheDocument();
     await fillBasics(user);
     await user.click(screen.getByRole('button', { name: /create user/i }));
     await waitFor(() => expect(api.authRegister).toHaveBeenCalledTimes(1));
     const body = api.authRegister.mock.calls[0][0];
-    expect(body.role).toBe('rep');
-    expect(body).not.toHaveProperty('tenant_id');
-    expect(body).not.toHaveProperty('manager_user_id');
-  });
-
-  test('sales rep: no roles at all and nothing can be created', async () => {
-    renderWithAuth(<AddUserDialog open onOpenChange={() => {}} />, { user: USERS.rep });
-    expect(screen.getByRole('button', { name: /create user/i })).toBeDisabled();
+    for (const key of ['role', 'tenant_id', 'manager_user_id']) expect(body).not.toHaveProperty(key);
   });
 });
 
 describe('Users table: Edit / Deactivate only where canManageUser', () => {
   const rows = [
-    { id: 2, name: 'Tara Admin', email: 'a@x.co', role: 'tenant_admin', tenant_id: 't-1', manager_user_id: null, status: 'active' },
-    { id: 3, name: 'Manu Manager', email: 'b@x.co', role: 'manager', tenant_id: 't-1', manager_user_id: null, status: 'active' },
-    { id: 4, name: 'Rita Rep', email: 'c@x.co', role: 'rep', tenant_id: 't-1', manager_user_id: 3, status: 'active', last_login_at: '2030-01-01' },
-    { id: 5, name: 'Other Rep', email: 'd@x.co', role: 'rep', tenant_id: 't-1', manager_user_id: 8, status: 'inactive' },
-    { id: 6, name: 'Foreign Rep', email: 'e@x.co', role: 'rep', tenant_id: 't-2', manager_user_id: 9, status: 'active' },
-    { id: 7, name: 'Foreign Admin', email: 'f@x.co', role: 'tenant_admin', tenant_id: 't-2', manager_user_id: null, status: 'active' },
+    { id: 2, name: 'Tara Admin', email: 'a@x.co', role: 'tenant_admin', tenant_id: 't-1', status: 'active' },
+    { id: 3, name: 'Manu Admin', email: 'b@x.co', role: 'tenant_admin', tenant_id: 't-1', status: 'active' },
+    { id: 4, name: 'Rita Admin', email: 'c@x.co', role: 'tenant_admin', tenant_id: 't-1', status: 'active', last_login_at: '2030-01-01' },
+    { id: 5, name: 'Other Admin', email: 'd@x.co', role: 'tenant_admin', tenant_id: 't-1', status: 'inactive' },
+    { id: 6, name: 'Foreign Admin 2', email: 'e@x.co', role: 'tenant_admin', tenant_id: 't-2', status: 'active' },
+    { id: 7, name: 'Foreign Admin', email: 'f@x.co', role: 'tenant_admin', tenant_id: 't-2', status: 'active' },
   ];
   const manageable = (actor) => {
     renderWithAuth(<UsersTable users={rows} actor={actor} />, { user: actor });
@@ -157,10 +103,8 @@ describe('Users table: Edit / Deactivate only where canManageUser', () => {
   };
 
   test.each([
-    ['super_admin', [2, 7]],
-    ['tenant_admin', [3, 4, 5]],
-    ['manager', [4]],
-    ['rep', []],
+    ['super_admin', [2, 3, 4, 5, 6, 7]],  // every Tenant Admin, any tenant
+    ['tenant_admin', [3, 4, 5]],           // the other Tenant Admins of their own tenant, never themselves
   ])('%s can manage rows %j', (role, expected) => {
     expect(manageable(USERS[role])).toEqual(expected);
   });
@@ -168,7 +112,7 @@ describe('Users table: Edit / Deactivate only where canManageUser', () => {
   test('inactive users offer Reactivate; never-logged-in users are marked', () => {
     renderWithAuth(<UsersTable users={rows} actor={USERS.tenant_admin} />, { user: USERS.tenant_admin });
     const other = within(screen.getByTestId('user-row-5'));
-    expect(other.getByRole('button', { name: 'Reactivate Other Rep' })).toBeInTheDocument();
+    expect(other.getByRole('button', { name: 'Reactivate Other Admin' })).toBeInTheDocument();
     expect(other.getByText('Not logged in')).toBeInTheDocument();
     expect(within(screen.getByTestId('user-row-4')).queryByText('Not logged in')).not.toBeInTheDocument();
   });
@@ -181,7 +125,7 @@ describe('Route guard and <Can>', () => {
   const routes = [<Route key="403" path="/403" element={<p>Forbidden</p>} />, <Route key="login" path="/login" element={<p>Login</p>} />];
 
   test.each([
-    ['super_admin', 'Users page'], ['tenant_admin', 'Users page'], ['manager', 'Users page'], ['rep', 'Forbidden'],
+    ['super_admin', 'Users page'], ['tenant_admin', 'Users page'],
   ])('%s opening the users page sees "%s"', (role, text) => {
     renderWithAuth(guarded, { user: USERS[role], path: '/settings/users', routes });
     expect(screen.getByText(text)).toBeInTheDocument();
@@ -194,7 +138,6 @@ describe('Route guard and <Can>', () => {
 
   test.each([
     ['super_admin', PERMISSIONS.TENANTS_MANAGE, 'Forbidden', 'tenant_admin'],
-    ['tenant_admin', PERMISSIONS.TEAMS_MANAGE, 'Forbidden', 'manager'],
   ])('only %s passes %s', (allowedRole, perm, blocked, otherRole) => {
     const ui = <RequirePermission perm={perm}><p>Allowed</p></RequirePermission>;
     renderWithAuth(ui, { user: USERS[otherRole], path: '/x', routes });
@@ -278,12 +221,10 @@ describe('Forced password change', () => {
 });
 
 describe('Dashboard widget registry', () => {
-  const data = { platform: {}, tenant: {}, team: {}, own: {} };
+  const data = { platform: {}, tenant: {} };
   test.each([
     ['super_admin', ['platform-stats']],
-    ['tenant_admin', ['tenant-kpis', 'team-leaderboard']],
-    ['manager', ['team-call-scores', 'rep-performance']],
-    ['rep', ['prospect-search', 'my-calls', 'my-scores', 'my-callbacks']],
+    ['tenant_admin', ['tenant-kpis']],
   ])('%s gets %j', (role, expected) => {
     const can = (perm) => hasPermission(USERS[role], perm);
     expect(allowedWidgets(can, WIDGETS, data).map((w) => w.id)).toEqual(expected);
@@ -296,9 +237,9 @@ describe('Dashboard widget registry', () => {
 });
 
 describe('seats before adding a user', () => {
-  test('shows the count and limit for the chosen role', async () => {
-    api.getUserSeats.mockResolvedValue({ data: { rep: { used: 3, limit: 3, full: true }, manager: { used: 1, limit: null, full: false } } });
-    renderWithAuth(<AddUserDialog open onOpenChange={() => {}} />, { user: USERS.manager });
+  test('shows the Tenant Admin seat count and limit', async () => {
+    api.getUserSeats.mockResolvedValue({ data: { tenant_admin: { used: 3, limit: 3, full: true } } });
+    renderWithAuth(<AddUserDialog open onOpenChange={() => {}} />, { user: USERS.tenant_admin });
     const seat = await screen.findByTestId('seat-count');
     expect(seat).toHaveTextContent('3 used of 3');
     expect(seat).toHaveTextContent('No free seats');

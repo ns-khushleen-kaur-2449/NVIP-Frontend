@@ -6,11 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   getSdrCampaign, generateCampaignMessages, approveCampaignMessage,
   rejectCampaignMessage, regenerateCampaignMessage, sendApprovedCampaignMessages,
-  launchCampaignCalls, getAssistants,
+  launchCampaignCalls,
 } from '@/lib/api';
 
 const CHANNEL_META = {
@@ -27,8 +26,6 @@ export default function CampaignDetailPage() {
   const [busy, setBusy] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [editBody, setEditBody] = useState('');
-  const [assistants, setAssistants] = useState([]);
-  const [selectedAssistant, setSelectedAssistant] = useState('');
   const [callResult, setCallResult] = useState(null);
 
   const load = useCallback(() => {
@@ -36,13 +33,6 @@ export default function CampaignDetailPage() {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => {
-    getAssistants().then((r) => {
-      const live = (r.data || []).filter((a) => a.is_live && a.vapi_assistant_id);
-      setAssistants(live);
-      setSelectedAssistant((prev) => prev || live[0]?.vapi_assistant_id || '');
-    }).catch(() => {});
-  }, []);
 
   const generate = async () => {
     setBusy('generate');
@@ -89,10 +79,9 @@ export default function CampaignDetailPage() {
   };
 
   const callAudience = async () => {
-    if (!selectedAssistant) { toast.error('Choose an assistant first'); return; }
     setBusy('call');
     try {
-      const r = await launchCampaignCalls(id, selectedAssistant);
+      const r = await launchCampaignCalls(id);
       setCallResult(r.data);
       toast.success(`Calling ${r.data.initiated_count} of ${r.data.initiated_count + r.data.skipped_count} in this campaign`);
     } catch (e) { toast.error(e.response?.data?.detail || 'Failed to launch calls'); }
@@ -190,16 +179,6 @@ export default function CampaignDetailPage() {
         <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
           <h2 className="text-sm font-semibold">Audience ({prospects.length} real prospects)</h2>
           <div className="flex items-center gap-2">
-            <Select value={selectedAssistant} onValueChange={setSelectedAssistant}>
-              <SelectTrigger className="h-8 text-xs w-48">
-                <SelectValue placeholder="Choose an assistant" />
-              </SelectTrigger>
-              <SelectContent>
-                {assistants.map((a) => (
-                  <SelectItem key={a.vapi_assistant_id} value={a.vapi_assistant_id}>{a.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
             <Button size="sm" variant="outline" onClick={callAudience} disabled={busy === 'call' || prospects.length === 0}>
               <PhoneCall className="w-3.5 h-3.5 mr-1" /> {busy === 'call' ? 'Calling…' : 'Call this audience'}
             </Button>

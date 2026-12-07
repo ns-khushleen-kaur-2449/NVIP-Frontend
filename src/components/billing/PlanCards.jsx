@@ -131,7 +131,7 @@ function PlanCard({ plan, plans, subscription, interval, currency, busy, selecte
         ) : (
           <p className="flex items-center gap-3 text-sm">
             <span className={CHIP}><InfinityIcon className="h-3.5 w-3.5" aria-hidden="true" /></span>
-            Unlimited Manager and Sales Rep seats are included.
+            Unlimited Tenant Admin seats are included.
           </p>
         )}
       </div>

@@ -2,7 +2,7 @@
  * Every Dashboard and Reports section, the GET endpoint that serves it, and where its data comes from today.
  *
  * One endpoint serves every role: the backend reads the caller's role and tenant from the token and scopes the
- * answer (a Sales Rep their own prospects, a Manager their team, a Tenant Admin the whole tenant). The frontend
+ * answer (a Tenant Admin: the whole tenant). The frontend
  * never filters by role. Reports requests carry the selected filters as query parameters (see toParams).
  *
  * `source`:

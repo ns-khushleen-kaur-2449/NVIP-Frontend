@@ -47,14 +47,6 @@ test('agent_instances off: the cards open the agents\' screens as before, nothin
   expect(screen.queryByTestId('agent-card-sdr_inbound')).not.toBeInTheDocument();
 });
 
-test('a Sales Rep sees the new agent cards without configuration controls', async () => {
-  renderWithAuth(<AgentsPage />, { user: { ...USERS.rep, ...ON } });
-  expect(await screen.findByTestId('agent-card-sdr_outbound')).toBeInTheDocument();
-  expect(screen.getByTestId('agent-state-sdr_outbound')).toHaveTextContent('Managed by your admin');
-  expect(screen.queryByRole('link', { name: 'Set up agent' })).not.toBeInTheDocument();
-  expect(api.listAgentInstances).not.toHaveBeenCalled();
-});
-
 test('agent_instances on: a state per agent type; Hiring unchanged', async () => {
   renderWithAuth(<AgentsPage />, { user: { ...USERS.manager, ...ON } });
   expect(await screen.findByTestId('agent-state-sdr_outbound')).toHaveTextContent('Active');
@@ -118,15 +110,6 @@ test('legacy view: agents in the plan open, the rest of the catalog offers Purch
   expect(within(hiring).getByRole('link', { name: /purchase/i })).toHaveAttribute('href', '/billing');
   expect(within(screen.getByTestId('agent-card-sdr')).queryByRole('link', { name: /purchase/i })).not.toBeInTheDocument();
   expect(screen.queryByTestId('agent-card-sdr_inbound')).not.toBeInTheDocument();
-});
-
-test('legacy view: a user who cannot manage billing is told to ask their Tenant Admin', async () => {
-  api.listAvailableAgents.mockResolvedValue({ data: [{ ...SDR }] });
-  api.getAgentCatalog.mockResolvedValue({ data: [{ id: 'a-4', key: 'hiring', name: 'Hiring', usable: false, has_screen: true }] });
-  renderWithAuth(<AgentsPage />, { user: { ...USERS.rep, features: {} } });
-  const hiring = await screen.findByTestId('agent-card-hiring');
-  expect(hiring).toHaveTextContent('Ask your Tenant Admin to purchase');
-  expect(within(hiring).queryByRole('link', { name: /purchase/i })).not.toBeInTheDocument();
 });
 
 describe('a click anywhere on a card opens the agent', () => {

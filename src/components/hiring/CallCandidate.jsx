@@ -8,7 +8,7 @@ import {
 } from '@/lib/hiring';
 
 /**
- * "Call candidate" (hiring.call: Tenant Admins and Managers). Each click gets its own idempotency key. The key is
+ * "Call candidate" (hiring.call: Tenant Admins). Each click gets its own idempotency key. The key is
  * kept only when no answer came back (network lost), so pressing again retries that same click and the backend never
  * dials twice; any answer from the backend ends the click, and the next press is a new call. While a request runs the
  * button is off, so a double click sends one request.

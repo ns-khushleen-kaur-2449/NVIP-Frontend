@@ -111,7 +111,7 @@ function AddTenantAdminDialog({ open, onOpenChange, tenants, defaultTenant, onCr
   );
 }
 
-/** Tenant Admins across all tenants (GET /api/admin/tenant-admins). Managers and Sales Reps are never listed here. */
+/** Tenant Admins across all tenants (GET /api/admin/tenant-admins). */
 export default function TenantAdminsPage() {
   const [searchParams] = useSearchParams();
   const [data, setData] = useState(null);

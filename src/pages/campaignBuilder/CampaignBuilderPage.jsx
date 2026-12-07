@@ -523,7 +523,7 @@ export default function CampaignBuilderPage() {
     defaults.payload?.calling);
 
   if (!canCreateCampaigns(user)) {
-    return <EmptyState title="Campaigns are created by Tenant Admins, Managers and Sales Reps" action={<Link className="underline" to="/voice-campaigns">Back to campaigns</Link>} />;
+    return <EmptyState title="Campaigns are created by Tenant Admins" action={<Link className="underline" to="/voice-campaigns">Back to campaigns</Link>} />;
   }
 
   if (agentInstancesAvailable(user) && defaults.loaded && defaults.active === false) {

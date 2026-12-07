@@ -18,12 +18,6 @@ describe('refusal reasons', () => {
     expect(screen.getByRole('link', { name: 'Open agent configuration' })).toHaveAttribute('href', '/agents/sdr_outbound');
   });
 
-  test('agent_not_ready for a Sales Rep: no link they could not use', () => {
-    renderWithAuth(<CampaignRefusals user={USERS.rep} campaign={paused('agent_not_ready', 'x')} contacts={[]} />, { user: USERS.rep });
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
-    expect(screen.getByText(/Ask a Manager or Tenant Admin/)).toBeInTheDocument();
-  });
-
   test('call_context_key_not_set (F-03): a platform problem, no link into agent setup', () => {
     renderWithAuth(<CampaignRefusals user={USERS.tenant_admin}
       campaign={paused('call_context_key_not_set', 'Shared calls cannot be signed; configure CALL_CONTEXT_KEYS.')} contacts={[]} />,

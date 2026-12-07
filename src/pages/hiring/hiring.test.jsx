@@ -129,19 +129,6 @@ describe('Hiring: who may open it', () => {
 });
 
 describe('Hiring: jobs', () => {
-  test('a rep reads jobs and their questions but changes nothing', async () => {
-    const user = userEvent.setup();
-    open('rep', '/hiring_agent/jobs');
-    const row = await screen.findByTestId('job-row-j-1');
-    expect(screen.queryByRole('button', { name: /new job/i })).not.toBeInTheDocument();
-    expect(within(row).queryByRole('button', { name: 'Edit job' })).not.toBeInTheDocument();
-    expect(within(row).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
-    await user.click(within(row).getByRole('button', { name: 'View questions' }));
-    const list = await within(dialog()).findByTestId('questions-read-only');
-    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Why this role?', 'Notice period?']);
-    expect(within(dialog()).queryByRole('textbox')).not.toBeInTheDocument();
-    expect(within(dialog()).queryByRole('button', { name: /save/i })).not.toBeInTheDocument();
-  });
 
   test('a job without questions is marked', async () => {
     open('manager', '/hiring_agent/jobs');
@@ -322,13 +309,6 @@ describe('Hiring: candidates', () => {
     await waitFor(() => expect(api.listHiringCandidates).toHaveBeenLastCalledWith({ q: 'ada', limit: 50 }));
   });
 
-  test('a rep cannot add or edit candidates', async () => {
-    open('rep', '/hiring_agent/candidates');
-    const row = await screen.findByTestId('candidate-row-c-2');
-    expect(within(row).getByText('Not recorded')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /new candidate/i })).not.toBeInTheDocument();
-    expect(within(row).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-  });
 });
 
 describe('Hiring: bookings', () => {
@@ -341,7 +321,6 @@ describe('Hiring: bookings', () => {
     await user.selectOptions(screen.getByLabelText('Status'), 'completed');
     await waitFor(() => expect(api.listHiringBookings)
       .toHaveBeenLastCalledWith({ job_id: 'j-1', status: 'completed', limit: 50 }));
-    expect(screen.queryByRole('button', { name: /new booking/i })).not.toBeInTheDocument();
   });
 
   async function startBooking(user, candidateId = 'c-1') {
@@ -622,18 +601,6 @@ describe('Hiring: job setup (description, weights, sections, screening questions
       { text: 'Why this role?', section_key: 'experience' }, { text: 'Notice period?', section_key: null }]);
   });
 
-  test('a rep sees each question with its section but cannot change anything', async () => {
-    api.getHiringJob.mockResolvedValue({ data: { ...JOBS[0], questions: [
-      { id: 'q-1', position: 1, question_text: 'Where have you worked?', section_key: 'experience' }] } });
-    const user = userEvent.setup();
-    open('rep', '/hiring_agent/jobs');
-    await user.click(within(await screen.findByTestId('job-row-j-1')).getByRole('button', { name: 'View questions' }));
-    const list = await within(dialog()).findByTestId('questions-read-only');
-    expect(list).toHaveTextContent('Where have you worked?');
-    expect(list).toHaveTextContent('(Work & Professional Experience)');
-    expect(within(dialog()).queryByRole('combobox')).not.toBeInTheDocument();
-  });
-
   test('screening questions are added one by one and saved as the tenant’s own', async () => {
     const user = userEvent.setup();
     open('manager', '/hiring_agent/jobs');
@@ -789,29 +756,8 @@ describe('Hiring: job setup (description, weights, sections, screening questions
       expect(form.getByRole('button', { name: 'Generate with AI' })).toBeEnabled();
     });
 
-    test('a rep cannot generate', async () => {
-      withJd();
-      const user = userEvent.setup();
-      const form = await openScreening(user, 'rep');
-      await form.findByTestId('screening-read-only').catch(() => null);
-      expect(form.queryByTestId('generate-box')).not.toBeInTheDocument();
-      expect(form.queryByRole('button', { name: 'Generate with AI' })).not.toBeInTheDocument();
-    });
   });
 
-  test('a rep reads screening questions but changes nothing', async () => {
-    api.getHiringJob.mockResolvedValue({ data: { ...JOBS[0], questions: QUESTIONS, screening_questions: [
-      { id: 's-1', position: 1, question_text: 'Why us?', source: 'ai' }] } });
-    const user = userEvent.setup();
-    open('rep', '/hiring_agent/jobs');
-    const row = await screen.findByTestId('job-row-j-1');
-    expect(within(row).queryByRole('button', { name: 'Screening questions' })).not.toBeInTheDocument();
-    await user.click(within(row).getByRole('button', { name: 'View screening' }));
-    const list = await within(dialog()).findByTestId('screening-read-only');
-    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Why us?']);
-    expect(within(dialog()).queryByRole('textbox')).not.toBeInTheDocument();
-    expect(within(dialog()).queryByRole('button', { name: /save/i })).not.toBeInTheDocument();
-  });
 });
 
 describe('lib/hiring: rebalancing weights', () => {

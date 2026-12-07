@@ -25,7 +25,7 @@ const ACTIONS = {
 };
 
 /**
- * Brochures leads asked for on calls, newest first. Tenant Admins and Managers approve held ones,
+ * Brochures leads asked for on calls, newest first. Tenant Admins approve held ones,
  * reject, cancel or resend, each with a reason (kept in the audit log).
  */
 /** `agentType` (an agent workspace): only requests made on that agent's calls. */
