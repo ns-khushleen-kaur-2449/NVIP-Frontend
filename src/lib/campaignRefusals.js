@@ -21,8 +21,8 @@ export const REFUSALS = Object.freeze({
       : { label: 'Contact your platform administrator to assign a phone number' }),
   },
   shared_assistants_off: {
-    title: 'Shared assistants were turned off for this account',
-    fix: () => ({ label: 'Choose an assistant for this campaign, or ask your admin to turn shared assistants back on' }),
+    title: 'Outbound calling is paused for this account',
+    fix: () => ({ label: 'Contact your platform administrator to restore outbound calling' }),
   },
   // CALL_CONTEXT_KEYS is not set on the platform: nothing the tenant can fix.
   call_context_key_not_set: {
@@ -66,12 +66,11 @@ export function campaignRefusals(campaign, contacts = [], user = null) {
   return found;
 }
 
-// The Agents page sets up no campaign, so "choose an assistant for this campaign" makes no sense there: its banner says
-// this instead (campaign pages keep REFUSALS' wording).
+// Preserve a useful message for campaigns paused before the shared-only call mode was introduced.
 const AGENTS_PAGE_WORDING = Object.freeze({
   shared_assistants_off: {
-    title: 'Shared assistants are turned off for this account',
-    fix: () => ({ label: 'Ask your admin to turn them back on to run calls with these agents.' }),
+    title: 'Outbound calling is paused for this account',
+    fix: () => ({ label: 'Contact your platform administrator to restore outbound calling.' }),
   },
 });
 
@@ -82,7 +81,7 @@ export const ACCOUNT_REFUSALS = Object.freeze(['agent_not_ready', 'no_caller_id'
 /**
  * Why calling is blocked for the account right now, from real facts only: [{ code, title, fix }].
  *
- * sharedMode: the tenant's shared_assistants switch; outboundUsable: Outbound SDR is in the plan; published: the
+ * sharedMode: outbound calls use the shared Outbound SDR; outboundUsable: Outbound SDR is in the plan; published: the
  * Outbound SDR setup is published (true / false, or null when the role cannot read it); numbers: the tenant's numbers
  * (null: not loaded); platformCallerId: allow_platform_caller_id; campaigns: the campaign list (pause_reason_code).
  * A number without an E.164 value is not a problem (Vapi still knows it by id).

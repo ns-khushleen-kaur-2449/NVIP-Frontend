@@ -30,7 +30,6 @@
   },
   "name": "Diwali bulk orders",
   "description": "You asked about bulk linen.",
-  "assistant_id": "va-1",
   "timezone": "Asia/Kolkata",
   "calling_window": {
     "days": [

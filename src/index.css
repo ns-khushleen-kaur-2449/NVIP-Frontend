@@ -754,16 +754,28 @@ body {
   background: radial-gradient(60% 90% at 85% 0%, rgba(255, 255, 255, 0.55), transparent 60%);
 }
 .nv-public .nvp-cta > * { position: relative; }
+/* Dark: white glass over a near-black page reads as a flat grey slab with brown smudges where the glows show
+   through. Instead a warm, nearly opaque dark card with an orange hairline (the sign-in card's dark look) and a faint
+   orange wash from the top corner; the glows only halo its edges. */
 .nv-public[data-nv-theme='dark'] .nvp-cta {
   background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 100%);
-  border-color: rgba(255, 255, 255, 0.12);
+    radial-gradient(70% 120% at 100% 0%, rgba(240, 136, 62, 0.12), transparent 60%),
+    linear-gradient(180deg, rgba(24, 19, 16, 0.92) 0%, rgba(17, 14, 12, 0.94) 100%);
+  border-color: rgba(240, 136, 62, 0.2);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 30px 70px -40px rgba(254, 119, 37, 0.5);
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 30px 70px -40px rgba(240, 136, 62, 0.45);
 }
-.nv-public[data-nv-theme='dark'] .nvp-cta::before {
-  background: radial-gradient(60% 90% at 85% 0%, rgba(255, 255, 255, 0.07), transparent 60%);
+.nv-public[data-nv-theme='dark'] .nvp-cta::before { background: none; }
+/* The secondary button on the dark card: outlined, so it does not read as a hole in the card. */
+.nv-public[data-nv-theme='dark'] .nvp-cta .nvp-cta-secondary {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(243, 238, 231, 0.18);
+  color: var(--nv-ink);
+}
+.nv-public[data-nv-theme='dark'] .nvp-cta .nvp-cta-secondary:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(243, 238, 231, 0.3);
 }
 /* The glows behind the glass. */
 .nv-public .nvp-cta-glow {
@@ -774,7 +786,7 @@ body {
   background: radial-gradient(circle, rgba(254, 119, 37, 0.75), transparent 65%);
 }
 .nv-public[data-nv-theme='dark'] .nvp-cta-glow {
-  background: radial-gradient(circle, rgba(254, 119, 37, 0.45), transparent 65%);
+  background: radial-gradient(circle, rgba(240, 136, 62, 0.22), transparent 65%);
 }
 
 .nv-public :focus-visible { outline: 2px solid var(--nvp-focus); outline-offset: 3px; }
@@ -1084,6 +1096,52 @@ html:has(.nv-public[data-nv-theme='dark']) { scrollbar-color: #2E3240 #0B0C11; }
   border-color: transparent;
 }
 
+/* Signed-in header (WorkspaceHeader): brand + tabs left, notifications + account menu right. */
+.nvw-header {
+  background: color-mix(in srgb, var(--nvw-side-bg) 82%, transparent);
+  border-bottom: 1px solid var(--nvw-side-line);
+  color: var(--nvw-side-ink);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  backdrop-filter: saturate(1.4) blur(14px);
+}
+/* Same side gutters as .page-content, so the logo lines up with the page's left edge. */
+.nvw-header-row { padding-inline: max(var(--page-gutter, 1rem), calc((100% - var(--page-max, 1360px)) / 2)); }
+.nvw-header-sep { background: var(--nvw-side-line); }
+/* Header tabs: the sidebar's orange pill, with a lighter shadow that suits a bar. */
+.nvw-tab[data-active='true'] { box-shadow: 0 8px 18px -10px rgba(254, 119, 37, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
+.nvw-account {
+  background: var(--nvw-raised);
+  border: 1px solid var(--nvw-side-line);
+  color: var(--nvw-side-ink);
+}
+.nvw-account:hover, .nvw-account[aria-expanded='true'] { border-color: rgba(254, 119, 37, 0.5); background: var(--nvw-side-hover); }
+.nvw-tab:focus-visible, .nvw-account:focus-visible, .nvw-menu-item:focus-visible {
+  outline: 2px solid #FE7725;
+  outline-offset: 2px;
+}
+.nvw-menu {
+  background: var(--nvw-raised);
+  border: 1px solid var(--nvw-side-line);
+  color: var(--nvw-side-ink);
+  box-shadow: 0 24px 48px -20px rgba(0, 0, 0, 0.45), 0 8px 18px -12px rgba(0, 0, 0, 0.3);
+  transform-origin: top right;
+  animation: nvw-menu-in 140ms ease-out;
+}
+@keyframes nvw-menu-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+.nvw-menu-item { color: var(--nvw-side-ink); }
+.nvw-menu-item .nvw-icon { color: var(--nvw-side-muted); transition: color 0.15s ease; }
+.nvw-menu-item:hover { background: var(--nvw-side-hover); }
+.nvw-menu-item:hover .nvw-icon { color: var(--nvw-orange-text); }
+.nvw-menu-item[aria-current='page'],
+.nvw-menu-item[data-active='true'] { background: var(--nvw-orange-soft); color: var(--nvw-orange-ink); font-weight: 600; }
+.nvw-menu-item[aria-current='page'] .nvw-icon,
+.nvw-menu-item[data-active='true'] .nvw-icon { color: var(--nvw-orange-text); }
+.nvw-menu-card { background: var(--nvw-side-hover); }
+.nvw-menu-sep { border-color: var(--nvw-side-line); }
+.nvw-switch { background: var(--nvw-side-line); }
+.nvw-switch.is-on { background: #FE7725; }
+@media (prefers-reduced-motion: reduce) { .nvw-menu { animation: none; } }
+
 /* Wordmark: N in ink, VIP in orange (public hero lockup). */
 .nvw-wordmark { font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
 .nvw-wordmark .nvw-vip { color: var(--nvw-orange-text); }
@@ -1145,6 +1203,25 @@ html:has(.nv-public[data-nv-theme='dark']) { scrollbar-color: #2E3240 #0B0C11; }
   box-shadow: inset 0 0 0 1px rgba(254, 119, 37, 0.18);
 }
 .nvw-link { color: var(--nvw-orange-ink); font-weight: 600; }
+
+/* Agents page welcome panel: a soft orange light in the top-right corner over the card colour. */
+.nvw-agents-hero {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, #FE7725 9%, transparent) 0%, transparent 55%),
+    hsl(var(--card));
+  box-shadow: var(--nvw-shadow-card);
+}
+.nvw-agents-hero-glow {
+  position: absolute;
+  top: -40%;
+  right: -10%;
+  width: 55%;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgba(254, 119, 37, 0.22), transparent 70%);
+  filter: blur(10px);
+  pointer-events: none;
+}
 .nvw-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) {

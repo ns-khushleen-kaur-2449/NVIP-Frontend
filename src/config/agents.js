@@ -14,7 +14,11 @@
  * (agent type `sdr_outbound`). `agentType: null` means no backend agent exists
  * yet, so the workspace shows the card as "Coming soon".
  *
- * Prices are placeholders (doc §13: final amounts need commercial sign-off).
+ * `startingPrice` is the Starter-tier monthly platform fee; full tiers are in TIERS below.
+ *
+ * `billingKey` is the agent's key in NVIP-Backend billing (features/billing/plans.py): its plans there are
+ * `<billingKey>_starter` and `<billingKey>_growth`, at the same prices as TIERS. Change both together.
+ * `pricing` is the agent's tab label, heading and description on the plans & pricing views (Billing).
  */
 import { Megaphone, MessageSquare, UserSearch, House, LayoutGrid, TrendingUp, Building2 } from 'lucide-react';
 
@@ -38,13 +42,15 @@ export const AGENTS = [
     type: AGENT_TYPES.OUTBOUND,
     slug: 'outbound-lead-gen',
     backend: { catalogKey: 'sdr', agentType: 'sdr_outbound' },
+    billingKey: 'outbound',
+    pricing: { tab: 'Outbound', title: 'Outbound Lead Generation', description: 'Dials lead lists at scale, qualifies prospects in natural conversation, books meetings and logs every outcome to CRM.' },
     name: 'Outbound Lead Gen',
     shortName: 'Outbound',
     category: 'sales',
     icon: Megaphone,
     popular: true,
     summary: 'Calls approved, consented lists — qualifies interest and books follow-ups automatically.',
-    startingPrice: 349,
+    startingPrice: 399,
     primaryUsers: 'Sales teams, MSPs',
     captures: ['Interest level', 'Objections', 'Best callback time', 'Do-not-contact requests'],
     tools: ['CRM lookup / update', 'Calendar availability (Nylas)', 'SMS follow-up (Twilio)'],
@@ -56,14 +62,14 @@ export const AGENTS = [
     type: AGENT_TYPES.SDR,
     slug: 'inbound-voice-sdr',
     backend: { catalogKey: 'sdr_inbound', agentType: 'sdr_inbound' },
+    billingKey: 'inbound_sdr',
+    pricing: { tab: 'Inbound SDR', title: 'Inbound Voice SDR', description: 'Answers inbound sales enquiries instantly, qualifies against your ICP in real time, books a meeting and warm-transfers high-intent callers with full context.' },
     name: 'Inbound Voice SDR',
     shortName: 'SDR',
     category: 'sales',
     icon: MessageSquare,
-    // Built in the backend but not offered yet: the public catalog shows it as Coming soon.
-    comingSoon: true,
     summary: 'Qualifies inbound interest, syncs to your CRM, and books demos off a live calendar.',
-    startingPrice: 299,
+    startingPrice: 499,
     primaryUsers: 'Businesses receiving sales calls',
     captures: ['Product interest', 'Company size', 'Budget signal', 'Timeline'],
     tools: ['CRM create / update', 'Demo booking (Nylas)', 'Email confirmation (Nylas)'],
@@ -75,12 +81,14 @@ export const AGENTS = [
     type: AGENT_TYPES.HIRING,
     slug: 'hiring-recruitment',
     backend: { catalogKey: 'hiring', agentType: 'hiring' },
+    billingKey: 'hiring',
+    pricing: { tab: 'HireSmartz', title: 'HireSmartz', description: 'Runs structured first-round candidate screening by phone, scores responses against a rubric and writes transcript, recording and scorecard back to your ATS.' },
     name: 'Hiring / Recruitment',
     shortName: 'Hiring',
     category: 'recruitment',
     icon: UserSearch,
     summary: 'Screens candidates by phone, scores them against your criteria, and books interviews.',
-    startingPrice: 399,
+    startingPrice: 349,
     primaryUsers: 'Recruiters, staffing teams, MSPs',
     captures: ['Experience & skills', 'Location & availability', 'Notice period', 'Work authorization'],
     tools: ['ATS lookup / update', 'Interview scheduling (Nylas)', 'Reminders (SMS / email)'],
@@ -92,12 +100,14 @@ export const AGENTS = [
     type: AGENT_TYPES.REAL_ESTATE,
     slug: 'real-estate',
     backend: { catalogKey: 'real_estate', agentType: 'real_estate' },
+    billingKey: 'real_estate',
+    pricing: { tab: 'Real Estate', title: 'Real Estate Agent', description: 'Answers inbound buyer/seller enquiries and places outbound follow-ups, qualifies intent and budget, books showings and syncs every interaction to CRM/MLS.' },
     name: 'Real Estate Agent',
     shortName: 'Real Estate',
     category: 'real_estate',
     icon: House,
     summary: 'Answers property questions from live listing data and books viewings directly.',
-    startingPrice: 299,
+    startingPrice: 449,
     primaryUsers: 'Brokerages, property managers',
     captures: ['Property of interest', 'Buy / rent / lease intent', 'Budget & timeline', 'Viewing times'],
     tools: ['Property / MLS lookup (read-only)', 'Viewing booking (Nylas)', 'Territory routing'],
@@ -107,37 +117,63 @@ export const AGENTS = [
   },
 ];
 
-/** Package tiers per agent (doc §13.2). Volumes are placeholders. */
+/**
+ * Package tiers per agent (doc §13.2). `price` is the monthly platform fee in USD
+ * (null = quoted); `included` / `overage` / `setupFee` are display strings.
+ */
+const ENTERPRISE = { id: 'enterprise', name: 'Enterprise', price: null, included: 'Custom', overage: 'Negotiated', setupFee: 'Negotiated' };
+
 export const TIERS = {
-  [AGENT_TYPES.RECEPTIONIST]: [
-    { id: 'starter', name: 'Starter', included: ['Limited monthly inbound minutes', '1 phone number', 'Standard routing rules'] },
-    { id: 'growth', name: 'Growth', included: ['Higher minute allowance', 'Time-of-day routing', 'Multiple departments'] },
-    { id: 'enterprise', name: 'Enterprise', included: ['Custom volume', 'Dedicated numbers', 'Custom SLAs'] },
-  ],
   [AGENT_TYPES.OUTBOUND]: [
-    { id: 'starter', name: 'Starter', included: ['Limited monthly call minutes', '1 campaign list', 'Standard CRM connector'] },
-    { id: 'growth', name: 'Growth', included: ['Higher minute allowance', 'Multiple concurrent campaigns', 'DNC / consent reporting'] },
-    { id: 'enterprise', name: 'Enterprise', included: ['Custom volume', 'Dedicated numbers', 'Regional compliance rules'] },
+    { id: 'starter', name: 'Starter', price: 399, included: '500 min', overage: '$0.45/min', setupFee: '$500',
+      features: ['1 active outbound campaign, 1 voice persona', 'Standard qualification script and call flow', '1 CRM integration (standard connector)', 'Call logging, transcript & outcome written back to CRM'] },
+    { id: 'growth', name: 'Growth', price: 999, popular: true, included: '2,000 min', overage: '$0.38/min', setupFee: '$1,000',
+      features: ['Multiple concurrent campaigns and lead lists', 'Up to 3 CRM/calendar integrations', 'Call recording, full transcripts and A/B script testing', 'Priority support and dedicated onboarding'] },
+    { ...ENTERPRISE,
+      features: ['Unlimited campaigns across regions/brands, dedicated infra & SLA', 'Custom CRM/dialer integrations beyond standard connectors', 'Custom voice persona, branding, multi-language scripts', 'Advanced analytics, DNC/TCPA compliance, dedicated CSM'] },
   ],
   [AGENT_TYPES.SDR]: [
-    { id: 'starter', name: 'Starter', included: ['Limited monthly inbound minutes', '1 CRM connector', 'Standard demo booking'] },
-    { id: 'growth', name: 'Growth', included: ['Higher minutes', 'Lead scoring customization', 'Multi-rep routing'] },
-    { id: 'enterprise', name: 'Enterprise', included: ['Custom volume', 'Multiple products / pipelines', 'Dedicated reporting'] },
+    { id: 'starter', name: 'Starter', price: 499, included: '600 min', overage: '$0.42/min', setupFee: '$750',
+      features: ['1 inbound number/line', 'Standard FAQ + lead-qualification script', 'Live calendar booking for qualified callers', 'Basic CRM logging of call outcome'] },
+    { id: 'growth', name: 'Growth', price: 1299, popular: true, included: '2,500 min', overage: '$0.35/min', setupFee: '$1,500',
+      features: ['Multiple inbound numbers/lines', 'Warm transfer to live agents with call context', 'Multilingual support', 'Advanced CRM write-back and call-analytics dashboard'] },
+    { ...ENTERPRISE,
+      features: ['Custom latency/uptime SLA, dedicated telephony infra', 'Deep CRM / contact-centre (CCaaS) integration', 'Custom escalation routing and knowledge-base ingestion', 'Full white-labelled voice persona'] },
   ],
   [AGENT_TYPES.HIRING]: [
-    { id: 'starter', name: 'Starter', included: ['Limited screenings / month', '1 ATS connector', 'Standard question sets'] },
-    { id: 'growth', name: 'Growth', included: ['Higher screening volume', 'Multiple job templates', 'Interview scheduling automation'] },
-    { id: 'enterprise', name: 'Enterprise', included: ['Custom volume', 'Multiple ATS systems', 'Custom retention rules'] },
+    { id: 'starter', name: 'Starter', price: 349, included: '150 intake calls', overage: '$2.75/intake call', setupFee: '$500',
+      features: ['1 active job requisition workflow', 'Standard intake-call script (150 calls included)', '1 ATS integration', 'Scored transcript and recording per candidate'] },
+    { id: 'growth', name: 'Growth', price: 899, popular: true, included: '600 intake + 250 screening', overage: '$2.75 intake / $3.25 screening', setupFee: '$1,000',
+      features: ['Multiple concurrent job requisitions', 'Audio-screening mode with rubric-based scoring', 'Multi-ATS sync and bias-audit reporting', 'Priority support'] },
+    { ...ENTERPRISE,
+      features: ['Unlimited requisitions across departments/locations', 'Custom scoring rubric per role, dedicated ATS build', 'Multi-language screening', 'Dedicated compliance package (consent, bias-audit, EEOC)'] },
   ],
   [AGENT_TYPES.REAL_ESTATE]: [
-    { id: 'starter', name: 'Starter', included: ['Limited monthly inquiries', '1 listing feed / MLS connector', 'Standard viewing booking'] },
-    { id: 'growth', name: 'Growth', included: ['Higher inquiry volume', 'Multiple listings / agents', 'Territory routing'] },
-    { id: 'enterprise', name: 'Enterprise', included: ['Custom volume', 'Multiple MLS feeds', 'Dedicated territory rules'] },
+    { id: 'starter', name: 'Starter', price: 449, included: '400 min', overage: '$0.45/min', setupFee: '$750',
+      features: ['1 property region/office', 'Standard enquiry + qualification script', '1 CRM integration', 'Showing booking via calendar link'] },
+    { id: 'growth', name: 'Growth', price: 1199, popular: true, included: '1,800 min', overage: '$0.40/min', setupFee: '$1,500',
+      features: ['Multiple listings/regions', 'Live MLS lookup for real-time price & availability', 'Open-house follow-up calling campaigns', 'Multi-CRM sync and SMS confirmation layer'] },
+    { ...ENTERPRISE,
+      features: ['Brokerage-wide deployment across multiple offices', 'Custom MLS/IDX integration build, dedicated infra & SLA', 'White-labelled, branded voice persona per office', 'Advanced lead-scoring analytics'] },
   ],
 };
 
+const PER_MINUTE_NOTE = 'Usage is metered in credits = $/min, deducted from the Included pool first. Add-ons (extra connectors, concurrency, compliance packages) and MSP roll-up discounts are available on every tier.';
+
+/** How usage is metered, shown under each agent's tiers. */
+export const PRICING_NOTES = {
+  [AGENT_TYPES.OUTBOUND]: PER_MINUTE_NOTE,
+  [AGENT_TYPES.SDR]: PER_MINUTE_NOTE,
+  [AGENT_TYPES.HIRING]: 'Usage is metered in credits = $/intake call (Starter) or $/intake + $/screening call (Growth), deducted from the Included pool first. Add-ons and MSP roll-up discounts are available on every tier.',
+  [AGENT_TYPES.REAL_ESTATE]: PER_MINUTE_NOTE,
+};
+
+/** "$1,199" from 1199. */
+export const formatUsd = (amount) => `$${amount.toLocaleString('en-US')}`;
+
 export const getAgentByType = (type) => AGENTS.find((a) => a.type === type);
 export const getAgentBySlug = (slug) => AGENTS.find((a) => a.slug === slug);
+export const getAgentByBillingKey = (key) => AGENTS.find((a) => a.billingKey === key);
 
 /**
  * The catalog card for a backend catalog key or agent type:

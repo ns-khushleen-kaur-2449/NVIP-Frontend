@@ -82,13 +82,12 @@ export function campaignBriefFields(form, options) {
 }
 
 /** Required values for a launch, as a checklist: [{ key, label, done }]. */
-export function requiredChecklist(form, { leadCount = 0, assistantId = '' } = {}) {
+export function requiredChecklist(form, { leadCount = 0 } = {}) {
   const items = [
     { key: 'leads', label: 'Leads selected', done: leadCount > 0 },
     { key: 'name', label: 'Campaign name', done: Boolean(text(form.name)) },
     { key: 'goal', label: 'Goal', done: GOALS.some((g) => g.value === form.goal) },
     { key: 'callPurpose', label: 'Call purpose', done: Boolean(text(form.callPurpose)) },
-    { key: 'assistant', label: 'Assistant that places the calls', done: Boolean(assistantId) },
   ];
   if (form.offer?.enabled) items.push({ key: 'offerText', label: 'Offer text', done: Boolean(text(form.offer.text)) });
   return items;

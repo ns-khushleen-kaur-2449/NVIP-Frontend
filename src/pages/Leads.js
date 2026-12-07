@@ -20,8 +20,9 @@ import {
   getProspect, getProspects, createProspect,
   archiveProspect, restoreProspect, deleteProspect,
   bulkQualifyLeads, bulkAssignLeads, bulkUpdateStage,
-  exportLeadsCSV, downloadBlob
+  downloadBlob
 } from '@/lib/api';
+import { leadsToCsv, leadsCsvFilename } from '@/lib/leadsCsv';
 import { useAuth } from '@/lib/AuthContext';
 import { formatCurrency, STAGE_OPTIONS } from '@/lib/utils';
 import { DEPARTMENTS, LIST_INCLUDE, toLeadRow } from '@/lib/prospects';
@@ -38,6 +39,8 @@ import usePolling from '@/hooks/usePolling';
 // visible tab only, at most PENDING_RECHECKS times; creating or editing a lead allows that many again.
 // Nothing is polled otherwise.  After the last check a lead still pending keeps saying so.
 const PENDING_RECHECK_MS = 10000;
+// The most rows one CSV export asks for: the prospect API's largest page.
+const EXPORT_LIMIT = 1000;
 const PENDING_RECHECKS = 6;
 const isPending = (lead) => lead.lead_score_summary?.classification === 'pending_calculation';
 const isDue = (lead) => lead.lead_score_summary?.freshness_indicator === 'recalculation_due';
@@ -119,15 +122,19 @@ export default function LeadsPage({ agentType = '' }) {
   const [newLead, setNewLead] = useState({ name: '', email: '', phone: '', job_title: '', department: '', source: 'website', project: '', category: '', sub_category: '', budget_min: '', budget_max: '', location_preference: '', timeline: '', employment: '' });
   const [countryCode, setCountryCode] = useState('+91');
 
+  // Leads are prospects with a lead mapping or at QUALIFIED/CONVERTED. The list and the CSV export share these filters.
+  const listParams = useCallback((limit) => {
+    const params = { leads_only: true, limit, include: LIST_INCLUDE };
+    if (archivedView) params.archived = true;
+    if (search) params.search = search;
+    if (stageFilter && stageFilter !== 'all') params.stage = stageFilter;
+    if (agentType) params.agent_type = agentType;
+    return params;
+  }, [search, stageFilter, archivedView, agentType]);
+
   const fetchLeads = useCallback(async () => {
     try {
-      // Leads are prospects with a lead mapping or at QUALIFIED/CONVERTED.
-      const params = { leads_only: true, limit: 500, include: LIST_INCLUDE };
-      if (archivedView) params.archived = true;
-      if (search) params.search = search;
-      if (stageFilter && stageFilter !== 'all') params.stage = stageFilter;
-      if (agentType) params.agent_type = agentType;
-      const r = await getProspects(params);
+      const r = await getProspects(listParams(500));
       const rows = r.data.prospects.map(toLeadRow);
       setLeads(rows);
       setTotal(r.data.total);
@@ -138,7 +145,7 @@ export default function LeadsPage({ agentType = '' }) {
       });
     } catch (e) { console.error(e); }
     setLoading(false);
-  }, [search, stageFilter, archivedView, agentType]);
+  }, [listParams]);
 
   const changeView = (next) => {
     setView(next);
@@ -260,13 +267,26 @@ export default function LeadsPage({ agentType = '' }) {
     setBulkRunning(false);
   };
 
+  const [exporting, setExporting] = useState(false);
+  // The CSV is built here from the prospect list (the backend has no export route), so it matches the list's filters.
   const handleExport = async () => {
+    if (exporting) return;
+    setExporting(true);
     try {
-      const r = await exportLeadsCSV();
-      downloadBlob(r.data, 'leads_export.csv');
-      toast.success('Leads exported to CSV');
+      const r = await getProspects(listParams(EXPORT_LIMIT));
+      const rows = r.data.prospects || [];
+      if (!rows.length) {
+        toast.info('No leads to export with the current filters.');
+        return;
+      }
+      downloadBlob(new Blob([leadsToCsv(rows)], { type: 'text/csv;charset=utf-8' }), leadsCsvFilename());
+      const total = r.data.total ?? rows.length;
+      if (total > rows.length) toast.warning(`Exported the first ${rows.length} of ${total} leads. Narrow the filters to export the rest.`);
+      else toast.success(`Exported ${rows.length} lead${rows.length === 1 ? '' : 's'} to CSV`);
     } catch (e) {
-      toast.error('Export failed');
+      toast.error('Export failed: ' + (e.response?.data?.detail || e.message));
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -316,8 +336,8 @@ export default function LeadsPage({ agentType = '' }) {
             </Button>
           )}
 
-          <Button size="sm" variant="outline" onClick={handleExport} className="border-border" data-testid="export-leads-csv">
-            <Download className="w-4 h-4 mr-1" /> CSV
+          <Button size="sm" variant="outline" onClick={handleExport} disabled={exporting} className="border-border" data-testid="export-leads-csv">
+            <Download className="w-4 h-4 mr-1" /> {exporting ? 'Exporting…' : 'CSV'}
           </Button>
 
           <Dialog open={showCreate} onOpenChange={setShowCreate}>

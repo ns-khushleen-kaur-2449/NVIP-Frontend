@@ -20,7 +20,7 @@ jest.mock('../../lib/api', () => ({
   getCatalogTable: jest.fn(),
   getCatalogSettings: jest.fn(),
   getLeadFieldRegistry: jest.fn(),
-  getBuilderLanguages: jest.fn(),
+  getAgentLanguages: jest.fn(),
 }));
 jest.mock('./AgentToolsPanel', () => () => null);
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn(), info: jest.fn() } }));
@@ -41,7 +41,7 @@ const LEGACY = {
   rules: { one_question_at_a_time: true, no_unlisted_pricing: true, check_stock_before_confirming: true, transfer_on_request: true },
   voice_stack: { stt: 'deepgram-nova-3', llm: 'groq', tts: '11labs' },
 };
-// What GET /assistant-builder/languages answers a test tenant: approved en and hi, a draft Arabic pack.
+// What GET /api/v1/agent-instances/languages answers a test tenant: approved en and hi, a draft Arabic pack.
 const voice = (ready, needs = false) => (needs
   ? { needs_persona_gender: true, ready: false, voices: { female: { ready: true, problem: null },
     male: { ready: false, problem: 'no voice is configured for Arabic (male): add "ar-male" to VAPI_BUILDER_VOICES' } } }
@@ -64,7 +64,7 @@ beforeEach(() => {
   api.getCatalogSettings.mockResolvedValue({ data: { preset: null } });
   api.getLeadFieldRegistry.mockResolvedValue({ data: { usages: [], standard: [], custom: [], unusable: [] } });
   api.previewBuilderConfig.mockResolvedValue({ data: { prompt: 'p', generated_prompt: 'p', first_message: 'Hi!', tools: [] } });
-  api.getBuilderLanguages.mockResolvedValue({ data: LANGUAGES_API });
+  api.getAgentLanguages.mockResolvedValue({ data: LANGUAGES_API });
 });
 
 it('shows admin-assigned agents in the tenant list without edit actions', async () => {
@@ -223,7 +223,7 @@ describe('languages from the server', () => {
     api.listBuilderConfigs.mockResolvedValue({ data: [] });
     render(<AssistantBuilder />);
     fireEvent.click(await screen.findByRole('button', { name: /Create agent/ }));
-    await waitFor(() => expect(api.getBuilderLanguages).toHaveBeenCalled());
+    await waitFor(() => expect(api.getAgentLanguages).toHaveBeenCalled());
   };
 
   it('lists exactly what the API returns, drafts marked, and a stored language it no longer offers', async () => {

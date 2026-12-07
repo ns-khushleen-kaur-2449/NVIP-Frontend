@@ -11,7 +11,6 @@ jest.mock('@/lib/api', () => ({
   getProspects: jest.fn(),
   getProspectsPage: jest.fn(),
   getProspectSources: jest.fn(),
-  getAssistants: jest.fn(),
   getCatalogItems: jest.fn(),
   checkCampaignSchedule: jest.fn(),
   previewCampaignOffer: jest.fn(),
@@ -36,7 +35,6 @@ beforeEach(() => {
   ] } });
   api.getProspectSources.mockResolvedValue({ data: { sources: [
     { value: 'trade fair', label: 'Trade fair', count: 1 }, { value: 'crm import', label: 'CRM import', count: 1 }] } });
-  api.getAssistants.mockResolvedValue({ data: [{ id: 1, name: 'Main agent', vapi_assistant_id: 'va-1', is_live: true }] });
   api.getCatalogItems.mockResolvedValue({ data: { items: [] } });
   api.checkCampaignSchedule.mockResolvedValue({ data: { warnings: [], retry_defaults: null } });
   api.createVoiceCampaign.mockResolvedValue({ data: { id: 'c-9', total_leads: 2 } });
@@ -46,7 +44,7 @@ beforeEach(() => {
   ] });
   // The server preview (POST /api/campaigns/preview): one opening per lead, built by the server.
   api.previewCampaign.mockImplementation((body) => Promise.resolve({ data: {
-    mode: 'own_assistant', first_message: `Server opening for ${body.prospect_id || 'nobody'}`, rendered_prompt: null,
+    mode: 'shared', first_message: `Server opening for ${body.prospect_id || 'nobody'}`, rendered_prompt: null,
     variable_values: {}, call_settings: {}, missing_required: [], warnings: [] } }));
 });
 
@@ -60,8 +58,7 @@ const toConfigure = async () => {
   await user.click(await screen.findByRole('checkbox', { name: 'Select Asha Verma' }));
   await user.click(screen.getByRole('checkbox', { name: 'Select Ravi Kumar' }));
   await user.click(screen.getByRole('button', { name: /Continue to configure/ }));
-  // The assistant list has loaded (one assistant: a line, not a picker) before anything is validated.
-  expect(await screen.findByText('Main agent')).toBeInTheDocument();
+  expect(await screen.findByText('Calls are placed by your shared Outbound SDR agent.')).toBeInTheDocument();
   return user;
 };
 const toReview = (user) => user.click(screen.getByRole('button', { name: /Continue to review/ }));
@@ -202,13 +199,13 @@ test('calling hours: one line, edited in place; a bad window opens the editor fr
   expect(screen.getByRole('switch', { name: 'Only call during set hours' })).toBeInTheDocument();  // the editor reopened
 });
 
-test('the create body is the one the old step 2 sent (payload snapshot)', async () => {
+test('the create body matches the shared Outbound SDR contract', async () => {
   const user = userEvent.setup();
   api.getCatalogItems.mockResolvedValue({ data: { items: [{ id: 'cat-1', name: 'Linen' }, { id: 'cat-2', name: 'Silk' }] } });
   renderWithAuth(<CampaignBuilderPage />, { user: { ...USERS.manager, tenant: { tenant_id: 't-1', name: 'Acme', default_timezone: 'Asia/Kolkata' } } });
   await user.click(await screen.findByRole('checkbox', { name: 'Select Asha Verma' }));
   await user.click(screen.getByRole('button', { name: /Continue to configure/ }));
-  expect(await screen.findByText('Main agent')).toBeInTheDocument();
+  expect(await screen.findByText('Calls are placed by your shared Outbound SDR agent.')).toBeInTheDocument();
   fill(/Campaign name/, 'Diwali bulk orders');
   await user.click(screen.getByRole('radio', { name: 'Send a brochure' }));
   fill(/Why are we calling/, 'You asked about bulk linen.');
@@ -249,13 +246,13 @@ test('offer off: its fields are hidden; launch sends goal, priority and the brie
   expect(await screen.findByText('“Server opening for p-1”')).toBeInTheDocument();
   const previewed = api.previewCampaign.mock.calls.map(([b]) => b);
   expect(previewed.some((b) => b.prospect_id === 'p-2' && b.brief?.call_purpose === 'You asked about a service.'
-    && b.assistant_id === 'va-1' && b.goal === 'book_meeting')).toBe(true);
+    && !Object.hasOwn(b, 'assistant_id') && b.goal === 'book_meeting')).toBe(true);
   expect(screen.getByText('2 ready')).toBeInTheDocument();
 
   await user.click(screen.getByRole('button', { name: 'Launch now' }));
   const body = api.createVoiceCampaign.mock.calls[0][0];
   expect(body).toMatchObject({
-    name: 'Diwali camp', description: 'You asked about a service.', assistant_id: 'va-1', start: 'now',
+    name: 'Diwali camp', description: 'You asked about a service.', start: 'now',
     prospect_ids: ['p-1', 'p-2'], goal: 'book_meeting', priority: null,
     brief: { call_purpose: 'You asked about a service.', key_points: ['Free inspection'], qualification_overrides: [],
       offer: { enabled: false, text: null, valid_until: null, when_to_mention: null } },
@@ -288,14 +285,15 @@ test('Prospecting hands over its picks in the builder\'s prospect shape', () => 
     .toEqual({ prospect_id: 'p-3', full_name: 'Maya Prospect', phone: '+91', email: 'm@x.co', city: 'Pune', stage: 'new', created_at: 't' });
 });
 
-test('shared assistants on: no assistant is chosen or sent', async () => {
+test('Outbound SDR is used without selecting or sending an assistant, even if the retired flag is false', async () => {
   const user = userEvent.setup();
   api.getAgentInstance.mockResolvedValue({ data: { published_version: 1 } });
   api.getAgentInstanceVersion.mockResolvedValue({ data: { version: 1, payload: { persona: { name: 'Riya' } } } });
-  renderWithAuth(<CampaignBuilderPage />, { user: { ...USERS.manager, features: { agent_instances: true, shared_assistants: true } } });
+  renderWithAuth(<CampaignBuilderPage />, { user: { ...USERS.manager, features: { agent_instances: true, shared_assistants: false } } });
   await user.click(await screen.findByRole('checkbox', { name: 'Select Asha Verma' }));
   await user.click(screen.getByRole('button', { name: /Continue to configure/ }));
-  expect(await screen.findByText(/platform shared assistant/)).toBeInTheDocument();
+  expect(await screen.findByText('Calls are placed by your shared Outbound SDR agent.')).toBeInTheDocument();
+  expect(screen.queryByLabelText(/assistant that places the calls/i)).not.toBeInTheDocument();
   fill(/Campaign name/, 'Shared');
   fill(/Why are we calling/, 'Hello.');
   await toReview(user);
@@ -319,7 +317,7 @@ describe('the campaign timezone', () => {
     renderWithAuth(<CampaignBuilderPage />, { user: account });
     await user.click(await screen.findByRole('checkbox', { name: 'Select Asha Verma' }));
     await user.click(screen.getByRole('button', { name: /Continue to configure/ }));
-    expect(await screen.findByText('Main agent')).toBeInTheDocument();
+    expect(await screen.findByText('Calls are placed by your shared Outbound SDR agent.')).toBeInTheDocument();
     fill(/Campaign name/, 'Zones');
     fill(/Why are we calling/, 'Hello.');
     return user;

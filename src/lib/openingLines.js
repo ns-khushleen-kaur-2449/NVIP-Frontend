@@ -64,7 +64,7 @@ export function insertVariable(text, name, start, end) {
   return { value: value.slice(0, from) + token + value.slice(to), caret: from + token.length };
 }
 
-/** The language's English name (`name` in GET /api/v1/assistant-builder/languages), else its code. */
+/** The language's English name (`name` in GET /api/v1/agent-instances/languages), else its code. */
 export function languageName(languages, code) {
   const known = (languages || []).find((l) => l.code === code);
   return known?.name || code || '';

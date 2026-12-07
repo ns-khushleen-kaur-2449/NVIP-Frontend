@@ -14,7 +14,7 @@ jest.mock('@/lib/api', () => ({
   listAvailableAgentTypes: jest.fn(),
   getAgentCatalog: jest.fn(),
   getAgentInstanceVersion: jest.fn(),
-  getBuilderLanguages: jest.fn(),
+  getAgentLanguages: jest.fn(),
   listOwnPhoneNumbers: jest.fn(),
 }));
 
@@ -32,7 +32,7 @@ beforeEach(() => {
   ] });
   api.listAgentInstances.mockResolvedValue({ data: [] });
   api.listAvailableAgentTypes.mockResolvedValue({ data: [] });
-  api.getBuilderLanguages.mockResolvedValue({ data: [] });
+  api.getAgentLanguages.mockResolvedValue({ data: [] });
   api.listOwnPhoneNumbers.mockResolvedValue({ data: [] });
 });
 
@@ -85,10 +85,10 @@ describe('brochure page: In your workspace', () => {
     expect(await within(await panel()).findByRole('link', { name: /open in your workspace/i })).toHaveAttribute('href', '/agents');
   });
 
-  test('Inbound Voice SDR is held back as Coming soon: not in the workspace yet, and nothing is asked', async () => {
+  test('Inbound Voice SDR is available: the catalog decides (here it is not usable, so Not in plan)', async () => {
     renderWithAuth(<p>other</p>, { user: USERS.tenant_admin, path: at('sdr'), routes });
-    expect(await within(await panel()).findByText(/isn't in the NVIP workspace yet/i)).toBeInTheDocument();
-    expect(api.getAgentCatalog).not.toHaveBeenCalled();
+    await within(await panel()).findByText(/not in your organisation's plan/i);
+    expect(api.getAgentCatalog).toHaveBeenCalled();
   });
 
   test('Real Estate runs on the backend: the catalog decides, a manager whose plan lacks it sees Not in plan', async () => {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { errorDetail } from '@/lib/api';
-import { homePath } from '@/lib/rbac';
+import { afterSignInPath, signInPath } from '@/lib/afterSignIn';
 import {
   currentSupabaseToken, isSupabaseConfigured, sendEmailCode, supabaseErrorMessage, verifyEmailCode,
 } from '@/lib/supabase';
@@ -48,7 +48,7 @@ export default function EmailCodeAuth({ mode }) {
   const [accountExists, setAccountExists] = useState(false);
   const [cooldown, setCooldown] = useState(0);
 
-  useEffect(() => { if (user && token) navigate(homePath(user), { replace: true }); }, [user, token, navigate]);
+  useEffect(() => { if (user && token) navigate(afterSignInPath(user), { replace: true }); }, [user, token, navigate]);
   useEffect(() => {
     if (cooldown <= 0) return undefined;
     const timer = setTimeout(() => setCooldown((left) => left - 1), 1000);
@@ -59,7 +59,7 @@ export default function EmailCodeAuth({ mode }) {
     return (
       <Shell copy={copy}>
         <p role="alert" className="text-sm text-[var(--nv-muted)]">
-          Signing in with an email code is not available right now. <Link to="/login" className="underline">Sign in with your password</Link>.
+          Signing in with an email code is not available right now. <Link to={signInPath()} className="underline">Sign in with your password</Link>.
         </p>
       </Shell>
     );
@@ -92,7 +92,7 @@ export default function EmailCodeAuth({ mode }) {
       const signedIn = mode === 'signup' || step === 'company'
         ? await registerWithEmailCode(supabaseToken, { fullName, companyName, timezone: browserTimezone() })
         : await signInWithEmailCode(supabaseToken);
-      navigate(homePath(signedIn?.user), { replace: true });
+      navigate(afterSignInPath(signedIn?.user), { replace: true });
     } catch (err) {
       const { code: refusal, message } = errorDetail(err);
       if (refusal === 'company_name_taken' || refusal === 'registration_incomplete') {
@@ -192,8 +192,8 @@ export default function EmailCodeAuth({ mode }) {
 
       <p className="mt-6 text-center text-sm text-[var(--nv-muted)]">
         {mode === 'signup'
-          ? <>Already have an account? <Link to="/login" className="font-semibold underline">Sign in</Link></>
-          : <>New to NVIP? <Link to="/signup" className="font-semibold underline">Create an account</Link> · <Link to="/login" className="underline">Use a password</Link></>}
+          ? <>Already have an account? <Link to={signInPath()} className="font-semibold underline">Sign in</Link></>
+          : <>New to NVIP? <Link to="/signup" className="font-semibold underline">Create an account</Link> · <Link to={signInPath()} className="underline">Use a password</Link></>}
       </p>
     </Shell>
   );
@@ -214,7 +214,7 @@ function Feedback({ error, accountExists }) {
   return (
     <p className="text-sm text-[var(--nv-danger)]" role="alert">
       {error}
-      {accountExists && <> <Link to="/login" className="font-semibold underline">Sign in</Link></>}
+      {accountExists && <> <Link to={signInPath()} className="font-semibold underline">Sign in</Link></>}
     </p>
   );
 }

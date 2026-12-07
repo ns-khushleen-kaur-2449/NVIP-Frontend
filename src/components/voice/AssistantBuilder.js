@@ -24,7 +24,7 @@ import { toast } from 'sonner';
 import {
   listBuilderConfigs, getBuilderConfig, createBuilderConfig, updateBuilderConfig, deleteBuilderConfig,
   previewBuilderConfig, publishBuilderConfig, rollbackBuilderConfig, retryBuilderConfig,
-  getKnowledgeFiles, getCatalogItems, getLeadFieldRegistry, getCatalogTable, getCatalogSettings, getBuilderLanguages,
+  getKnowledgeFiles, getCatalogItems, getLeadFieldRegistry, getCatalogTable, getCatalogSettings, getAgentLanguages,
   getAssistants,
 } from '../../lib/api';
 import { AuthContext } from '../../lib/AuthContext';
@@ -328,7 +328,7 @@ export default function AssistantBuilder() {
   const [registryLoading, setRegistryLoading] = useState(false);
   // Problems from the last preview or save (422), shown against their fields.
   const [problems, setProblems] = useState(() => problemsFrom(null));
-  // GET /assistant-builder/languages: what the agent may speak (drafts only for test tenants), with voice readiness.
+  // GET /api/v1/agent-instances/languages: what the agent may speak (drafts only for test tenants), with voice readiness.
   const [languages, setLanguages] = useState([]);
   const [languagesLoading, setLanguagesLoading] = useState(false);
   // A publish the server refused (400: a voice missing for the language, a draft pack, a changed tool): kept on
@@ -396,7 +396,7 @@ export default function AssistantBuilder() {
       .then((res) => setCatalogPreset(res.data?.preset || null))
       .catch(() => setCatalogPreset(null));  // Sales Reps may not read settings: no note
     setLanguagesLoading(true);
-    getBuilderLanguages()
+    getAgentLanguages()
       .then((res) => setLanguages(res.data || []))
       .catch(() => setLanguages([]))
       .finally(() => setLanguagesLoading(false));

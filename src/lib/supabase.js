@@ -8,12 +8,14 @@ import { createClient } from '@supabase/supabase-js';
  * belongs here, never the service-role key.
  *
  *   REACT_APP_SUPABASE_URL        https://<project>.supabase.co
- *   REACT_APP_SUPABASE_ANON_KEY   the project's public anon (publishable) key
+ *   REACT_APP_SUPABASE_ANON_KEY   the project's public anon key; Supabase's dashboard now calls it the publishable
+ *                                 key, so REACT_APP_SUPABASE_PUBLISHABLE_KEY is read too (either name works)
  *
- * Both empty: email-code sign-up and sign-in are hidden or explained as unavailable.
+ * Either missing: email-code sign-up and sign-in are hidden or explained as unavailable. Create React App reads these
+ * when the dev server starts, so restart `npm start` after changing them.
  */
 const URL = (process.env.REACT_APP_SUPABASE_URL || '').trim();
-const ANON_KEY = (process.env.REACT_APP_SUPABASE_ANON_KEY || '').trim();
+const ANON_KEY = (process.env.REACT_APP_SUPABASE_ANON_KEY || process.env.REACT_APP_SUPABASE_PUBLISHABLE_KEY || '').trim();
 
 let client = null;
 

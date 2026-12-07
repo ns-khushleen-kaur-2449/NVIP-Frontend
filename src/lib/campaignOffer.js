@@ -30,8 +30,7 @@ export const offerCampaignFields = (offer) => ({
 });
 
 /** The preview request for the form's current values. */
-export const previewBody = ({ offer, assistantId, campaignId, name, timeZone }) => ({
-  ...(assistantId ? { assistant_id: assistantId } : {}),
+export const previewBody = ({ offer, campaignId, name, timeZone }) => ({
   ...(campaignId ? { campaign_id: campaignId } : {}),
   ...(name ? { name } : {}),
   ...(timeZone ? { timezone: timeZone } : {}),

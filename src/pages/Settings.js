@@ -14,6 +14,7 @@ import OperationsSettings from '@/components/ops/OperationsSettings';
 import LeadScoringSettings from '@/components/ops/LeadScoringSettings';
 import TenantTimezoneSettings from '@/components/ops/TenantTimezoneSettings';
 import ZohoIntegration from '@/components/integrations/ZohoIntegration';
+import BackLink from '@/components/shared/BackLink';
 import { useAuth } from '@/lib/AuthContext';
 import { canUseAdmin, canViewOperations, featureEnabled } from '@/lib/rbac';
 import { getSettings, updateSettings } from '@/lib/api';
@@ -72,6 +73,7 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <div className="flex items-start justify-between flex-wrap gap-4 mb-2">
         <div>
+          <BackLink className="mb-3" />
           <h1 className="font-display text-2xl font-semibold flex items-center gap-2">
             <SettingsIcon className="w-6 h-6 text-primary" />
             Settings

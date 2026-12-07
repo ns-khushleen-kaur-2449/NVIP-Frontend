@@ -59,7 +59,7 @@ export function compareAdded(a, b, direction) {
 // the Prospecting page. They are added to the table (many are not leads yet, so the leads list
 // lacks them) and ticked. `onFromProspectingDone(ids)` drops those ids (all of them without ids).
 export default function LeadCampaignBuilder({
-  onCampaignStarted, onLeadCreated, leads: leadList = [], assistants = [], loading = false, canCreateCampaigns = true,
+  onCampaignStarted, onLeadCreated, leads: leadList = [], loading = false, canCreateCampaigns = true,
   fromProspecting = null, onFromProspectingDone,
 }) {
   // The table: picked prospects first (those not already listed), then the leads.
@@ -534,7 +534,6 @@ export default function LeadCampaignBuilder({
         open={launchOpen}
         onOpenChange={changeLaunchOpen}
         source={{ type: 'leads', prospectIds: importedIds || Array.from(selectedLeads) }}
-        assistants={assistants}
         onCreated={handleCreated}
       />
 

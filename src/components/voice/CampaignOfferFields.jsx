@@ -14,12 +14,12 @@ import {
  * Turning the toggle off hides the preview and keeps the values. ``readOnly`` shows the values without inputs.
  */
 export default function CampaignOfferFields({
-  value, onChange, assistantId, campaignId, name, timeZone, readOnly = false, idPrefix = 'offer',
+  value, onChange, campaignId, name, timeZone, readOnly = false, idPrefix = 'offer',
 }) {
   const set = (key) => (next) => onChange({ ...value, [key]: next });
   const enabled = Boolean(value.announce) && !readOnly;
   const { preview, loading, error } = useOfferPreview(
-    previewBody({ offer: value, assistantId, campaignId, name, timeZone }), enabled && Boolean(assistantId || campaignId));
+    previewBody({ offer: value, campaignId, name, timeZone }), enabled && Boolean(name || campaignId));
   const id = (key) => `${idPrefix}-${key}`;
 
   if (readOnly) {
@@ -70,8 +70,8 @@ export default function CampaignOfferFields({
             What the agent will tell leads
             {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" aria-label="Updating" />}
           </h5>
-          {!assistantId && !campaignId ? (
-            <p className="text-sm text-muted-foreground">Choose an assistant to see the preview.</p>
+          {!name && !campaignId ? (
+            <p className="text-sm text-muted-foreground">Name the campaign to preview this offer.</p>
           ) : error ? (
             <p role="alert" className="text-sm text-[#b42318]">{error}</p>
           ) : preview ? (

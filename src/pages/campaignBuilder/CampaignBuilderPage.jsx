@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Plus, X } from 'lucide-react';
@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import OpsButton from '@/components/ops/OpsButton';
 import { EmptyState } from '@/components/ops/States';
-import { OfferPreview, PreflightProblems } from '@/components/voice/CampaignOfferFields';
+import { PreflightProblems } from '@/components/voice/CampaignOfferFields';
 import {
   CallingConfigFields, CallingWindowFields, DEFAULT_CONFIG, RETRY_DELAY_FIELDS, ScheduleWarnings, TimeZoneField,
   announceCalendarSync, apiErrorMessage, configErrors, describeRetryDelays, describeWindow, tenantTimeZone, timezoneField,
@@ -15,21 +15,20 @@ import {
 import PreviewPanel from '@/pages/agentConfig/PreviewPanel';
 import { AdvancedCard } from '@/pages/agentConfig/configParts';
 import { CheckChip, LockedRules, Panel } from '@/components/setup/SetupUi';
-import useOfferPreview from '@/hooks/useOfferPreview';
 import { useAuth } from '@/lib/AuthContext';
-import { createVoiceCampaign, getAgentInstance, getAgentInstanceVersion, getAssistants, getCatalogItems, previewCampaign } from '@/lib/api';
+import { createVoiceCampaign, getAgentInstance, getAgentInstanceVersion, getCatalogItems, previewCampaign } from '@/lib/api';
 import { toLeadRow } from '@/lib/prospects';
 import { MAX_PER_CAMPAIGN, emptySelection, isSelected, readyCount, selectedCount, selectionBody, withIds } from '@/lib/campaignSelection';
 import { workspacePath } from '@/lib/agentWorkspace';
 import LeadSelectStep, { leadCompany, leadStatus } from './LeadSelectStep';
-import { offerSaveError, preflightProblems, previewBody } from '@/lib/campaignOffer';
+import { offerSaveError, preflightProblems } from '@/lib/campaignOffer';
 import {
   BRIEF_LIMITS, GOALS, MAX_KEY_POINTS, callingLimitConflicts, campaignBriefFields, emptyBriefForm, goalLabel,
   isOverridden, requiredChecklist,
 } from '@/lib/campaignBrief';
 import { PLATFORM_RULES } from '@/lib/agentInstances';
 import useCallPreview from '@/hooks/useCallPreview';
-import { agentInstancesAvailable, canCreateCampaigns, isSharedMode } from '@/lib/rbac';
+import { agentInstancesAvailable, canCreateCampaigns } from '@/lib/rbac';
 import { cn } from '@/lib/utils';
 import { ChoiceField, ListField, SelectField, TextField } from '@/pages/agentConfig/fields';
 
@@ -92,10 +91,9 @@ function StepIndicator({ current, canGo, onSelect }) {
 // ── The server preview (POST /api/campaigns/preview): the same campaign body a launch sends ──
 
 /** The fields of the campaign body that shape a call, as `submit` sends them (one place for both). */
-function callShape(form, settings, defaults, sharedMode) {
+function callShape(form, settings, defaults) {
   return {
     ...campaignBriefFields(form, { defaultQuestions: defaults.payload?.qualification_questions || [] }),
-    ...(!sharedMode && settings.assistantId ? { assistant_id: settings.assistantId } : {}),
     ...timezoneField(settings.timeZone),
   };
 }
@@ -114,7 +112,7 @@ const SAMPLE_LEAD = '__sample__';
 
 // Where each required field is (configureProblems' keys), what the hint calls it, and the collapsed section holding it.
 export const REQUIRED_FIELDS = {
-  name: { label: 'Campaign name' }, goal: { label: 'Goal of the call' }, assistant: { label: 'Assistant' },
+  name: { label: 'Campaign name' }, goal: { label: 'Goal of the call' },
   callPurpose: { label: 'Why are we calling?' }, offerText: { label: 'Offer', section: 'pitch' },
   callingWindow: { label: 'Calling hours' }, config: { label: 'Schedule & retries', section: 'schedule' },
 };
@@ -132,17 +130,10 @@ function hoursLine(window, timeZone, agentWindow) {
 
 /** Step 2's preview: the agent Configuration page's panel, fed by this campaign's own preview (POST /api/campaigns/preview,
  * asked 500 ms after the last edit), for a selected lead or the sample lead (Asha at Sample Traders). */
-function CampaignPreview({ form, settings, leads, count, shape, assistantId, sharedMode, timeZone }) {
+function CampaignPreview({ form, settings, leads, count, shape }) {
   const [leadId, setLeadId] = useState('');
   const lead = leadId === SAMPLE_LEAD ? null : (leads.find((l) => String(l.id) === leadId) || leads[0] || null);
   const server = useLeadPreview(shape, lead);
-  const offerOn = form.offer.enabled && Boolean(form.offer.text.trim());
-  // Own-assistant tenants: the offer as the old offer builder phrases it (the shared call shows its offer section).
-  const { preview: offer, loading, error } = useOfferPreview(
-    previewBody({ offer: { offering_name: form.spokenName, offer_text: form.offer.text, valid_until: form.offer.validUntil },
-      assistantId, name: form.name.trim(), timeZone }),
-    offerOn && Boolean(assistantId) && !sharedMode,
-  );
   const top = (
     <label className="flex items-center gap-2 text-sm text-muted-foreground">Preview with
       <select className="h-8 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm text-foreground"
@@ -162,15 +153,6 @@ function CampaignPreview({ form, settings, leads, count, shape, assistantId, sha
           <div key={k} className="flex justify-between gap-3"><dt className="text-muted-foreground">{k}</dt><dd className="text-right">{v}</dd></div>
         ))}
       </dl>
-      {!sharedMode && form.offer.enabled && (
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Offer the agent receives</p>
-          {!assistantId ? <p className="text-sm text-muted-foreground">Choose an assistant to see it.</p>
-            : !offerOn ? <p className="text-sm text-muted-foreground">Write the offer to see it.</p>
-              : error ? <p role="alert" className="text-sm text-red-600">{error}</p>
-                : offer ? <OfferPreview preview={offer} /> : loading && <p className="text-sm text-muted-foreground">Loading…</p>}
-        </div>
-      )}
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Locked by the platform</p>
         <div className="mt-1"><LockedRules rules={PLATFORM_RULES} /></div>
@@ -200,7 +182,7 @@ function GoalChoice({ value, onChange, error }) {
   );
 }
 
-function ConfigureStep({ form, setForm, settings, setSettings, assistants, sharedMode, catalog, defaults, errors, limitConflicts }) {
+function ConfigureStep({ form, setForm, settings, setSettings, catalog, defaults, errors, limitConflicts }) {
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const setOffer = (patch) => setForm((f) => ({ ...f, offer: { ...f.offer, ...patch } }));
   const [editingHours, setEditingHours] = useState(false);
@@ -220,7 +202,6 @@ function ConfigureStep({ form, setForm, settings, setSettings, assistants, share
   const filledKeyPoints = form.keyPoints.filter((k) => (k || '').trim()).length;
   const filledObjections = form.objections.filter((o) => (o.objection || '').trim()).length;
   const retry = RETRY_DELAY_FIELDS.some(({ key }) => config[key] != null) ? describeRetryDelays(config) : '2–4 h';
-  const oneAssistant = !sharedMode && assistants.length === 1 ? assistants[0] : null;
 
   return (
     <div className="space-y-4">
@@ -266,30 +247,8 @@ function ConfigureStep({ form, setForm, settings, setSettings, assistants, share
               </ul>
             )}
           </div>
-          {/* One assistant: a line, not a picker. */}
-          <div className="sm:col-span-2" data-field="assistant">
-            {sharedMode ? (
-              <p className="text-sm" id="campaign-assistant">Placed by <span className="font-medium">Outbound SDR</span>
-                <span className="text-muted-foreground"> · platform shared assistant</span></p>
-            ) : oneAssistant ? (
-              <p className="text-sm" id="campaign-assistant">Placed by <span className="font-medium">{oneAssistant.name}</span></p>
-            ) : (
-              <div className="space-y-1.5">
-                <label htmlFor="campaign-assistant" className="text-sm font-medium">Assistant that places the calls <span aria-hidden="true">*</span></label>
-                <select id="campaign-assistant" className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm sm:max-w-sm"
-                  value={settings.assistantId} aria-invalid={Boolean(errors.assistant)}
-                  onChange={(e) => setSettings((s) => ({ ...s, assistantId: e.target.value }))}>
-                  <option value="">{assistants.length ? 'Select an assistant' : 'No assistants available'}</option>
-                  {assistants.map((a) => <option key={a.vapi_assistant_id} value={a.vapi_assistant_id}>{a.name}</option>)}
-                </select>
-                {assistants.length === 0 && (
-                  <p className="text-xs text-muted-foreground">
-                    SDR access is separate from assistant setup. Ask your platform admin to enable Shared assistants (outbound) for your organisation, or add a tenant assistant.
-                  </p>
-                )}
-              </div>
-            )}
-            {errors.assistant && <p role="alert" className="text-xs text-red-600">{errors.assistant}</p>}
+          <div className="sm:col-span-2">
+            <p className="text-sm text-muted-foreground">Calls are placed by your shared Outbound SDR agent.</p>
           </div>
         </div>
       </section>
@@ -494,7 +453,6 @@ function ReviewStep({ form, settings, leads, counts, checklist, limitConflicts, 
  */
 export default function CampaignBuilderPage() {
   const { user } = useAuth();
-  const sharedMode = isSharedMode(user);
   const navigate = useNavigate();
   const location = useLocation();
   const defaults = useAgentDefaults(user);
@@ -508,11 +466,10 @@ export default function CampaignBuilderPage() {
     rows.forEach((row) => { if (!next.get(row.id) || !row.stub) next.set(row.id, row); });
     return next;
   });
-  const [assistants, setAssistants] = useState([]);
   const [catalog, setCatalog] = useState([]);
   const [form, setForm] = useState(() => emptyBriefForm());
   // A new campaign starts in the tenant's timezone (from /api/auth/me); unknown: none is sent and the backend uses it.
-  const [settings, setSettings] = useState({ assistantId: '', timeZone: tenantTimeZone(user), callingWindow: null, config: DEFAULT_CONFIG });
+  const [settings, setSettings] = useState({ timeZone: tenantTimeZone(user), callingWindow: null, config: DEFAULT_CONFIG });
   useEffect(() => {
     const zone = tenantTimeZone(user);
     if (zone) setSettings((s) => (s.timeZone ? s : { ...s, timeZone: zone }));
@@ -540,7 +497,6 @@ export default function CampaignBuilderPage() {
   }, [location.pathname, location.state, navigate]);
 
   useEffect(() => {
-    getAssistants().then((r) => setAssistants(r.data || [])).catch(() => setAssistants([]));
     getCatalogItems().then((r) => setCatalog(r.data?.items || [])).catch(() => setCatalog(null));
   }, []);
 
@@ -548,11 +504,6 @@ export default function CampaignBuilderPage() {
     const questions = defaults.payload?.qualification_questions;
     if (questions?.length) setForm((f) => (f.qualification.length ? f : { ...f, qualification: questions.map((q) => ({ text: q, inherited: q })) }));
   }, [defaults.payload]);
-
-  const callable = useMemo(() => assistants.filter((a) => a.vapi_assistant_id), [assistants]);
-  useEffect(() => {
-    setSettings((s) => (s.assistantId || !callable.length ? s : { ...s, assistantId: (callable.find((a) => a.is_live) || callable[0]).vapi_assistant_id }));
-  }, [callable]);
 
   let plannedStart = null;
   try { plannedStart = start.mode === 'scheduled' ? zonedToIso(start.date, start.time, settings.timeZone.trim()) : null; } catch { plannedStart = null; }
@@ -567,7 +518,7 @@ export default function CampaignBuilderPage() {
   const counts = { selected: count, ready: readyCount(selection, rowsById) };
   const leads = (selection.mode === 'ids' ? [...selection.ids].map((id) => rowsById.get(id)) : pageRows.filter((r) => isSelected(selection, r.id)))
     .filter((row) => row && !row.stub);
-  const checklist = requiredChecklist(form, { leadCount: count, assistantId: sharedMode ? 'shared-sdr' : settings.assistantId });
+  const checklist = requiredChecklist(form, { leadCount: count });
   const limitConflicts = callingLimitConflicts({ window: settings.callingWindow, attempts: settings.config.max_attempts_per_lead },
     defaults.payload?.calling);
 
@@ -584,7 +535,6 @@ export default function CampaignBuilderPage() {
     const found = {};
     if (!form.name.trim()) found.name = 'Give the campaign a name.';
     if (!GOALS.some((g) => g.value === form.goal)) found.goal = 'Choose a goal.';
-    if (!sharedMode && !settings.assistantId) found.assistant = 'Pick the assistant that will make the calls.';
     if (!form.callPurpose.trim()) found.callPurpose = 'Say why the agent is calling.';
     if (form.offer.enabled && !form.offer.text.trim()) found.offerText = 'Write the offer, or turn it off.';
     // A calling-window problem points at the hours line (its editor opens); the rest at "Schedule & retries".
@@ -617,7 +567,7 @@ export default function CampaignBuilderPage() {
     setTimeout(() => document.getElementById('setup-title')?.focus(), 0);
   };
 
-  const shape = callShape(form, settings, defaults, sharedMode);
+  const shape = callShape(form, settings, defaults);
 
   const submit = async () => {
     const found = configureProblems();
@@ -632,7 +582,6 @@ export default function CampaignBuilderPage() {
       name: form.name.trim(),
       // The campaign API requires a description: the call purpose is what the campaign is about.
       description: form.callPurpose.trim(),
-      ...(!sharedMode ? { assistant_id: settings.assistantId } : {}),
       ...timezoneField(settings.timeZone),
       calling_window: settings.callingWindow,
       calling_config: settings.config,
@@ -694,13 +643,12 @@ export default function CampaignBuilderPage() {
         <>
           <div className={cn('grid gap-6', previewShown && 'lg:grid-cols-[minmax(0,1fr)_300px]')}>
             <div className="min-w-0">
-              <ConfigureStep form={form} setForm={setForm} settings={settings} setSettings={setSettings} assistants={callable} sharedMode={sharedMode}
+              <ConfigureStep form={form} setForm={setForm} settings={settings} setSettings={setSettings}
                 catalog={catalog} defaults={defaults} errors={errors} limitConflicts={limitConflicts} />
             </div>
             {previewShown && (
               <aside className="min-w-0 lg:sticky lg:top-4 lg:self-start" data-testid="campaign-preview">
-                <CampaignPreview form={form} settings={settings} leads={leads} count={count} shape={shape}
-                  assistantId={settings.assistantId} sharedMode={sharedMode} timeZone={settings.timeZone.trim()} />
+                <CampaignPreview form={form} settings={settings} leads={leads} count={count} shape={shape} />
               </aside>
             )}
           </div>

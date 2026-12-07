@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { Route } from 'react-router-dom';
 import { renderWithAuth, USERS } from '@/test/renderWithAuth';
-import { Sidebar } from '@/components/layout/Sidebar';
+import { WorkspaceHeader } from '@/components/layout/WorkspaceHeader';
 import { operationsRoutes } from './Operations';
 import * as api from '@/lib/api';
 
@@ -122,9 +122,10 @@ describe('Operations page', () => {
   });
 });
 
-describe('Sidebar', () => {
+describe('Workspace header', () => {
   it.each(['manager', 'rep'])('has one Operations entry (and no separate screens) for a %s', (role) => {
-    renderWithAuth(<Sidebar />, { user: USERS[role], path: '/dashboard' });
+    renderWithAuth(<WorkspaceHeader />, { user: USERS[role], path: '/dashboard' });
+    fireEvent.click(screen.getByRole('button', { name: 'Pipeline' }));
     expect(screen.getByRole('link', { name: 'Operations' })).toHaveAttribute('href', '/operations');
     for (const name of ['Appointments', 'Callbacks', 'Do-not-call']) {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();

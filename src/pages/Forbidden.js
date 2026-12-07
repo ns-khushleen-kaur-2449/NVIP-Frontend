@@ -1,8 +1,11 @@
 import { Link } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/lib/AuthContext';
+import { homePath } from '@/lib/rbac';
 
 export default function ForbiddenPage() {
+  const { user } = useAuth();
   return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center text-center gap-3 px-6" data-testid="forbidden-page">
       <ShieldAlert className="w-10 h-10 text-muted-foreground" />
@@ -10,7 +13,7 @@ export default function ForbiddenPage() {
       <p className="text-sm text-muted-foreground max-w-md">
         Your role doesn't include this area. If you think it should, ask your administrator.
       </p>
-      <Button asChild variant="outline"><Link to="/dashboard">Back to dashboard</Link></Button>
+      <Button asChild variant="outline"><Link to={homePath(user)}>Back to your workspace</Link></Button>
     </div>
   );
 }

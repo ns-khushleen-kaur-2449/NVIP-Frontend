@@ -2,8 +2,6 @@
 // (backend app/features/agent_instances, routes /api/v1/agent-instances). Pure helpers; the screens live in
 // pages/agentConfig. Every rule here mirrors the backend; the backend enforces them.
 
-import { isSharedMode } from '@/lib/rbac';
-
 // ── State of an agent type on the Agents page ──
 
 export const INSTANCE_STATES = Object.freeze({
@@ -33,11 +31,9 @@ export const configMode = (instance) => (instance?.published_version != null ? '
 
 export const VERSION_STATUS_LABELS = Object.freeze({ draft: 'Draft', published: 'Published', superseded: 'Superseded' });
 
-/** The message after a publish, from the tenant's shared_assistants flag (never assumed). */
-export function publishedModeMessage(user) {
-  return isSharedMode(user)
-    ? 'Live on your next calls.'
-    : 'Saved. Your calls still use the Assistant builder configuration.';
+/** The message after a publish: tenant calls use the shared agent. */
+export function publishedModeMessage() {
+  return 'Live on your next calls.';
 }
 
 // ── Paths into a payload ──
