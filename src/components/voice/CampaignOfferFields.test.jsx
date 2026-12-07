@@ -20,7 +20,7 @@ const OFFER = { announce: true, offering_name: 'Creta SX', offer_text: '₹50,00
 function Harness({ initial = OFFER, ...props }) {
   const { useState } = require('react');
   const [value, setValue] = useState(initial);
-  return <CampaignOfferFields value={value} onChange={setValue} assistantId="asst-1" name="Q1 internal push" {...props} />;
+  return <CampaignOfferFields value={value} onChange={setValue} name="Q1 internal push" {...props} />;
 }
 
 beforeEach(() => {
@@ -50,7 +50,7 @@ it('previews what the agent will tell leads, never the internal campaign name as
   expect(screen.getByText(/special offer on Creta SX/)).toBeInTheDocument();
   expect(screen.queryByText('Q1 internal push')).not.toBeInTheDocument();
   expect(previewCampaignOffer).toHaveBeenCalledWith(expect.objectContaining({
-    assistant_id: 'asst-1', offering_name: 'Creta SX', offer_text: '₹50,000 off', offer_valid_until: '2030-01-31' }));
+    name: 'Q1 internal push', offering_name: 'Creta SX', offer_text: '₹50,000 off', offer_valid_until: '2030-01-31' }));
 });
 
 it('waits for a pause in typing and ignores a stale reply', async () => {
@@ -93,9 +93,9 @@ it('names missing fields, an expired offer and the assistant problem', async () 
   expect(screen.queryByText('Sample wording')).not.toBeInTheDocument();
 });
 
-it('asks for an assistant first', () => {
-  render(<Harness assistantId="" />);
-  expect(screen.getByText('Choose an assistant to see the preview.')).toBeInTheDocument();
+it('asks for the campaign name before previewing', () => {
+  render(<Harness name="" />);
+  expect(screen.getByText('Name the campaign to preview this offer.')).toBeInTheDocument();
   expect(previewCampaignOffer).not.toHaveBeenCalled();
 });
 

@@ -152,8 +152,8 @@ describe('publishing a stale draft', () => {
     expect(await screen.findByText('Overwrite version 4?')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Overwrite version 4' }));
     await waitFor(() => expect(api.publishAgentInstanceVersion).toHaveBeenLastCalledWith('sdr_outbound', 5, { force: true }));
-    // shared_assistants is off for this tenant.
-    expect(await screen.findByText('Saved. Your calls still use the Assistant builder configuration.')).toBeInTheDocument();
+    // The retired shared_assistants flag does not change call routing.
+    expect(await screen.findByText('Live on your next calls.')).toBeInTheDocument();
   });
 
   test('a Manager may rebase but is not offered Publish anyway', async () => {
@@ -177,9 +177,9 @@ describe('publishing a stale draft', () => {
 });
 
 describe('publishing', () => {
-  test('shared_assistants on: "Live on your next calls"', async () => {
+  test('publishing is live on the shared agent regardless of the retired flag', async () => {
     api.publishAgentInstanceVersion.mockResolvedValue({ data: VERSIONS[5] });
-    renderEditor({ ...admin, features: { agent_instances: true, shared_assistants: true } });
+    renderEditor({ ...admin, features: { agent_instances: true, shared_assistants: false } });
     await userEvent.click(await screen.findByRole('button', { name: 'Publish' }));
     expect(await screen.findByText('Live on your next calls.')).toBeInTheDocument();
   });

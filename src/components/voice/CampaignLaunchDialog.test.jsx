@@ -17,31 +17,20 @@ jest.mock('@/lib/api', () => ({
 }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn(), message: jest.fn(), warning: jest.fn() } }));
 
-// Radix Select does not open in jsdom; a native select shows which assistants are offered.
-jest.mock('@/components/ui/select', () => ({
-  Select: ({ children }) => <div>{children}</div>,
-  SelectTrigger: ({ children }) => <div>{children}</div>,
-  SelectValue: () => null,
-  SelectContent: ({ children }) => <select aria-label="assistant options">{children}</select>,
-  SelectItem: ({ value, children }) => <option value={value}>{children}</option>,
-}));
-
-it('leaves out a local-only assistant that has no Vapi id', () => {
-  const assistants = [
-    { id: 1, name: 'Local Demo Assistant', vapi_assistant_id: null, is_live: false },
-    { id: 2, name: 'Riya', vapi_assistant_id: 'asst-1', is_live: true },
-  ];
-  render(<CampaignLaunchDialog open onOpenChange={() => {}} source={{ type: 'leads', prospectIds: ['p-1'] }}
-    assistants={assistants} />);
-  const options = screen.getAllByRole('option').map((o) => o.textContent);
-  expect(options).toContain('Riya');
-  expect(options).not.toContain('Local Demo Assistant');
+it('uses the shared Outbound SDR without requiring or sending an assistant', async () => {
+  createVoiceCampaign.mockResolvedValue({ data: { id: 'c-0', total_leads: 1 } });
+  render(<CampaignLaunchDialog open onOpenChange={() => {}} source={{ type: 'leads', prospectIds: ['p-1'] }} />);
+  expect(screen.getByText('Calls are placed by your shared Outbound SDR agent.')).toBeInTheDocument();
+  expect(screen.queryByText('Assistant')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByPlaceholderText(/october site-visit/i), { target: { value: 'Shared SDR' } });
+  fireEvent.change(screen.getByPlaceholderText(/invite leads/i), { target: { value: 'Follow up' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Start campaign' }));
+  await waitFor(() => expect(createVoiceCampaign).toHaveBeenCalled());
+  expect(createVoiceCampaign.mock.calls[0][0]).not.toHaveProperty('assistant_id');
 });
 
 describe('the campaign offer', () => {
-  const ASSISTANTS = [{ id: 2, name: 'Riya', vapi_assistant_id: 'asst-1', is_live: true }];
-  const open = () => render(<CampaignLaunchDialog open onOpenChange={() => {}} source={{ type: 'leads', prospectIds: ['p-1'] }}
-    assistants={ASSISTANTS} />);
+  const open = () => render(<CampaignLaunchDialog open onOpenChange={() => {}} source={{ type: 'leads', prospectIds: ['p-1'] }} />);
   const fillDetails = () => {
     fireEvent.change(screen.getByPlaceholderText(/october site-visit/i), { target: { value: 'Q1 internal push' } });
     fireEvent.change(screen.getByPlaceholderText(/invite leads/i), { target: { value: 'Offer calls' } });
@@ -56,7 +45,8 @@ describe('the campaign offer', () => {
     fireEvent.change(screen.getByLabelText('Offer details'), { target: { value: '₹50,000 off' } });
     fireEvent.change(screen.getByLabelText('Offer valid until'), { target: { value: '2030-01-31' } });
     expect(await screen.findByText('What the agent will tell leads')).toBeInTheDocument();
-    await waitFor(() => expect(previewCampaignOffer).toHaveBeenCalledWith(expect.objectContaining({ assistant_id: 'asst-1' })));
+    await waitFor(() => expect(previewCampaignOffer).toHaveBeenCalled());
+    expect(previewCampaignOffer.mock.calls[0][0]).not.toHaveProperty('assistant_id');
     fireEvent.click(screen.getByRole('button', { name: 'Start campaign' }));
     await waitFor(() => expect(createVoiceCampaign).toHaveBeenCalled());
     expect(createVoiceCampaign.mock.calls[0][0]).toMatchObject({
@@ -99,10 +89,9 @@ describe('the campaign offer', () => {
 });
 
 describe('the campaign timezone', () => {
-  const ASSISTANTS = [{ id: 2, name: 'Riya', vapi_assistant_id: 'asst-1', is_live: true }];
   const openAs = (user) => render(
     <AuthContext.Provider value={authValue(user)}>
-      <CampaignLaunchDialog open onOpenChange={() => {}} source={{ type: 'leads', prospectIds: ['p-1'] }} assistants={ASSISTANTS} />
+      <CampaignLaunchDialog open onOpenChange={() => {}} source={{ type: 'leads', prospectIds: ['p-1'] }} />
     </AuthContext.Provider>,
   );
   const start = async () => {

@@ -500,8 +500,6 @@ export default function VoiceAgentPage() {
         open={Boolean(csvSource)}
         onOpenChange={(open) => { if (!open) setCsvSource(null); }}
         source={csvSource}
-        assistants={liveAssistants.length ? liveAssistants : assistants}
-        defaultAssistantId={selectedAssistantId}
         onCreated={handleCampaignStarted}
       />
     </div>
@@ -514,7 +512,6 @@ export default function VoiceAgentPage() {
           onCampaignStarted={handleCampaignStarted} 
           onLeadCreated={refreshLeads}
           leads={leads}
-          assistants={assistants}
           loading={loadingCampaignData}
           canCreateCampaigns={canLaunchCampaigns}
           fromProspecting={fromProspecting}
