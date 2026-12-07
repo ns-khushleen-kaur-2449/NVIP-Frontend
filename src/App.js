@@ -17,8 +17,6 @@ import PropertiesPage from "@/pages/Properties";
 import SettingsPage from "@/pages/Settings";
 import LoginPage from "@/pages/Login";
 import InviteAcceptPage from "@/pages/InviteAccept";
-import RegisterPage from "@/pages/Register";
-import SignupCallbackPage from "@/pages/SignupCallback";
 import AgentRunsPage from "@/pages/AgentRuns";
 import VoiceCampaigns from "@/components/voice/VoiceCampaigns";
 import VoiceCampaignDetail from "@/components/voice/VoiceCampaignDetail";
@@ -30,6 +28,7 @@ import AgentDetail from "@/pages/public/AgentDetail";
 import PricingPage from "@/pages/public/Pricing";
 import HowItWorks from "@/pages/public/HowItWorks";
 import RequestAccess from "@/pages/public/RequestAccess";
+import EmailCodeAuth from "@/pages/public/EmailCodeAuth";
 import { NextThemesBridge } from "@/context/ThemeContext";
 import MarketplaceListingsPage from "@/pages/MarketplaceListings";
 import MarketplaceDetailsPage from "@/pages/MarketplaceDetails";
@@ -46,6 +45,7 @@ import KnowledgeBasePage from "@/pages/KnowledgeBase";
 import ProspectingPage from "@/pages/Prospecting";
 import ConversionWorkspace from "@/pages/ConversionWorkspace";
 import BillingPage from "@/pages/Billing";
+import BookDemoPage from "@/pages/BookDemo";
 import StrategistPage from "@/pages/Strategist";
 import ForbiddenPage from "@/pages/Forbidden";
 import UsersAdminPage from "@/pages/admin/Users";
@@ -106,7 +106,7 @@ function SmartRoot() {
 // Pages that get the persistent left Sidebar instead of the TopBar. Everything
 // else in AppShell keeps the TopBar exactly as before.
 const SIDEBAR_SECTION_PATHS = ['/dashboard', '/prospecting', '/conversion', '/strategist', '/inbox', '/catalog', '/meetings', '/settings',
-  '/operations', '/leads', '/billing', '/reports', '/agents'];
+  '/operations', '/leads', '/billing', '/reports', '/agents', '/book-demo'];
 
 export function AppShell() {
   const { user, token, loading } = useAuth();
@@ -156,6 +156,8 @@ export function AppShell() {
       <Route path="/prospecting" element={<ModeRedirect instancesTo="/prospects"><ProspectingPage /></ModeRedirect>} />
       <Route path="/conversion" element={<ConversionWorkspace />} />
       <Route path="/billing" element={<ProtectedRoute roles={['tenant_admin']}><BillingPage /></ProtectedRoute>} />
+      {/* Book a Demo: the Tenant Admin asks NVIP's AI Receptionist to call, then follows the request and the demo. */}
+      <Route path="/book-demo" element={<ProtectedRoute roles={['tenant_admin']}><BookDemoPage /></ProtectedRoute>} />
       <Route path="/strategist" element={<StrategistPage />} />
       {/* The SDR Campaigns pages are hidden for now; Voice Campaigns is the campaign page. */}
       <Route path="/campaigns/*" element={<OldCampaignRouteRedirect />} />
@@ -294,17 +296,16 @@ function App() {
             <Route path="/how-it-works" element={<HowItWorks />} />
             <Route path="/request-demo" element={<RequestAccess kind="demo" />} />
             <Route path="/request-quote" element={<RequestAccess kind="quote" />} />
+            {/* Email-code sign-up and sign-in (Supabase proves the email; the backend issues the NVIP session). */}
+            <Route path="/signup" element={<EmailCodeAuth mode="signup" />} />
+            <Route path="/login/code" element={<EmailCodeAuth mode="signin" />} />
           </Route>
           {/* predev's mock sign-in is replaced by the real one. */}
           <Route path="/signin" element={<Navigate to="/login" replace />} />
           <Route path="/login" element={<LoginPage />} />
           {/* Public: an invite link (no sign-in); the page keeps the token out of any Referer. */}
           <Route path="/invite/:token" element={<InviteAcceptPage />} />
-          {/* Public: self-service company sign-up (Supabase). /auth/callback is where the confirmation email lands;
-              it must be in the Supabase project's allowed redirect URLs. */}
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/signup" element={<Navigate to="/register" replace />} />
-          <Route path="/auth/callback" element={<SignupCallbackPage />} />
+          <Route path="/register" element={<Navigate to="/login" replace />} />
           <Route path="/marketplace" element={<Navigate to="/" replace />} />
           <Route path="/marketplace/listings" element={<MarketplaceListingsPage />} />
           <Route path="/marketplace/listings/:id" element={<MarketplaceDetailsPage />} />

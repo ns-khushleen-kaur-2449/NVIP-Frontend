@@ -2,7 +2,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Sparkles,  PhoneCall, Inbox as InboxIcon, CalendarClock, Package,
   Layers, Phone, Mic, UploadCloud, Megaphone, ClipboardCheck, Bot,
-  ChevronDown, ChevronRight, Settings, LogOut, GitCompareArrows, ShieldCheck, Crown, BarChart3,
+  ChevronDown, ChevronRight, Settings, LogOut, GitCompareArrows, ShieldCheck, Crown, BarChart3, CalendarPlus,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -24,6 +24,8 @@ const APP_NAV = [
   // permission the /agents route requires; otherwise the link would lead straight to the 403 page.
   { path: '/agents',      label: 'Agents',       icon: Bot,
     requires: (user) => hasPermission(user, PERMISSIONS.AGENTS_VIEW) },
+  // Book a Demo: only the Tenant Admin may ask for one (the backend refuses every other role).
+  { path: '/book-demo',   label: 'Book a Demo',  icon: CalendarPlus, requires: (user) => user?.role === 'tenant_admin' },
 ];
 
 // Secondary surfaces, listed below Voice Agent.

@@ -1,8 +1,9 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import {
-  authLogin, authLoginMfa, authLogout, changePassword as changePasswordRequest, completeSelfServiceSignup,
-  exchangeSupabaseSession, getMe, verifyMfaEnrollment,
+  authLogin, authLoginMfa, authLogout, authRegister, changePassword as changePasswordRequest, getMe, supabaseRegister,
+  supabaseSession, verifyMfaEnrollment,
 } from '@/lib/api';
+import { signOutSupabase } from '@/lib/supabase';
 import { creatableRoles as creatableRolesOf, hasPermission } from '@/lib/rbac';
 
 const AuthContext = createContext(null);
@@ -74,6 +75,8 @@ export function AuthProvider({ children }) {
     setToken(null);
     setUser(null);
     setRequiredAction(null);
+    // An email-code user also has a Supabase session; end it so the next sign-in asks for a new code.
+    signOutSupabase();
   }, []);
 
   const refreshMe = useCallback(async () => {
@@ -148,6 +151,13 @@ export function AuthProvider({ children }) {
     return startSession(r.data);
   };
 
+  /** Email-code sign-in: exchange a verified Supabase access token for an NVIP session. */
+  const signInWithEmailCode = async (supabaseToken) => startSession((await supabaseSession(supabaseToken)).data);
+
+  /** Email-code sign-up: create the workspace and its first admin, then start the NVIP session (idempotent). */
+  const registerWithEmailCode = async (supabaseToken, { fullName, companyName, timezone }) => startSession(
+    (await supabaseRegister(supabaseToken, { full_name: fullName, company_name: companyName, timezone })).data);
+
   /** Second step: the challenge from `login` and a code or one recovery code. */
   const completeMfaLogin = async (mfaToken, codes) => {
     const r = await authLoginMfa(mfaToken, codes);
@@ -162,16 +172,10 @@ export function AuthProvider({ children }) {
     return r.data;  // { recovery_codes } are shown once by the caller, which then calls refreshMe()
   };
 
-  /** Self-service sign-up's last step: create the company and its first Tenant Admin, and sign them in. */
-  const completeSignup = async (payload) => {
-    const r = await completeSelfServiceSignup(payload);
-    return startSession(r.data);
-  };
-
-  /** Sign in with a confirmed Supabase identity that already has an account. */
-  const signInWithSupabase = async (supabaseAccessToken) => {
-    const r = await exchangeSupabaseSession(supabaseAccessToken);
-    return startSession(r.data);
+  // Kept for the old self-registration form; /register now redirects to /login.
+  const register = async (name, email, password, role) => {
+    const r = await authRegister({ name, email, password, role });
+    return r.data;
   };
 
   const changePassword = async (currentPassword, newPassword) => {
@@ -185,9 +189,8 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={{
-      user, token, loading, login, completeMfaLogin, completeMfaEnrollment, completeSignup, signInWithSupabase, logout,
-      hasRole, can, refreshMe,
-      changePassword,
+      user, token, loading, login, completeMfaLogin, completeMfaEnrollment, register, logout, hasRole, can, refreshMe,
+      changePassword, signInWithEmailCode, registerWithEmailCode,
       role: user?.role || null,
       creatableRoles: creatableRolesOf(user),
       requiredAction,

@@ -38,15 +38,15 @@ const voiceApi = http;
 const api = http;
 const reportApi = http;
 
-const ANONYMOUS_AUTH = /\/api\/auth\/(login|self-service\/|supabase\/exchange)/;
-
 const isValidToken = (token) => Boolean(token) && token !== 'undefined' && token !== 'null';
 
 const _addAuthInterceptor = (instance) => {
   instance.interceptors.request.use((config) => {
+    // A token given for this one request (logout, the Supabase sign-in exchange) is sent as given.
+    if (config._explicitToken) return config;
     const token = localStorage.getItem('estateops_token');
-    // Sign-in and self-service sign-up are anonymous; creating a user (/auth/register) needs the creator's token.
-    const isLogin = ANONYMOUS_AUTH.test(config.url || '');
+    // Only login is anonymous; creating a user (/auth/register) needs the creator's token.
+    const isLogin = config.url?.includes('/auth/login');
     if (!isLogin && isValidToken(token)) {
       config.headers.Authorization = `Bearer ${token}`;
     } else if (config.headers.Authorization && (isLogin || !config._explicitToken)) {
@@ -91,13 +91,6 @@ _addAuthInterceptor(http);
 // ── Auth ──
 export const authLogin = (data) => authApi.post('/api/auth/login', data);
 export const authRegister = (data) => authApi.post('/api/auth/register', data);
-// Public: the login mode and whether companies can sign themselves up → { login_mode, signup_enabled }.
-export const getLoginConfig = () => authApi.get('/api/auth/login-config');
-// Self-service sign-up (Supabase): a confirmed identity's token and the company's details → a session for its first
-// Tenant Admin. Idempotent per identity. Later Supabase sessions sign in through the exchange.
-export const completeSelfServiceSignup = (data) => authApi.post('/api/auth/self-service/complete', data);
-export const exchangeSupabaseSession = (supabaseAccessToken) =>
-  authApi.post('/api/auth/supabase/exchange', { supabase_access_token: supabaseAccessToken });
 // The logged-in user: role, tenant, team, permissions, creatable_roles, must_change_password.
 export const getMe = () => authApi.get('/api/auth/me');
 export const changePassword = (currentPassword, newPassword) =>
@@ -108,6 +101,18 @@ export const authLoginMfa = (mfaToken, { code, recoveryCode } = {}) => authApi.p
 // Sent with the token being signed out explicitly: the stored copy is removed at the same moment.
 export const authLogout = (token) => authApi.post('/api/auth/logout', null,
   { headers: { Authorization: `Bearer ${token}` }, _explicitToken: true });
+// Email-code sign-up / sign-in: the Supabase access token is exchanged for an NVIP session (see lib/supabase.js).
+// register: { full_name, company_name, timezone } creates the workspace and its first admin (idempotent).
+export const supabaseRegister = (supabaseToken, body) => authApi.post('/api/auth/supabase/register', body,
+  { headers: { Authorization: `Bearer ${supabaseToken}` }, _explicitToken: true });
+export const supabaseSession = (supabaseToken) => authApi.post('/api/auth/supabase/session', null,
+  { headers: { Authorization: `Bearer ${supabaseToken}` }, _explicitToken: true });
+// The server's code and message from a { detail: { code, message } } refusal (or a plain detail string).
+export const errorDetail = (error) => {
+  const detail = error?.response?.data?.detail;
+  if (detail && typeof detail === 'object') return { code: detail.code || null, message: detail.message || null };
+  return { code: null, message: typeof detail === 'string' ? detail : null };
+};
 export const getMfaStatus = () => authApi.get('/api/auth/mfa');
 export const startMfaEnrollment = () => authApi.post('/api/auth/mfa/enroll');
 export const verifyMfaEnrollment = (code) => authApi.post('/api/auth/mfa/enroll/verify', { code });
@@ -1138,6 +1143,18 @@ export const askChatbot = (query, kbName, history = [], provider = 'groq') =>
 
 // ── Billing (Stripe; Tenant Admin only, always for their own tenant) ──
 export const getBillingPlans = () => api.get('/api/v1/billing/plans');
+// Book a Demo (P2.8/P2.9): the signed-in Tenant Admin's demo requests and bookings. The tenant is always the session's.
+// Lists take { limit, offset } and answer the total in the X-Total-Count header.
+export const createDemoRequest = (body) => api.post('/api/v1/demo-requests', body);
+export const getDemoRequests = (params) => api.get('/api/v1/demo-requests', { params });
+export const getDemoRequest = (id) => api.get(`/api/v1/demo-requests/${id}`);
+export const cancelDemoRequest = (id) => api.post(`/api/v1/demo-requests/${id}/cancel`);
+export const getDemoBookings = (params) => api.get('/api/v1/demo-bookings', { params });
+export const getDemoBooking = (id) => api.get(`/api/v1/demo-bookings/${id}`);
+export const cancelDemoBooking = (id) => api.post(`/api/v1/demo-bookings/${id}/cancel`);
+// The tenant's own calls with their transcripts: the Receptionist's (request) and the demo's (booking).
+export const getDemoRequestTranscript = (id) => api.get(`/api/v1/demo-requests/${id}/transcript`);
+export const getDemoBookingTranscript = (id) => api.get(`/api/v1/demo-bookings/${id}/transcript`);
 export const getBillingSubscription = () => api.get('/api/v1/billing/subscription');
 export const syncBillingSubscription = () => api.post('/api/v1/billing/sync');
 export const getBillingInvoices = () => api.get('/api/v1/billing/invoices');

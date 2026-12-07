@@ -64,12 +64,14 @@ it('sends the filters as query parameters and reloads the section when one chang
   ENDPOINTS.reportFunnel.source = 'live';
   const get = jest.spyOn(http, 'get').mockResolvedValue({ data: [{ stage: 'Contacted', count: 10 }, { stage: 'Responded', count: 5 }] });
   reports('rep');
+  // The funnel's own request: other sections load at the same time, so the last request overall may be theirs.
+  const lastFunnel = () => get.mock.calls.filter(([url]) => url === '/api/v1/reports/funnel').at(-1)[1].params;
   await waitFor(() => expect(get).toHaveBeenCalledWith('/api/v1/reports/funnel', expect.anything()));
-  expect(get.mock.calls.at(-1)[1].params).toEqual(expect.objectContaining({ from: expect.any(String), to: expect.any(String) }));
-  expect(get.mock.calls.at(-1)[1].params).not.toHaveProperty('channel');
+  expect(lastFunnel()).toEqual(expect.objectContaining({ from: expect.any(String), to: expect.any(String) }));
+  expect(lastFunnel()).not.toHaveProperty('channel');
 
   fireEvent.change(screen.getByLabelText('Channel'), { target: { value: 'email' } });
-  await waitFor(() => expect(get.mock.calls.at(-1)[1].params).toEqual(expect.objectContaining({ channel: 'email' })));
+  await waitFor(() => expect(lastFunnel()).toEqual(expect.objectContaining({ channel: 'email' })));
 });
 
 it('shows the loading, empty, error and stale states', async () => {

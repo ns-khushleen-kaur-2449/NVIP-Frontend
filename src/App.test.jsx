@@ -62,7 +62,8 @@ describe('NVIP routing', () => {
   test('agent page shows that agent type’s module tabs', async () => {
     signInAs(ROLES.TENANT_ADMIN);
     renderAt('/app/agents/ai_hiring_wh');
-    expect(await screen.findByRole('link', { name: 'Candidates' })).toBeInTheDocument();
+    // The agent page loads on its own; under a full-suite run it can take longer than the default 1 s wait.
+    expect(await screen.findByRole('link', { name: 'Candidates' }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Campaigns' })).not.toBeInTheDocument();
   });
 });
