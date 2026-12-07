@@ -1,6 +1,6 @@
 ---
 name: NVIP public site
-description: The public NVIP marketplace after the approved mockup. Warm cream page, white cards, Netsmartz orange, navy ink, Inter; a dark theme lit with orange like the SmartSDR site.
+description: The public NVIP marketplace after the approved mockup. Warm cream page, white cards, Netsmartz orange, navy ink, Inter; a dark theme lit with orange like the NVIP site.
 colors:
   cream-ground: "#FFF8F3"
   hero-wash: "#FFEFE3"
@@ -108,7 +108,7 @@ components:
 
 Scope: this document governs the public site only, meaning everything rendered inside the public layout's `.nv-public` scope: `/`, `/marketplace/:slug`, `/pricing`, `/how-it-works`, `/request-demo` and `/request-quote`. The public tokens are scoped overrides of the same `--nv-*` names (src/index.css, "NVIP public site" block), so shared primitives read correctly in both places.
 
-The signed-in workspace (2026-11-25) wears the same NVIP look: its shadcn HSL tokens, `.mk` tokens and `:root` `--nv-*` tokens use this palette (cream / white / navy ink in light, #0B0C11 lit with orange in dark), Inter throughout, pill buttons with navy labels on orange, and the Netsmartz logo with the N·VIP wordmark in the sidebar. Its shell styles (sidebar, top bar, page glow, agent cards) are the `nvw-*` classes in src/index.css, "NVIP signed-in workspace" block. The SmartSDR wordmark remains only as `product="smartsdr"` on BrandLockup.
+The signed-in workspace (2026-11-25) wears the same NVIP look: its shadcn HSL tokens, `.mk` tokens and `:root` `--nv-*` tokens use this palette (cream / white / navy ink in light, #0B0C11 lit with orange in dark), Inter throughout, pill buttons with navy labels on orange, and the Netsmartz logo with the N·VIP wordmark in the sidebar. Its shell styles (sidebar, top bar, page glow, agent cards) are the `nvw-*` classes in src/index.css, "NVIP signed-in workspace" block. The NVIP wordmark remains only as `product="smartsdr"` on BrandLockup.
 
 ## Overview
 
@@ -116,7 +116,7 @@ The signed-in workspace (2026-11-25) wears the same NVIP look: its shadcn HSL to
 
 The look follows the user's approved mockup (2026-11-19). It is a warm cream page with white cards, Netsmartz orange and navy ink. The Netsmartz logo sits at the top-left of the header on every page. The hero opens with the full product name, "Netsmartz Voice Intelligence Platform", with its initials N, V, I and P in orange so they spell NVIP, then the headline, CTAs and three true proof points. On the right, a dark glass voice orb wears headphones and floats over a glowing pedestal, with four capability chips around it. An integrations strip sits under the hero, followed by the centred agent catalog.
 
-The dark theme is the SmartSDR look: a near-black ground, orange light, and a faint grid in the hero. Light is the default theme, and the public site opens light unless the visitor has saved a choice.
+The dark theme: a near-black ground, orange light, and a faint grid in the hero. Light is the default theme, and the public site opens light unless the visitor has saved a choice.
 
 **Key Characteristics:**
 - Cream ground (#FFF8F3) with a peach wash and an orange glow behind the orb, white cards and warm hairlines.
@@ -197,4 +197,4 @@ Shadows are soft, offset downward and tinted warm brown (`rgba(120,53,15,…)`).
 - **Don't** put white text on #FE7725.
 - **Don't** add eyebrow labels above headings, or gradient text.
 - **Don't** claim speed or scale ("deploy in minutes", "enterprise ready") the product has not committed to.
-- **Don't** reintroduce the SmartSDR wordmark or Manrope/Outfit in the signed-in workspace.
+- **Don't** reintroduce the old split "Smart|SDR" wordmark or Manrope/Outfit in the signed-in workspace.

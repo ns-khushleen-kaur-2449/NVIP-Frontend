@@ -79,7 +79,7 @@ export function ReportsPage() {
     try {
       const blob = await exportReportsCsv({ role: user.role, filters, sections: view.sections });
       const url = URL.createObjectURL(blob);
-      const a = Object.assign(document.createElement('a'), { href: url, download: `smartsdr-report-${new Date().toISOString().slice(0, 10)}.csv` });
+      const a = Object.assign(document.createElement('a'), { href: url, download: `nvip-report-${new Date().toISOString().slice(0, 10)}.csv` });
       document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(url);
     } catch (e) {

@@ -61,10 +61,10 @@ Routing, navigation and the agent page pick the tabs up automatically.
 
 ---
 
-# SmartSDR Frontend
+# NVIP Frontend
 
-The web app for SmartSDR: leads, AI calling, campaigns, conversion, meetings, reports and
-administration. It is a React 19 single-page app that talks to one backend, the SmartSDR API
+The web app for NVIP: leads, AI calling, campaigns, conversion, meetings, reports and
+administration. It is a React 19 single-page app that talks to one backend, the NVIP API
 (`smartsdr-platform`, FastAPI).
 
 ## Quick start

@@ -12,7 +12,7 @@
  *                   the section shows "Data not available yet" with `reason`.
  * Switching a section to the real API is a one-word change here: source: 'live'.
  */
-const NO_SLA_TARGET = 'SLA targets are not configured in SmartSDR yet, so on-time shares cannot be calculated.';
+const NO_SLA_TARGET = 'SLA targets are not configured in NVIP yet, so on-time shares cannot be calculated.';
 const NO_AI_COST = 'AI usage and cost are not recorded per request yet.';
 const NO_ADOPTION = 'Feature usage per user is not tracked yet.';
 const NO_USAGE = 'Plan limits and metered usage are not tracked yet.';

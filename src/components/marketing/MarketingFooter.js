@@ -21,7 +21,7 @@ export default function MarketingFooter() {
       <div className="mx-auto max-w-[1400px] px-6 py-20 md:px-10">
         <div className="grid gap-14 md:grid-cols-[1.4fr_1fr_1fr]">
           <div>
-            <Link to="/" aria-label="SmartSDR by Netsmartz — home" className="inline-flex">
+            <Link to="/" aria-label="NVIP by Netsmartz — home" className="inline-flex">
               <BrandLockup layout="stacked" size="xl" wordAlign="sdr" />
             </Link>
             <h3 className="mk-display mt-8 max-w-md text-[2.2rem] font-semibold leading-[1.1]">
@@ -54,7 +54,7 @@ export default function MarketingFooter() {
         </div>
 
         <div className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-white/40">
-          <span>© {new Date().getFullYear()} SmartSDR · Netsmartz</span>
+          <span>© {new Date().getFullYear()} NVIP · Netsmartz</span>
           {/* Privacy / Terms links removed until /privacy and /terms pages exist. */}
         </div>
       </div>

@@ -3,11 +3,11 @@ import netsmartzOnDark from '@/assets/netsmartz-27-on-dark.png';
 import { cn } from '@/lib/utils';
 
 /*
- * SmartSDR brand lockup: the Netsmartz "27 years" logo (parent brand) paired
- * with the SmartSDR wordmark (product).
+ * NVIP brand lockup: the Netsmartz "27 years" logo (parent brand) paired
+ * with the NVIP wordmark (product).
  *
- *   layout="inline"   Netsmartz logo │ SmartSDR    — navbars, footer
- *   layout="stacked"  Netsmartz logo / SmartSDR   — login, app sidebar
+ *   layout="inline"   Netsmartz logo │ NVIP    — navbars, footer
+ *   layout="stacked"  Netsmartz logo / NVIP   — login, app sidebar
  *
  * tone="auto" follows the theme (dark logo text on light surfaces, white on
  * dark). tone="onDark" forces the white logo for surfaces that stay dark in
@@ -20,11 +20,6 @@ const LOGO_ALT = 'Netsmartz — celebrating 27 years';
 // the rendered size.
 const LOGO_W = 860;
 const LOGO_H = 198;
-// Where the "netsmartz" lettering starts (x px in the 860×198 file), right after
-// the square mark. The stacked lockup indents SmartSDR to this line.
-const LOGO_WORDMARK_X = 127;
-// Where the word "netsmartz" ends and the orange 27 begins (x px in the same file).
-const LOGO_WORDMARK_END_X = 525;
 
 // Size the logo with a height class only. width:auto keeps the natural ratio,
 // and object-contain plus max-w-full keep it undistorted and inside its parent
@@ -65,25 +60,6 @@ export function NetsmartzMark({ size = 32, className }) {
   );
 }
 
-// With sdrAt (px from the wordmark's left edge), "SDR" starts exactly there and
-// "Smart" ends at that point: a fixed-width box right-aligns "Smart" against it.
-export function SmartSDRWordmark({ className, style, sdrAt }) {
-  const base = 'mk-display font-semibold leading-none tracking-tight whitespace-nowrap';
-  if (sdrAt != null) {
-    return (
-      <span style={style} className={cn(base, 'inline-flex', className)}>
-        <span style={{ width: sdrAt }} className="flex shrink-0 justify-end">Smart</span>
-        <span className="text-[var(--pine)]">SDR</span>
-      </span>
-    );
-  }
-  return (
-    <span style={style} className={cn(base, className)}>
-      Smart<span className="text-[var(--pine)]">SDR</span>
-    </span>
-  );
-}
-
 /**
  * The NVIP product wordmark, as on the public hero: "NVIP" as one word in Netsmartz orange, with an optional
  * "Voice Intelligence Platform" tagline. Used for the signed-in workspace (sidebar, top bar).
@@ -109,7 +85,6 @@ const INLINE_SIZES = {
   lg: { logo: 'h-10', divider: 'h-8', word: 'text-[1.7rem]', gap: 'gap-4' },
 };
 
-// logoPx mirrors the logo height class so the wordmark indent can be computed.
 const STACKED_SIZES = {
   sm: { logo: 'h-9', logoPx: 36, word: 'text-[1.15rem]', gap: 'gap-1.5' },
   md: { logo: 'h-10', logoPx: 40, word: 'text-[1.5rem]', gap: 'gap-2' },
@@ -117,55 +92,25 @@ const STACKED_SIZES = {
   xl: { logo: 'h-16', logoPx: 64, word: 'text-[2.25rem]', gap: 'gap-3' },
 };
 
-// Stacked wordAlign:
-//   "letters" starts SmartSDR where the "netsmartz" letters start (not under the square mark);
-//   "end"     right-aligns it with the logo's (or a full-width lockup's) right edge;
-//   "sdr"     starts the orange "SDR" where the word "netsmartz" ends, so "Smart" sits under
-//             "netsmartz" and "SDR" under the 27.
-// product="nvip" (the signed-in workspace) shows the NVIP wordmark; "smartsdr" keeps the legacy SmartSDR one
-// for the old marketing pages.
+// Stacked wordAlign: "end" right-aligns the wordmark with the logo's (or a full-width lockup's) right edge; any
+// other value starts it at the left.  ``product`` is accepted for older callers; NVIP is the only wordmark.
 export default function BrandLockup({ layout = 'inline', size = 'md', tone = 'auto', wordAlign = 'letters', product = 'nvip', tagline = false, className, wordClassName }) {
-  if (product === 'nvip') {
-    if (layout === 'stacked') {
-      const s = STACKED_SIZES[size];
-      const alignEnd = wordAlign === 'end';
-      return (
-        <span className={cn('inline-flex flex-col', alignEnd ? 'items-end' : 'items-start', s.gap, className)}>
-          <NetsmartzLogo tone={tone} className={cn(s.logo, 'self-start')} />
-          <NvipWordmark className={cn(s.word, wordClassName)} tagline={tagline} align={alignEnd ? 'end' : 'start'} />
-        </span>
-      );
-    }
-    const s = INLINE_SIZES[size];
-    return (
-      <span className={cn('inline-flex items-center', s.gap, className)}>
-        <NetsmartzLogo tone={tone} className={s.logo} />
-        <span aria-hidden="true" className={cn('w-px shrink-0 bg-current opacity-25', s.divider)} />
-        <NvipWordmark className={cn(s.word, '-translate-y-[1px]', wordClassName)} tagline={tagline} />
-      </span>
-    );
-  }
   if (layout === 'stacked') {
     const s = STACKED_SIZES[size];
     const alignEnd = wordAlign === 'end';
-    const indent = alignEnd || wordAlign === 'sdr' ? 0 : Math.round((s.logoPx * LOGO_WORDMARK_X) / LOGO_H);
-    const sdrAt = wordAlign === 'sdr' ? (s.logoPx * LOGO_WORDMARK_END_X) / LOGO_H : undefined;
     return (
       <span className={cn('inline-flex flex-col', alignEnd ? 'items-end' : 'items-start', s.gap, className)}>
-        {/* The logo stays left; with "end", a full-width lockup pushes SmartSDR to the far right. */}
         <NetsmartzLogo tone={tone} className={cn(s.logo, 'self-start')} />
-        <SmartSDRWordmark className={cn(s.word, wordClassName)} style={indent ? { marginLeft: indent } : undefined} sdrAt={sdrAt} />
+        <NvipWordmark className={cn(s.word, wordClassName)} tagline={tagline} align={alignEnd ? 'end' : 'start'} />
       </span>
     );
   }
   const s = INLINE_SIZES[size];
-  // The wordmark is centred on the "netsmartz" letters rather than the full
-  // logo box (which includes "SINCE 1999" below), so it sits a touch higher.
   return (
     <span className={cn('inline-flex items-center', s.gap, className)}>
       <NetsmartzLogo tone={tone} className={s.logo} />
       <span aria-hidden="true" className={cn('w-px shrink-0 bg-current opacity-25', s.divider)} />
-      <SmartSDRWordmark className={cn(s.word, '-translate-y-[2px]', wordClassName)} />
+      <NvipWordmark className={cn(s.word, '-translate-y-[1px]', wordClassName)} tagline={tagline} />
     </span>
   );
 }

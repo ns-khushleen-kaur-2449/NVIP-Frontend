@@ -127,7 +127,7 @@ function IntegrationsStrip({ reduce }) {
 
 /**
  * Landing hero, after the approved mockup: warm cream page, the Netsmartz logo and the NVIP wordmark leading the left
- * column (the SmartSDR arrangement), the 3D voice orb on its stand at right, and the integrations strip under both.
+ * column (the NVIP arrangement), the 3D voice orb on its stand at right, and the integrations strip under both.
  */
 export default function LandingHero() {
   const reduce = useReducedMotion();

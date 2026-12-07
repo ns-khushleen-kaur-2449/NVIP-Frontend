@@ -3,13 +3,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles } from 'lucide-react';
 
 /**
- * Rocket — SmartSDR's site-wide guide character (by Netsmartz).
+ * Rocket — NVIP's site-wide guide character (by Netsmartz).
  * Default: a small floating rocket that gently idles. On hover (or tap) it
  * expands into a greeting card. Purely presentational today; the real chatbot
  * will dock in later via `onOpenChat`.
  */
 const TIPS = [
-  "Hi, I'm Rocket 🚀 Your guide around SmartSDR, built by Netsmartz.",
+  "Hi, I'm Rocket 🚀 Your guide around NVIP, built by Netsmartz.",
   'The Voice Agent calls and qualifies your leads, and every lead gets a score.',
   'Full conversational chat is on its way — for now, explore and I’ll point things out.',
 ];
@@ -50,7 +50,7 @@ export default function HelperCharacter({ onOpenChat }) {
 
       <motion.button
         onClick={() => setOpen((v) => !v)}
-        aria-label="Rocket — your SmartSDR guide"
+        aria-label="Rocket — your NVIP guide"
         animate={{ y: [0, -6, 0], rotate: [0, -3, 3, 0] }}
         transition={{ y: { duration: 3.5, repeat: Infinity, ease: 'easeInOut' }, rotate: { duration: 6, repeat: Infinity, ease: 'easeInOut' } }}
         whileHover={{ scale: 1.08 }}

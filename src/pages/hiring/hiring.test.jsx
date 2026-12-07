@@ -90,7 +90,7 @@ describe('Hiring: who may open it', () => {
   });
 
   test('an organisation that may not use Hiring is told so and nothing else loads', async () => {
-    api.listAvailableAgents.mockResolvedValue({ data: [{ id: 'a-1', key: 'sdr', name: 'SmartSDR' }] });
+    api.listAvailableAgents.mockResolvedValue({ data: [{ id: 'a-1', key: 'sdr', name: 'NVIP' }] });
     open('tenant_admin');
     expect(await screen.findByText(NOT_AVAILABLE)).toBeInTheDocument();
     expect(api.listHiringBookings).not.toHaveBeenCalled();

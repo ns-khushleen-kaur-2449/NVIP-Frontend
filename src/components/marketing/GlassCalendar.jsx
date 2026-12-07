@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * Voice Agent hero visual: a floating glass calendar with a neon orange check mark
- * and the word BOOKED — "SmartSDR doesn't just make calls, it books meetings."
+ * and the word BOOKED — "NVIP doesn't just make calls, it books meetings."
  *
  * A single three.js scene: a translucent rounded body with additive Fresnel edges
  * (the blue-white glass rim), a frosted header and binder rings, printed text on a
@@ -323,7 +323,7 @@ export default function GlassCalendar({ className }) {
   // Colour classes avoid the word "white": the light-mode .mk-band rules in index.css
   // match it by substring. The stage stays dark in both themes, like the card it replaces.
   return (
-    <div role="img" aria-label="A floating glass calendar with a glowing check mark and the word BOOKED: SmartSDR books meetings"
+    <div role="img" aria-label="A floating glass calendar with a glowing check mark and the word BOOKED: NVIP books meetings"
       className={cn('relative mx-auto aspect-square w-full max-w-[22rem] overflow-hidden rounded-[2rem] border border-[rgba(255,255,255,0.07)] bg-[#0A0807] sm:max-w-[26rem] md:max-w-[28rem]', className)}>
       <div aria-hidden="true" className="absolute -right-10 top-1/4 h-[70%] w-[70%] rounded-full bg-[radial-gradient(circle,rgba(255,80,20,0.28),transparent_65%)]" />
       <div aria-hidden="true" className="absolute -left-12 -top-12 h-[60%] w-[60%] rounded-full bg-[radial-gradient(circle,rgba(110,160,255,0.16),transparent_65%)]" />

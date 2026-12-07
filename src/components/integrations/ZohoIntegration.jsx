@@ -168,7 +168,7 @@ export default function ZohoIntegration({ tenantId, compact = false }) {
   if (!selected) return (
     <Card className="card-base p-6 text-center space-y-4" data-testid="zoho-empty-state">
       <PlugZap className="w-9 h-9 mx-auto text-primary" />
-      <div><h2 className="font-semibold">Connect Zoho CRM</h2><p className="text-sm text-muted-foreground mt-1">Authorize your organisation to sync Leads with SmartSDR.</p></div>
+      <div><h2 className="font-semibold">Connect Zoho CRM</h2><p className="text-sm text-muted-foreground mt-1">Authorize your organisation to sync Leads with NVIP.</p></div>
       <Button onClick={() => beginOAuth(false)} disabled={busy} className="bg-primary text-primary-foreground"><PlugZap className="w-4 h-4 mr-1" /> Connect Zoho CRM</Button>
     </Card>
   );
@@ -199,16 +199,16 @@ export default function ZohoIntegration({ tenantId, compact = false }) {
           <Card className="card-base p-5 space-y-5">
             <div className="space-y-1">
               <h3 className="font-medium">Lead field mappings</h3>
-              <p className="text-sm text-muted-foreground">Choose the fields SmartSDR should update when a Zoho Lead is imported or changed by webhook.</p>
+              <p className="text-sm text-muted-foreground">Choose the fields NVIP should update when a Zoho Lead is imported or changed by webhook.</p>
             </div>
             <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-muted-foreground">
-              Mappings are saved together. You can add multiple rows; each SmartSDR field and Zoho field can be used once.
+              Mappings are saved together. You can add multiple rows; each NVIP field and Zoho field can be used once.
             </div>
             <div className="hidden md:grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_150px_80px] gap-3 px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              <span>SmartSDR field</span><span>Zoho CRM field</span><span>Sync direction</span><span />
+              <span>NVIP field</span><span>Zoho CRM field</span><span>Sync direction</span><span />
             </div>
             <div className="space-y-3">
-              {mappings.length === 0 && <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">No explicit mappings yet. SmartSDR uses its recommended inbound fields until you save a custom set.</div>}
+              {mappings.length === 0 && <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">No explicit mappings yet. NVIP uses its recommended inbound fields until you save a custom set.</div>}
               {mappings.map((row, index) => <MappingRow key={`${row.internal_field}-${row.external_field}-${index}`} row={row} index={index} zohoFields={zohoFields} onChange={(patch) => setMappings((all) => all.map((value, i) => i === index ? { ...value, ...patch } : value))} onRemove={() => setMappings((all) => all.filter((_, i) => i !== index))} />)}
             </div>
             <div className="flex flex-wrap items-center gap-2 border-t pt-4">
@@ -231,7 +231,7 @@ function MappingRow({ row, index, zohoFields, onChange, onRemove }) {
   const fieldListId = `zoho-lead-fields-${index}`;
   return <div className="grid gap-3 rounded-lg border p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_150px_80px] md:items-center">
     <label className="space-y-1">
-      <span className="text-xs font-medium text-muted-foreground md:hidden">SmartSDR field</span>
+      <span className="text-xs font-medium text-muted-foreground md:hidden">NVIP field</span>
       <select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={row.internal_field} onChange={(event) => onChange({ internal_field: event.target.value })}>
         <option value="">Select a field</option>
         {SDR_PROSPECT_FIELDS.map((field) => <option key={field} value={field}>{field}</option>)}

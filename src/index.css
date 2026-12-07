@@ -9,7 +9,7 @@
 .no-native-reveal::-ms-clear { display: none; }
 
 /* ============================================================
-   SmartSDR — marketing design layer  (scope: .mk)
+   NVIP — marketing design layer  (scope: .mk)
    Netsmartz identity: signal orange + warm neutrals.
    Tokens flip for dark mode via `.dark .mk` below; --deep/--deep-fg
    are fixed (non-flipping) — used only for the bands that are meant
@@ -629,7 +629,7 @@ body {
 
 /* ====== NVIP public site ======
    Light: the approved mockup. Warm cream page, white cards, Netsmartz orange (#FE7725), navy ink.
-   Dark: near-black lit with orange, like the SmartSDR site.
+   Dark: near-black lit with orange, like the NVIP site.
    Scoped to .nv-public (PublicLayout) so the signed-in workspace keeps its own look.
    Text on orange is navy (7:1); white on #FE7725 fails AA. Large orange text uses --nvp-orange-text (AA large). */
 .nv-public {
@@ -788,7 +788,7 @@ html:has(.nv-public[data-nv-theme='dark']) { scrollbar-color: #2E3240 #0B0C11; }
   html:has(.nv-public) { scroll-behavior: smooth; }
 }
 
-/* Hero light: warm wash and the orange glow the orb sits in. Dark adds the SmartSDR grid. */
+/* Hero light: warm wash and the orange glow the orb sits in. Dark adds the NVIP grid. */
 .nv-public .nvp-hero-bg {
   background:
     radial-gradient(40% 52% at 76% 44%, rgba(254, 119, 37, 0.2), transparent 70%),

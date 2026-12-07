@@ -11,7 +11,7 @@ import MarketingFooter from '@/components/marketing/MarketingFooter';
 import HeroWave3D from '@/components/marketing/HeroWave3D';
 import GlassCalendar from '@/components/marketing/GlassCalendar';
 import WorkflowVisual from '@/components/marketing/WorkflowVisual';
-import { NetsmartzLogo, SmartSDRWordmark } from '@/components/shared/BrandLockup';
+import { NetsmartzLogo, NvipWordmark } from '@/components/shared/BrandLockup';
 import { cn } from '@/lib/utils';
 
 import hubspot from '@/assets/hubspot.png';
@@ -144,7 +144,7 @@ const TESTIMONIALS = [
 
 const FAQS = [
   { q: 'What exactly is the Voice Agent?', a: 'The Voice Agent autonomously calls and qualifies your leads, books appointments, and scores each lead so your team knows who to follow up with first.' },
-  { q: 'Do I need to change my current tools?', a: 'No. Import a lead list, drop in recordings, or sync from Google Sheets. SmartSDR fits around the way your brokerage already works.' },
+  { q: 'Do I need to change my current tools?', a: 'No. Import a lead list, drop in recordings, or sync from Google Sheets. NVIP fits around the way your brokerage already works.' },
   { q: 'How is a lead scored?', a: 'Each lead gets a score out of 100 from how well they fit your ideal customer and how engaged they are, labelled HOT, WARM or COLD. When we don\u2019t yet have reliable conversation information (for example, the lead hasn\u2019t been reached or a call couldn\u2019t be assessed), the lead is marked PROVISIONAL instead of being guessed. You can see the reasons behind every score.' },
   { q: 'Is my data secure?', a: 'Enterprise plans include SSO and role-based access. Your call data stays yours and is never used to train shared models.' },
   { q: 'Can I tune how the agent talks to leads?', a: 'Yes. You set the script, the questions it asks and the knowledge it draws on, so it reflects how your brokerage actually sells.' },
@@ -207,7 +207,7 @@ function HowItWorks() {
         style={{ background: 'radial-gradient(circle, rgba(248,114,23,0.5), transparent 60%)' }} />
       <div className="relative mx-auto max-w-[1200px]">
         <Reveal className="mb-16 max-w-2xl">
-          <p className="mk-eyebrow text-[var(--brass-2)]">Why SmartSDR</p>
+          <p className="mk-eyebrow text-[var(--brass-2)]">Why NVIP</p>
           <h2 className="mk-display mt-4 text-[2.4rem] font-semibold leading-[1.05] md:text-[3.4rem]">
             From raw calls to clear decisions
           </h2>
@@ -449,10 +449,10 @@ export default function LandingPage() {
 
         <motion.div style={heroScrollFx ? { y: heroY, opacity: heroFade } : undefined} className="relative z-10 mx-auto grid max-w-[1300px] items-center gap-16 px-6 md:px-10 lg:grid-cols-[1.15fr_0.85fr]">
           <div>
-            {/* Brand first, then the headline: logo > SmartSDR > headline in size. */}
+            {/* Brand first, then the headline: logo > NVIP > headline in size. */}
             <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
               <NetsmartzLogo className="h-14 sm:h-20 lg:h-24" />
-              <SmartSDRWordmark className="mt-3 block text-[3.25rem] text-white sm:mt-4 sm:text-[4.25rem] lg:text-[5rem]" />
+              <NvipWordmark className="mt-3 block text-[3.25rem] text-white sm:mt-4 sm:text-[4.25rem] lg:text-[5rem]" />
             </motion.div>
             <h1 className="mk-display mt-6 text-[1.4rem] font-semibold leading-snug text-white sm:text-[1.6rem] lg:text-[1.8rem]">
               <motion.span className="flex flex-wrap gap-x-[0.28em]"
@@ -472,7 +472,7 @@ export default function LandingPage() {
 
             <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.5 }}
               className="mt-7 max-w-xl text-[1.06rem] leading-relaxed text-white/65">
-              SmartSDR's autonomous <strong className="font-semibold text-white">Voice Agent</strong> calls and
+              NVIP's autonomous <strong className="font-semibold text-white">Voice Agent</strong> calls and
               qualifies your leads — so your team chases the right leads and sees what's working.
             </motion.p>
 
@@ -530,11 +530,11 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── What is SmartSDR (5 differentiators) ─────────────── */}
+      {/* ── What is NVIP (5 differentiators) ─────────────── */}
       <section id="what" className="scroll-mt-24 bg-[var(--paper)] px-6 py-24 md:px-10 md:py-32">
         <div className="mx-auto max-w-[1200px]">
           <Reveal className="mb-16 max-w-2xl">
-            <p className="mk-eyebrow text-[var(--pine)]">What is SmartSDR</p>
+            <p className="mk-eyebrow text-[var(--pine)]">What is NVIP</p>
             <h2 className="mk-display mt-4 text-[2.4rem] font-semibold leading-[1.05] text-[var(--ink)] md:text-[3.4rem]">
               Built to win the calls that matter
             </h2>

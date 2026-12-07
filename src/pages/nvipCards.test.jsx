@@ -18,7 +18,7 @@ jest.mock('@/lib/api', () => ({
   listOwnPhoneNumbers: jest.fn(),
 }));
 
-const SDR = { id: 'a-1', key: 'sdr', name: 'SmartSDR', industry: 'Sales', description: null };
+const SDR = { id: 'a-1', key: 'sdr', name: 'NVIP', industry: 'Sales', description: null };
 const INBOUND = { id: 'a-3', key: 'sdr_inbound', name: 'Inbound SDR', industry: null, description: null };
 const HIRING = { id: 'a-2', key: 'hiring', name: 'Hiring', industry: 'HR', description: null };
 

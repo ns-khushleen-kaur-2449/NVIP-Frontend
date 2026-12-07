@@ -37,8 +37,8 @@ Every agent runs on one managed voice stack (Twilio, Vapi, ElevenLabs, Nylas), a
 
 ## Brand Commitments
 
-- NVIP is a Netsmartz product. The landing hero leads with a large Netsmartz logo above an "NVIP" wordmark, the SmartSDR arrangement (user-confirmed 2026-11-19); the landing header carries no logo. Inner pages and the footer use the Netsmartz │ NVIP lockup. Logo files: `src/assets/netsmartz-27-on-light.png`, `src/assets/netsmartz-27-on-dark.png`.
-- The public site follows the user's approved mockup (2026-11-19, replacing the 2026-11-18 white-and-navy direction): warm cream page, white cards, Netsmartz orange `#FE7725`, navy ink, pill buttons, Inter type, a dark glass orb with headphones on a glowing stand. Light and dark themes both stay; dark follows the SmartSDR site.
+- NVIP is a Netsmartz product. The landing hero leads with a large Netsmartz logo above an "NVIP" wordmark (user-confirmed 2026-11-19); the landing header carries no logo. Inner pages and the footer use the Netsmartz │ NVIP lockup. Logo files: `src/assets/netsmartz-27-on-light.png`, `src/assets/netsmartz-27-on-dark.png`.
+- The public site follows the user's approved mockup (2026-11-19, replacing the 2026-11-18 white-and-navy direction): warm cream page, white cards, Netsmartz orange `#FE7725`, navy ink, pill buttons, Inter type, a dark glass orb with headphones on a glowing stand. Light and dark themes both stay; dark follows the NVIP site.
 
 ## Evidence on Hand
 

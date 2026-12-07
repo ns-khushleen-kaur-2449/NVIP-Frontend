@@ -1200,7 +1200,7 @@ export default function AssistantBuilder() {
                       <AlertTriangle className="w-4 h-4 shrink-0" />
                       <span>
                         Vapi is running {config.vapi_live.version || 'a newer version'}
-                        {config.vapi_live.sdr_version ? `, built from v${config.vapi_live.sdr_version}` : ''}, which was changed outside SmartSDR
+                        {config.vapi_live.sdr_version ? `, built from v${config.vapi_live.sdr_version}` : ''}, which was changed outside NVIP
                         (for example in the Vapi dashboard). Publishing a version here replaces it.
                       </span>
                     </div>

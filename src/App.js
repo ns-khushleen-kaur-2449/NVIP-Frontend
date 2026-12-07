@@ -20,7 +20,7 @@ import InviteAcceptPage from "@/pages/InviteAccept";
 import AgentRunsPage from "@/pages/AgentRuns";
 import VoiceCampaigns from "@/components/voice/VoiceCampaigns";
 import VoiceCampaignDetail from "@/components/voice/VoiceCampaignDetail";
-// NVIP public marketplace (the agent cards from predev). The SmartSDR LandingPage is no longer the home page;
+// NVIP public marketplace (the agent cards from predev). The NVIP LandingPage is no longer the home page;
 // the file is kept (pages/LandingPage.js).
 import PublicLayout from "@/layouts/PublicLayout";
 import AgentCatalog from "@/pages/public/AgentCatalog";

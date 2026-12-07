@@ -77,7 +77,7 @@ export default function ChatWidget() {
     <>
       <motion.button
         onClick={() => setOpen((o) => !o)}
-        aria-label={open ? 'Close Rocket chat' : 'Open Rocket, your SmartSDR guide'}
+        aria-label={open ? 'Close Rocket chat' : 'Open Rocket, your NVIP guide'}
         animate={open ? {} : { y: [0, -6, 0], rotate: [0, -3, 3, 0] }}
         transition={{ y: { duration: 3.5, repeat: Infinity, ease: 'easeInOut' }, rotate: { duration: 6, repeat: Infinity, ease: 'easeInOut' } }}
         whileHover={{ scale: 1.08 }}

@@ -22,7 +22,7 @@ export const LEAD_USES = [
   { value: 'detail', label: 'Keep as a lead detail' },
   { value: 'ignore', label: 'Don’t import' },
 ];
-// SmartSDR's stages (prospects.current_status), in pipeline order.
+// NVIP's stages (prospects.current_status), in pipeline order.
 export const STAGE_OPTIONS = [
   { value: 'NEW', label: 'New' }, { value: 'CONTACTED', label: 'Contacted' }, { value: 'ENGAGED', label: 'Engaged' },
   { value: 'MEETING', label: 'Meeting' }, { value: 'QUALIFIED', label: 'Qualified' }, { value: 'CONVERTED', label: 'Converted' },
@@ -69,7 +69,7 @@ export default function ImportLeadsDialog({ open, onOpenChange, onImported }) {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [mapping, setMapping] = useState({});
-  // For the column mapped to "SDR stage": each of its values -> one of SmartSDR's stages.
+  // For the column mapped to "SDR stage": each of its values -> one of NVIP's stages.
   const [stageValues, setStageValues] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -190,7 +190,7 @@ export default function ImportLeadsDialog({ open, onOpenChange, onImported }) {
                 </div>
                 {mapping[c.column] === 'stage' && c.values && (
                   <div className="rounded-md bg-muted/40 p-2 space-y-1.5" aria-label={`Stages for ${c.column}`}>
-                    <p className="text-xs text-muted-foreground">Match each {c.column} in your file to a SmartSDR stage. Empty cells start at New.</p>
+                    <p className="text-xs text-muted-foreground">Match each {c.column} in your file to an NVIP stage. Empty cells start at New.</p>
                     {c.values.map((v) => (
                       <div key={v.value} className="flex items-center justify-between gap-2">
                         <span className="text-sm min-w-0 truncate" dir="auto">{v.value} <span className="text-xs text-muted-foreground">({v.count})</span></span>
@@ -212,7 +212,7 @@ export default function ImportLeadsDialog({ open, onOpenChange, onImported }) {
             </div>
             <p className="text-xs text-muted-foreground">
               Lead details (like budget or the product they want) are kept on the lead, and your agent can use them on the call.
-              Each stage change is recorded on the lead with the value from your file. A number SmartSDR already has is skipped, never merged.
+              Each stage change is recorded on the lead with the value from your file. A number NVIP already has is skipped, never merged.
             </p>
             {problems.length > 0 && (
               <ul className="space-y-0.5 text-sm text-red-700" aria-label="Fix before importing">
