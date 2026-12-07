@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import BookDemo, { POLL_MS } from './BookDemo';
 import * as api from '@/lib/api';
-import { Sidebar } from '@/components/layout/Sidebar';
+import { WorkspaceHeader } from '@/components/layout/WorkspaceHeader';
 import { formatClock, toE164 } from '@/components/demos/demoUi';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
 
@@ -430,13 +430,15 @@ describe('call transcripts', () => {
   });
 });
 
-describe('Book a Demo in the navigation', () => {
+describe('Book a Demo in the account menu', () => {
   it('is offered to the Tenant Admin only', () => {
     api.getBillingSubscription.mockResolvedValue({ data: { plan: 'free', plan_name: 'Free' } });
-    const { unmount } = renderWithAuth(<Sidebar />, { user: USERS.tenant_admin, path: '/dashboard' });
+    const { unmount } = renderWithAuth(<WorkspaceHeader />, { user: USERS.tenant_admin, path: '/dashboard' });
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
     expect(screen.getByRole('link', { name: /Book a Demo/ })).toHaveAttribute('href', '/book-demo');
     unmount();
-    renderWithAuth(<Sidebar />, { user: USERS.manager, path: '/dashboard' });
+    renderWithAuth(<WorkspaceHeader />, { user: USERS.manager, path: '/dashboard' });
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
     expect(screen.queryByRole('link', { name: /Book a Demo/ })).not.toBeInTheDocument();
   });
 });

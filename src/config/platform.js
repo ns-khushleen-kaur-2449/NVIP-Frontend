@@ -40,3 +40,9 @@ export const NETSMARTZ_FACTS = [
 ];
 
 export const NETSMARTZ_URL = 'https://www.netsmartz.com/';
+
+/**
+ * Where a visitor without an account can reach the team when self-service sign-up is closed. Booking a demo needs an
+ * account, so it cannot be the answer there. The address the marketing footer already uses.
+ */
+export const CONTACT_EMAIL = 'hello@netsmartz.com';

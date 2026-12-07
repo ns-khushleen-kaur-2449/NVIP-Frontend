@@ -6,6 +6,7 @@ import {
 } from '@/lib/api';
 import DemoTranscript from '@/components/demos/DemoTranscript';
 import { useAuth } from '@/lib/AuthContext';
+import { clearIntent } from '@/lib/afterSignIn';
 import { errorMessage } from '@/hooks/useApiAction';
 import ConfirmDialog from '@/components/ops/ConfirmDialog';
 import OpsButton from '@/components/ops/OpsButton';
@@ -294,6 +295,8 @@ function BookingsTable({ rows, onCancel }) {
 
 export default function BookDemo() {
   const { user } = useAuth();
+  // Arrived (possibly via the public "Book a demo" button and sign-in): the next sign-in goes to the usual home page.
+  useEffect(() => { clearIntent(); }, []);
   const [requests, setRequests] = useState(null);
   const [bookings, setBookings] = useState(null);
   const [totals, setTotals] = useState({ requests: 0, bookings: 0 });
