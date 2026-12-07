@@ -10,7 +10,7 @@ import { EmptyState, ErrorState, Skeleton, SkeletonRows } from '@/components/ops
 import { errorMessage } from '@/hooks/useApiAction';
 import { useAuth } from '@/lib/AuthContext';
 import {
-  createAgentInstanceDraft, discardAgentInstanceDraft, getAgentInstance, getAgentInstanceVersion, getBuilderLanguages,
+  createAgentInstanceDraft, discardAgentInstanceDraft, getAgentInstance, getAgentInstanceVersion, getAgentLanguages,
   getBusinessProfile, getCatalogItems, getCatalogSettings, listOwnPhoneNumbers, previewAgentInstance, publishAgentInstanceVersion, rebaseAgentInstanceDraft,
   restoreAgentInstanceVersion, updateAgentInstanceDraft,
 } from '@/lib/api';
@@ -130,7 +130,7 @@ export function AgentConfigEditor({ agentType, user, back = DEFAULT_BACK }) {
     // Currency and number format for the catalog step's prices; without them prices show in INR.
     Promise.resolve().then(() => getCatalogSettings()).then((r) => set({ catalogSettings: r.data || null }))
       .catch(() => set({ catalogSettings: null }));
-    getBuilderLanguages().then((r) => set({ languages: r.data || [] })).catch(() => set({ languages: [] }));
+    getAgentLanguages().then((r) => set({ languages: r.data || [] })).catch(() => set({ languages: [] }));
     return () => { cancelled = true; };
   }, []);
 

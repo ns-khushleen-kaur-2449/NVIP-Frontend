@@ -11,7 +11,7 @@ jest.mock('@/lib/api', () => ({
   listAvailableAgentTypes: jest.fn(),
   getAgentCatalog: jest.fn(),
   getAgentInstanceVersion: jest.fn(),
-  getBuilderLanguages: jest.fn(),
+  getAgentLanguages: jest.fn(),
   listOwnPhoneNumbers: jest.fn(),
 }));
 
@@ -35,7 +35,7 @@ beforeEach(() => {
     { ...SDR, agent_type: 'sdr_outbound', usable: true }, { ...HIRING, agent_type: 'hiring', usable: true },
     { id: 'a-9', key: 'real_estate', name: 'Real estate', agent_type: null, usable: false, has_screen: true },
   ] });
-  api.getBuilderLanguages.mockResolvedValue({ data: [{ code: 'hi', english_name: 'Hindi' }, { code: 'en', english_name: 'English' }] });
+  api.getAgentLanguages.mockResolvedValue({ data: [{ code: 'hi', english_name: 'Hindi' }, { code: 'en', english_name: 'English' }] });
   api.listOwnPhoneNumbers.mockResolvedValue({ data: [{ id: 'number-1', phone_number: '+15550000000', inbound_mode: 'fixed' }] });
 });
 

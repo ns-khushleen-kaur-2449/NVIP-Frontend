@@ -14,7 +14,7 @@ jest.mock('@/lib/api', () => ({
   listAvailableAgentTypes: jest.fn(),
   getAgentCatalog: jest.fn(),
   getAgentInstanceVersion: jest.fn(),
-  getBuilderLanguages: jest.fn(),
+  getAgentLanguages: jest.fn(),
   listOwnPhoneNumbers: jest.fn(),
 }));
 
@@ -32,7 +32,7 @@ beforeEach(() => {
   ] });
   api.listAgentInstances.mockResolvedValue({ data: [] });
   api.listAvailableAgentTypes.mockResolvedValue({ data: [] });
-  api.getBuilderLanguages.mockResolvedValue({ data: [] });
+  api.getAgentLanguages.mockResolvedValue({ data: [] });
   api.listOwnPhoneNumbers.mockResolvedValue({ data: [] });
 });
 

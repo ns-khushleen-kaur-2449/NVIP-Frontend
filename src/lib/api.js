@@ -830,7 +830,7 @@ export const listBuilderTools = () => api.get('/api/v1/assistant-builder/tools')
 // The lead fields an agent may know: standard Prospect fields plus this tenant's custom.<key> fields.
 export const getLeadFieldRegistry = () => api.get('/api/v1/assistant-builder/lead-fields');
 // The languages an agent may speak (approved packs; drafts for test tenants), each with its voice readiness.
-export const getBuilderLanguages = () => api.get('/api/v1/assistant-builder/languages');
+export const getAgentLanguages = () => api.get('/api/v1/agent-instances/languages');
 export const attachAssistantTool = (assistantId, toolId) => api.post(`/api/v1/assistants/${assistantId}/tools/${toolId}`);
 export const detachAssistantTool = (assistantId, toolId) => api.delete(`/api/v1/assistants/${assistantId}/tools/${toolId}`);
 

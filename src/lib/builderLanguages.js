@@ -1,4 +1,4 @@
-// The languages an agent may speak, as GET /api/v1/assistant-builder/languages returns them (approved language
+// The languages an agent may speak, as GET /api/v1/agent-instances/languages returns them (approved language
 // packs; drafts only for internal test tenants and Super Admins, marked status "draft"). Nothing here knows a
 // language code: every rule reads the list. Mirrors app/features/assistant_builder/languages.py.
 

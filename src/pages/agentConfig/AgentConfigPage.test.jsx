@@ -20,7 +20,7 @@ jest.mock('@/lib/api', () => ({
   listOwnPhoneNumbers: jest.fn(),
   getCatalogItems: jest.fn(),
   getCatalogSettings: jest.fn(),
-  getBuilderLanguages: jest.fn(),
+  getAgentLanguages: jest.fn(),
   previewAgentInstance: jest.fn(),
   suggestOpeningLine: jest.fn(),
   getOpeningLineGuide: jest.fn(),
@@ -73,8 +73,8 @@ beforeEach(() => {
   ] });
   api.getCatalogItems.mockResolvedValue({ data: { items: [] } });
   api.getCatalogSettings.mockResolvedValue({ data: { currency: 'INR', price_format: 'indian' } });
-  // As GET /api/v1/assistant-builder/languages answers: `name` is the English name (there is no english_name).
-  api.getBuilderLanguages.mockResolvedValue({ data: [
+  // As GET /api/v1/agent-instances/languages answers: `name` is the English name (there is no english_name).
+  api.getAgentLanguages.mockResolvedValue({ data: [
     { code: 'en', name: 'English', native_name: 'English', status: 'approved', direction: 'ltr' },
     { code: 'fr', name: 'French', native_name: 'Français', status: 'approved', direction: 'ltr' },
   ] });

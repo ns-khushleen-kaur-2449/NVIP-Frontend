@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { errorText } from '@/components/admin/userBits';
 import {
-  getAgentCatalog, getAgentInstanceVersion, getBuilderLanguages, listAgentInstances, listAvailableAgentTypes, listAvailableAgents,
+  getAgentCatalog, getAgentInstanceVersion, getAgentLanguages, listAgentInstances, listAvailableAgentTypes, listAvailableAgents,
   getVoiceCampaigns, listOwnPhoneNumbers,
 } from '@/lib/api';
 import { accountReadiness } from '@/lib/campaignRefusals';
@@ -322,7 +322,7 @@ export default function AgentsPage() {
         if (!cancelled) setInstances({ failed: e?.response?.status || true });
       }
     })();
-    getBuilderLanguages().then((r) => { if (!cancelled) setLanguages(r.data || []); }).catch(() => {});
+    getAgentLanguages().then((r) => { if (!cancelled) setLanguages(r.data || []); }).catch(() => {});
     if (newMode) {
       listOwnPhoneNumbers().then((r) => { if (!cancelled) setPhoneNumbers(r.data || []); }).catch(() => {});
       // Paused campaigns carry the reason calling is blocked (agent_not_ready, no_caller_id, shared_assistants_off).

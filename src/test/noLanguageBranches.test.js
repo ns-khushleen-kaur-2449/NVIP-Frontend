@@ -2,7 +2,7 @@
  * CI check: no frontend code branches on a language code.  The same rules as the backend's
  * app/tests/test_no_language_branches.py and this folder's noVerticalBranches.test.js: a comparison, switch case,
  * includes() or startsWith() against a language code fails.  Everything that depends on the language comes from
- * GET /api/v1/assistant-builder/languages (the pack's direction, whether it needs a gender, voice readiness) or the
+ * GET /api/v1/agent-instances/languages (the pack's direction, whether it needs a gender, voice readiness) or the
  * catalog settings' ``language_names``.  PLAIN_WORD_LANGUAGE (src/lib/catalogFields.js: what a plain-string catalog
  * word is written in) is the one allowed mention.  Test files are not scanned.
  */
