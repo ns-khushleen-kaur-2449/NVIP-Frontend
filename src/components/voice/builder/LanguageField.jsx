@@ -5,7 +5,7 @@ import { OptionSelect } from './BuilderFields';
 import { languageOf, languageOptions, voiceStatus } from '../../../lib/builderLanguages';
 
 /**
- * The agent's language: the one place the builder chooses it, from GET /api/v1/assistant-builder/languages (never a
+ * The agent's language: the one place the builder chooses it, from GET /api/v1/agent-instances/languages (never a
  * list in code). Drafts show only when the API returns them, marked. Below: whether a voice is ready for the language
  * (and gender). Kept as one component so a per-lead language or an "also speaks" option can be added here later.
  */
