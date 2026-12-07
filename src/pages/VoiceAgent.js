@@ -23,7 +23,7 @@ import SingleCallBlock from '@/components/ops/SingleCallBlock';
 import { Loader2, PhoneCall, BookOpen, Mic, UploadCloud, Phone, RotateCw, Layers, Info, FileText, Database, Search, Copy, Check, ClipboardCheck, Trash2 } from 'lucide-react';
 
 /* ─── Sidebar Tab Definitions (Voice Agent's own sub-views; nav itself now
-   lives in the shared app Sidebar, components/layout/Sidebar.js) ─────────── */
+   lives in the shared app header, components/layout/WorkspaceHeader.jsx) ─────────── */
 const TABS = [
   { id: 'builder',    label: 'Lead-to-Campaign Builder', icon: Layers },
   { id: 'logs',       label: 'Call Logs',              icon: Phone },
@@ -763,7 +763,7 @@ export default function VoiceAgentPage() {
 
   return (
     <div className="va-layout">
-      {/* Nav is now handled by the shared app Sidebar (components/layout/Sidebar.js),
+      {/* Nav is now handled by the shared app header (components/layout/WorkspaceHeader.jsx),
           which links here as /voice_agent?tab=<id> — read via searchParams above. */}
       <main className="va-main">
         {renderContent()}

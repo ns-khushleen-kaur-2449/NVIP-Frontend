@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { CalendarPlus, LayoutDashboard, Loader2, PhoneCall } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { useNavigate } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { allowedWidgets } from '@/components/dashboard/widgetRegistry';
 import { errorText } from '@/components/admin/userBits';
 import { getRoleDashboard } from '@/lib/api';
 import { useAuth } from '@/lib/AuthContext';
 import VoiceDashboard from '@/components/voice/VoiceDashboard';
-import { canViewAssistants, featureOn, roleLabel } from '@/lib/rbac';
+import { canViewAssistants } from '@/lib/rbac';
 
 /** The dashboard for the current role: only the widgets its permissions allow. */
 export default function RoleDashboard() {
@@ -21,23 +20,12 @@ export default function RoleDashboard() {
   }, []);
 
   const widgets = data ? allowedWidgets(can, undefined, data) : [];
-  const newMode = featureOn(user, 'agent_instances');
 
   return (
     <div className="space-y-6" data-testid="role-dashboard">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="font-display text-2xl font-semibold flex items-center gap-2"><LayoutDashboard className="w-6 h-6 text-primary" /> Dashboard</h1>
-          <p className="text-sm text-muted-foreground mt-1">{user ? `${user.name} · ${roleLabel(user.role)}` : ''}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {/* Book a Demo: NVIP's AI Receptionist calls the Tenant Admin to choose and book a demo agent. */}
-          {user?.role === 'tenant_admin' && (
-            <Button asChild><Link to="/book-demo"><CalendarPlus className="w-4 h-4 mr-1" /> Book a Demo</Link></Button>
-          )}
-          <Button asChild variant="outline"><Link to={newMode ? '/voice-campaigns/new' : '/voice_agent'}><PhoneCall className="w-4 h-4 mr-1" /> {newMode ? 'New campaign' : 'Voice Agent'}</Link></Button>
-        </div>
-      </div>
+      {/* The header's active "Dashboard" tab and account menu already name the page and the user: title for screen
+          readers only. */}
+      <h1 className="sr-only">Dashboard</h1>
       {error && <p className="text-sm text-red-600">{error}</p>}
       {!data && !error && <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>}
       {data && widgets.map((widget) => <div key={widget.id} data-testid={`widget-${widget.id}`}>{widget.render(data[widget.group])}</div>)}

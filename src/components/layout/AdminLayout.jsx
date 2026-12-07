@@ -17,7 +17,7 @@ const itemClass = ({ isActive }, collapsed = false) => cn(
  * The platform control area's own shell (/admin/*): a sidebar with only the platform pages
  * (lib/adminNav.js PLATFORM_NAV), kept apart from the tenant app and its Settings. On a phone the
  * sidebar becomes a row of links above the page. From md up it can be collapsed to icons only,
- * like the tenant app's sidebar (components/layout/Sidebar.js); collapsed links keep their name as
+ * like the tenant app's nav (components/layout/WorkspaceHeader.jsx); collapsed links keep their name as
  * the accessible label and a hover title.
  */
 export default function AdminLayout() {

@@ -2,7 +2,7 @@
 // Assistant builder: not in the menu, and its old address sends them to agent setup.
 import { screen } from '@testing-library/react';
 import { Route, useLocation } from 'react-router-dom';
-import { Sidebar } from '@/components/layout/Sidebar';
+import { WorkspaceHeader } from '@/components/layout/WorkspaceHeader';
 import { VoiceAgentModeRedirect } from '@/components/auth/ModeRoutes';
 import { featureOn } from '@/lib/rbac';
 import * as api from '@/lib/api';
@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 
 test.each(['tenant_admin', 'manager', 'rep'])('an NVIP %s never sees the Assistant builder in the menu', (role) => {
-  renderWithAuth(<Sidebar />, { user: { ...USERS[role], ...NVIP }, path: '/dashboard' });
+  renderWithAuth(<WorkspaceHeader />, { user: { ...USERS[role], ...NVIP }, path: '/dashboard' });
   const names = screen.getAllByRole('link').map((link) => link.textContent.trim());
   expect(names).not.toContain('Assistant builder');
   expect(screen.queryByRole('link', { name: /Create Agent/ })).toBeNull();

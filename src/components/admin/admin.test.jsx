@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import AddUserDialog from '@/components/admin/AddUserDialog';
@@ -6,7 +6,7 @@ import UsersTable from '@/components/admin/UsersTable';
 import RequirePermission from '@/components/auth/RequirePermission';
 import Can from '@/components/auth/Can';
 import AuthGate from '@/components/auth/AuthGate';
-import { Sidebar } from '@/components/layout/Sidebar';
+import { WorkspaceHeader } from '@/components/layout/WorkspaceHeader';
 import { WIDGETS, allowedWidgets } from '@/components/dashboard/widgetRegistry';
 import { PERMISSIONS, hasPermission } from '@/lib/rbac';
 import * as api from '@/lib/api';
@@ -209,9 +209,10 @@ describe('Route guard and <Can>', () => {
   });
 });
 
-describe('Admin items live in Settings, not the sidebar', () => {
+describe('Admin items live in Settings, not the header', () => {
   test.each(['super_admin', 'tenant_admin', 'manager', 'rep'])('%s has no Users/Teams/Tenants entry', (role) => {
-    renderWithAuth(<Sidebar />, { user: USERS[role], path: '/dashboard' });
+    renderWithAuth(<WorkspaceHeader />, { user: USERS[role], path: '/dashboard' });
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
     expect(['tenants', 'users', 'teams'].filter((item) => screen.queryByTestId(`nav-${item}`))).toEqual([]);
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
   });
@@ -219,7 +220,7 @@ describe('Admin items live in Settings, not the sidebar', () => {
 
 describe('Dashboard is a single entry at the top of the nav', () => {
   test.each(['super_admin', 'tenant_admin', 'manager', 'rep'])('%s has no second Dashboard under Voice Agent', (role) => {
-    const { container } = renderWithAuth(<Sidebar />, { user: USERS[role], path: '/voice_agent' });
+    const { container } = renderWithAuth(<WorkspaceHeader />, { user: USERS[role], path: '/voice_agent' });
     expect(container.querySelector('a[href="/voice_agent?tab=dashboard"]')).toBeNull();
     expect(container.querySelectorAll('a[href="/dashboard"]')).toHaveLength(1);
   });
@@ -228,7 +229,8 @@ describe('Dashboard is a single entry at the top of the nav', () => {
 describe('Voice Agent nav hides what a Sales Rep is refused', () => {
   const VOICE_TABS = ['builder', 'logs', 'create', 'kb', 'csv', 'single', 'requests'];
   const visibleTabs = (role) => {
-    const { container } = renderWithAuth(<Sidebar />, { user: USERS[role], path: '/voice_agent' });
+    const { container } = renderWithAuth(<WorkspaceHeader />, { user: USERS[role], path: '/voice_agent' });
+    fireEvent.click(screen.getByRole('button', { name: 'Voice Agent' }));
     return VOICE_TABS.filter((tab) => container.querySelector(`a[href="/voice_agent?tab=${tab}"]`));
   };
 
@@ -251,7 +253,8 @@ describe('Voice Agent nav hides what a Sales Rep is refused', () => {
   });
 
   test('Voice Campaigns, a route of its own, is still there for a Sales Rep', () => {
-    const { container } = renderWithAuth(<Sidebar />, { user: USERS.rep, path: '/voice_agent' });
+    const { container } = renderWithAuth(<WorkspaceHeader />, { user: USERS.rep, path: '/voice_agent' });
+    fireEvent.click(screen.getByRole('button', { name: 'Voice Agent' }));
     expect(container.querySelector('a[href="/voice-campaigns"]')).not.toBeNull();
   });
 });
