@@ -60,8 +60,6 @@ export const AGENTS = [
     shortName: 'SDR',
     category: 'sales',
     icon: MessageSquare,
-    // Built in the backend but not offered yet: the public catalog shows it as Coming soon.
-    comingSoon: true,
     summary: 'Qualifies inbound interest, syncs to your CRM, and books demos off a live calendar.',
     startingPrice: 299,
     primaryUsers: 'Businesses receiving sales calls',

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ArrowRight, Bot, Check, Loader2, Lock, ShoppingCart, Sparkles } from 'lucide-react';
+import {
+  AlertTriangle, ArrowRight, Bot, Check, Clock, Loader2, Lock, Megaphone, Mic, PhoneIncoming, ShoppingCart, Sparkles,
+} from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { errorText } from '@/components/admin/userBits';
@@ -141,13 +143,13 @@ function LegacyCard({ agent, locked = false, user }) {
 }
 
 const SETUP_HINTS = {
-  sdr_outbound: 'Setup takes about 10 minutes · 8 steps',
-  sdr_inbound: 'Setup takes about 5 minutes after Outbound',
+  sdr_outbound: 'About 10 min to set up · 8 steps',
+  sdr_inbound: 'About 5 min to set up after Outbound',
 };
 const STATE_TONES = { not_set_up: 'warn', draft: 'warn', active: 'good', not_in_plan: 'neutral' };
 
 /** One agent type with its configuration state (agent instances). */
-function AgentTypeCard({ agentType, name, description, instance, payload, languages, user, primary, phoneNumbers = [] }) {
+function AgentTypeCard({ agentType, name, description, instance, payload, languages, user, primary, phoneNumbers = [], campaigns = [] }) {
   const state = instanceState(instance);
   const summary = state === INSTANCE_STATES.ACTIVE ? activeSummary(instance, payload) : null;
   const canConfigure = agentInstancesAvailable(user);
@@ -162,12 +164,12 @@ function AgentTypeCard({ agentType, name, description, instance, payload, langua
 
   if (summary) {
     const voice = payload?.voice?.voice_id;
+    const gender = payload?.persona?.gender;
+    const voiceLabel = gender || voice ? `${voice || 'Default'}${gender ? ` (${gender})` : ''}` : null;
     return (
       <article onClick={open.onClick} className={cardClass} data-featured="true" data-testid={`agent-card-${agentType}`}>
         <div className="relative flex items-start gap-4">
-          <span aria-hidden="true" className="nvw-agent-icon h-14 w-14 shrink-0 text-lg font-bold">
-            {(summary.persona || name).charAt(0).toUpperCase()}
-          </span>
+          <AgentIcon agentKey={agentType} />
           <div className="min-w-0 flex-1 pt-1">
             <h2 className="text-[1.2rem] font-bold tracking-[-0.02em]">{name}</h2>
             <p className="truncate text-sm text-muted-foreground">
@@ -176,11 +178,14 @@ function AgentTypeCard({ agentType, name, description, instance, payload, langua
           </div>
           {badge}
         </div>
-        <p className="text-sm text-muted-foreground">
-          Last edited {summary.editedAt ? formatDateTime(summary.editedAt, displayTimeZone(user)) : '—'}
-          {payload?.persona?.gender || voice ? ` · Voice: ${voice || 'default'}${payload?.persona?.gender ? ` (${payload.persona.gender})` : ''}` : ''}
-        </p>
-        {agentType === 'sdr_inbound' && <InboundNumberStatus phoneNumbers={phoneNumbers} />}
+        <ul className="relative space-y-2.5 text-sm" data-testid={`agent-status-${agentType}`}>
+          {agentType === 'sdr_inbound'
+            ? <InboundNumberRow phoneNumbers={phoneNumbers} />
+            : <CampaignsRow campaigns={campaigns} />}
+          <StatusRow icon={Mic} label="Voice" value={voiceLabel || 'Default'} capitalize />
+          <StatusRow icon={Clock} label="Last edited"
+            value={summary.editedAt ? formatDateTime(summary.editedAt, displayTimeZone(user)) : '—'} />
+        </ul>
         {/* Open: the agent's workspace (Overview), styled as the other agents' Open; Edit configuration: its
             Configuration tab. New campaign lives in Outbound SDR's Campaigns tab. */}
         <div className="relative mt-auto flex flex-wrap gap-2 border-t border-border pt-4">
@@ -195,28 +200,89 @@ function AgentTypeCard({ agentType, name, description, instance, payload, langua
     );
   }
 
+  // Not set up / draft: laid out as the other cards (icon + name + one line, description, three check rows,
+  // the action under a divider), so the grid reads as one set.
+  const nvip = getAgentByBackendKey(agentType);
   return (
     <article onClick={open.onClick} className={cardClass} data-featured={featured} data-testid={`agent-card-${agentType}`}>
-      <div className="relative flex items-start justify-between gap-2">
+      <div className="relative flex items-start gap-4">
         <AgentIcon agentKey={agentType} />
+        <div className="min-w-0 flex-1 pt-1">
+          <h2 className="text-[1.2rem] font-bold tracking-[-0.02em]">{name}</h2>
+          {SETUP_HINTS[agentType] && (
+            <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span className="truncate">{SETUP_HINTS[agentType]}</span>
+            </p>
+          )}
+        </div>
         {badge}
       </div>
-      <h2 className="text-[1.2rem] font-bold tracking-[-0.02em]">{name}</h2>
-      <p className="flex-1 text-sm leading-relaxed text-muted-foreground">{description}</p>
-      {SETUP_HINTS[agentType] && <p className="text-sm text-muted-foreground">{SETUP_HINTS[agentType]}</p>}
-      {agentType === 'sdr_inbound' && <InboundNumberStatus phoneNumbers={phoneNumbers} />}
-      {canConfigure ? <Button asChild variant={primary ? 'default' : 'outline'} className="w-full">
-        <Link to={workspacePath(agentType, 'configuration')}>{state === INSTANCE_STATES.DRAFT ? 'Continue setup' : 'Set up agent'}</Link>
-      </Button> : <p className="text-sm text-muted-foreground">Your Tenant Admin or Manager manages agent setup.</p>}
+      <p className="relative text-sm leading-relaxed text-muted-foreground">{description}</p>
+      {agentType === 'sdr_inbound' && !phoneNumbers.some((number) => number.inbound_mode === 'shared') ? (
+        <ul className="relative text-sm"><InboundNumberRow phoneNumbers={phoneNumbers} /></ul>
+      ) : null}
+      <ToolList tools={nvip?.tools} />
+      <div className="relative mt-auto flex items-center justify-between gap-3 border-t border-border pt-4">
+        {canConfigure ? (
+          <Button asChild variant={primary ? 'default' : 'outline'} className="group/btn px-5">
+            <Link to={workspacePath(agentType, 'configuration')}>
+              {state === INSTANCE_STATES.DRAFT ? 'Continue setup' : 'Set up agent'}
+              <ArrowRight className="transition-transform duration-200 group-hover/btn:translate-x-0.5" aria-hidden="true" />
+            </Link>
+          </Button>
+        ) : <span className="text-xs text-muted-foreground">Your Tenant Admin or Manager manages agent setup.</span>}
+        {nvip?.slug && (
+          <Link to={`/marketplace/${nvip.slug}`} className="nvw-link text-sm">
+            Details<span className="sr-only"> about {name}</span>
+          </Link>
+        )}
+      </div>
     </article>
   );
 }
 
-function InboundNumberStatus({ phoneNumbers }) {
-  const numbers = phoneNumbers.filter((number) => number.inbound_mode === 'shared');
-  return numbers.length ? <p className="text-sm text-muted-foreground">Answers: {numbers.map((number) => number.phone_number || number.label || 'number not synced yet').join(', ')}</p>
-    : <p className="text-sm text-muted-foreground">Ask your platform admin to connect a number.</p>;
+/** One line of a set-up agent's live status: an icon, a label and its value (`warn`: something to fix). */
+function StatusRow({ icon: Icon, label, value, warn = false, capitalize = false }) {
+  return (
+    <li className="flex items-center gap-2.5">
+      <span aria-hidden="true" className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-full',
+        warn ? 'bg-amber-500/15 text-amber-500' : 'bg-primary/10 text-[var(--nvw-orange-text)]')}>
+        <Icon className="h-3.5 w-3.5" />
+      </span>
+      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span className={cn('min-w-0 truncate text-right font-medium ml-auto', capitalize && 'capitalize',
+        warn ? 'text-amber-500' : 'text-foreground/90')} title={typeof value === 'string' ? value : undefined}>
+        {value}
+      </span>
+    </li>
+  );
 }
+
+/** Outbound SDR's campaigns: how many run, are scheduled, or were paused by the system (needs attention). */
+function CampaignsRow({ campaigns }) {
+  const count = (status) => campaigns.filter((c) => c.status === status).length;
+  const blocked = campaigns.filter((c) => c.status === 'paused' && c.paused_by_kind !== 'user').length;
+  const parts = [
+    count('processing') && `${count('processing')} running`,
+    count('scheduled') && `${count('scheduled')} scheduled`,
+    count('paused') - blocked > 0 && `${count('paused') - blocked} paused`,
+  ].filter(Boolean);
+  if (blocked) {
+    return <StatusRow icon={AlertTriangle} label="Campaigns" warn
+      value={`${blocked} blocked${parts.length ? ` · ${parts.join(' · ')}` : ''}`} />;
+  }
+  return <StatusRow icon={Megaphone} label="Campaigns" value={parts.length ? parts.join(' · ') : 'None running'} />;
+}
+
+/** Inbound SDR's number: the one it answers, or a warning that none is connected. */
+function InboundNumberRow({ phoneNumbers }) {
+  const numbers = phoneNumbers.filter((number) => number.inbound_mode === 'shared');
+  if (!numbers.length) return <StatusRow icon={AlertTriangle} label="Number" value="Not connected yet" warn />;
+  return <StatusRow icon={PhoneIncoming} label="Answers"
+    value={numbers.map((number) => number.phone_number || number.label || 'not synced yet').join(', ')} />;
+}
+
 
 /**
  * An NVIP catalog agent with no backend agent type yet (none today): shown so the workspace lists the
@@ -371,7 +437,7 @@ export default function AgentsPage() {
         list.push(
           <AgentTypeCard key={entry.id} agentType={type} name={agentTypeLabel(type)} primary={type === 'sdr_outbound'}
             description={TYPE_DESCRIPTIONS[type] || entry.description}
-            instance={instances.byType[type]} payload={instances.payloads[type]} languages={languages} user={user} phoneNumbers={phoneNumbers || []} />,
+            instance={instances.byType[type]} payload={instances.payloads[type]} languages={languages} user={user} phoneNumbers={phoneNumbers || []} campaigns={campaigns} />,
         );
       }
     });
@@ -392,21 +458,13 @@ export default function AgentsPage() {
 
   return (
     <div className="ops max-w-6xl mx-auto space-y-8 pt-2" data-testid="agents-page">
-      {/* Page header, like Hiring's: the mark in a tinted tile, a large title, and the line on what the page is for.
-          data-keep-title keeps the title visible although the top bar also says "Agents". */}
-      <header className="flex items-center gap-4">
-        <span aria-hidden="true"
-          className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-[color:var(--ops-accent-ink)] [background:color-mix(in_srgb,var(--ops-accent)_14%,transparent)] [box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--ops-accent)_28%,transparent)] sm:h-14 sm:w-14">
-          <Bot className="h-6 w-6 sm:h-7 sm:w-7" />
-        </span>
-        <div className="min-w-0">
-          <h1 data-keep-title className="font-display text-[1.6rem] font-bold leading-tight tracking-[-0.02em] sm:text-[1.85rem]">
-            Agents
-          </h1>
-          <p className="mt-1 max-w-xl text-sm text-muted-foreground sm:text-[0.95rem]">
-            {useTypes ? 'Set an agent up once. Campaigns and phone numbers then use it.' : 'The AI agents available to your organisation.'}
-          </p>
-        </div>
+      {/* The header's active "Agents" tab already names the page: the title is for screen readers only, and the line on
+          what the page is for stays. */}
+      <header>
+        <h1 className="sr-only">Agents</h1>
+        <p className="max-w-xl text-sm text-muted-foreground sm:text-[0.95rem]">
+          {useTypes ? 'Set an agent up once. Campaigns and phone numbers then use it.' : 'The AI agents available to your organisation.'}
+        </p>
       </header>
       {useTypes && <h2 className="text-xl font-bold tracking-[-0.02em]">Your agents</h2>}
       {useTypes && !instances.failed && readiness.length > 0 && (
@@ -429,7 +487,7 @@ export default function AgentsPage() {
           No agents are available to your organisation yet. Ask your platform administrator to enable one.
         </Card>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{cards}</div>
+        <div className="grid auto-rows-fr gap-6 sm:grid-cols-2 lg:grid-cols-3">{cards}</div>
       )}
 
       {comingSoon.length > 0 && (
