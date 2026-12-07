@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarPlus } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { homePath } from '@/lib/rbac';
@@ -18,17 +18,22 @@ const canBookDemo = (user) => user?.role === 'tenant_admin';
 export default function BookDemoGate() {
   const { user, token, loading } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const signedIn = Boolean(user || token);
+  // A Pricing "Choose <tier>" button adds ?agent=&tier=: the sign-in page names that plan in its toast.
+  const agent = params.get('agent');
+  const tier = params.get('tier');
 
   useEffect(() => {
     if (loading) return;
     if (!signedIn) {
       rememberIntent(BOOK_DEMO);
-      navigate('/login?intent=demo', { replace: true });
+      const plan = agent && tier ? `&${new URLSearchParams({ agent, tier })}` : '';
+      navigate(`/login?intent=demo${plan}`, { replace: true });
     } else if (canBookDemo(user)) {
       navigate('/book-demo', { replace: true });
     }
-  }, [loading, signedIn, user, navigate]);
+  }, [loading, signedIn, user, navigate, agent, tier]);
 
   if (loading || !signedIn || !user || canBookDemo(user)) return null;
 

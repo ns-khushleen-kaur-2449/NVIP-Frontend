@@ -1,5 +1,5 @@
 // Public "Book a demo" buttons lead to /request-demo: booking needs an account, so signed-out visitors sign in first
-// and land on Book a Demo afterwards.
+// and then land on their home page (a Tenant Admin's is /agents).
 import { screen } from '@testing-library/react';
 import { Route, useLocation } from 'react-router-dom';
 import BookDemoGate from '@/pages/public/BookDemoGate';
@@ -25,6 +25,12 @@ test('a signed-out visitor is sent to sign in, remembering the demo', () => {
   expect(pendingIntent()).toBe(BOOK_DEMO);
 });
 
+test('a signed-out visitor from a Pricing tier keeps the chosen plan on the way to sign in', () => {
+  renderWithAuth(<Where />, { user: null, path: '/request-demo?agent=real-estate&tier=starter', routes: ROUTES });
+  expect(screen.getByTestId('where')).toHaveTextContent('/login?intent=demo&agent=real-estate&tier=starter');
+  expect(pendingIntent()).toBe(BOOK_DEMO);
+});
+
 test('a signed-in Tenant Admin goes straight to Book a Demo', () => {
   openGate(USERS.tenant_admin);
   expect(screen.getByTestId('where')).toHaveTextContent('/book-demo');
@@ -38,25 +44,16 @@ test.each(['manager', 'rep'])('a signed-in %s is told their admin books demos', 
 });
 
 describe('afterSignInPath', () => {
-  test('sends a Tenant Admin to Book a Demo while the intent is pending, and home once it is cleared', () => {
+  test('sends a Tenant Admin to the agents page even after a demo or plan click, and forgets the click', () => {
     rememberIntent(BOOK_DEMO);
-    expect(afterSignInPath(USERS.tenant_admin)).toBe('/book-demo');
-    clearIntent();
-    expect(afterSignInPath(USERS.tenant_admin)).not.toBe('/book-demo');
+    expect(afterSignInPath(USERS.tenant_admin)).toBe('/agents');
+    expect(pendingIntent()).toBeNull();
   });
 
-  test('ignores the intent for roles that cannot book a demo', () => {
+  test('sends every other role to its own home page', () => {
     rememberIntent(BOOK_DEMO);
     expect(afterSignInPath(USERS.super_admin)).toBe('/admin/overview');
-    rememberIntent(BOOK_DEMO);
-    expect(afterSignInPath(USERS.rep)).not.toBe('/book-demo');
-  });
-
-  test('a role that cannot book a demo drops the intent, so a later Tenant Admin sign-in goes home', () => {
-    rememberIntent(BOOK_DEMO);
-    afterSignInPath(USERS.super_admin);
     expect(pendingIntent()).toBeNull();
-    expect(afterSignInPath(USERS.tenant_admin)).not.toBe('/book-demo');
   });
 
   test('signInPath keeps a pending demo on links back to sign-in', () => {
@@ -68,7 +65,6 @@ describe('afterSignInPath', () => {
   test('an old intent expires', () => {
     sessionStorage.setItem('nvip_after_sign_in', JSON.stringify({ intent: BOOK_DEMO, at: Date.now() - 31 * 60 * 1000 }));
     expect(pendingIntent()).toBeNull();
-    expect(afterSignInPath(USERS.tenant_admin)).not.toBe('/book-demo');
   });
 
   test('only known destinations are remembered', () => {

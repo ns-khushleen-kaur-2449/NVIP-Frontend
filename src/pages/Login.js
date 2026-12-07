@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff, ArrowRight, Mail, LockKeyhole, Info, CalendarPlus } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, Mail, LockKeyhole, Info, CalendarCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/AuthContext';
 import AuthLayout, { Spinner, fieldClass, fieldIconClass, linkButton, primaryButton } from '@/components/auth/AuthLayout';
@@ -8,6 +8,7 @@ import useSignupAvailability from '@/hooks/useSignupAvailability';
 import { cn } from '@/lib/utils';
 import { afterSignInPath, BOOK_DEMO, clearIntent, pendingIntent } from '@/lib/afterSignIn';
 import { CONTACT_EMAIL } from '@/config/platform';
+import { AGENTS, TIERS } from '@/config/agents';
 import { CodeInput, codeError } from '@/components/auth/MfaParts';
 import { apiErrorCode, completionOutcome, signInErrorMessage } from '@/lib/signup';
 import { describeSupabaseError, holdAccessToken, signInWithPassword, supabaseConfigured } from '@/lib/supabaseAuth';
@@ -25,6 +26,27 @@ const writeRememberedEmail = (email) => {
     if (email) localStorage.setItem(REMEMBERED_EMAIL_KEY, email);
     else localStorage.removeItem(REMEMBERED_EMAIL_KEY);
   } catch { /* storage unavailable: nothing to remember */ }
+};
+
+/**
+ * The toast for a visitor sent here by a public "Book a demo" button, or by a Pricing "Choose <tier>" button
+ * (?agent=<slug>&tier=<id>). Only names from config/agents.js are shown, never text from the address.
+ */
+export function intentToast(agentSlug, tierId) {
+  const agent = agentSlug && AGENTS.find((a) => a.slug === agentSlug);
+  const tier = agent && tierId && (TIERS[agent.type] || []).find((t) => t.id === tierId);
+  if (tier) {
+    return { title: `Sign in to get ${tier.name}`, description: `${agent.name}. We'll call you to set it up.` };
+  }
+  return { title: 'Sign in to book your demo', description: 'We\'ll call you to pick a time.' };
+}
+
+// The intent toast: top centre, near the form, with larger type and high contrast in both themes.
+const INTENT_TOAST_STYLE = {
+  toast: '!gap-3 !rounded-2xl !border !border-[rgba(254,119,37,0.45)] !bg-white !px-4 !py-3.5 !text-[#141A33] !shadow-xl dark:!bg-[#15171E] dark:!text-[#F2F3F7]',
+  title: '!text-[0.95rem] !font-semibold !leading-snug',
+  description: '!mt-0.5 !text-[0.875rem] !leading-snug !text-[#535B70] dark:!text-[#C9CDD8]',
+  icon: '!text-[#E4580B] dark:!text-[#FF8A45]',
 };
 
 export default function LoginPage() {
@@ -51,6 +73,17 @@ export default function LoginPage() {
   // Declared before the redirect below, so it runs first.
   useEffect(() => { if (!viaDemo) clearIntent(); }, [viaDemo]);
   useEffect(() => { if (user || token) navigate(afterSignInPath(user), { replace: true }); }, [user, token, navigate]);
+  // Say why they are signing in. The fixed id keeps it to one toast (StrictMode runs effects twice).
+  const planAgent = params.get('agent');
+  const planTier = params.get('tier');
+  useEffect(() => {
+    if (!forDemo) return;
+    const { title, description } = intentToast(planAgent, planTier);
+    toast.message(title, {
+      id: 'login-intent', description, duration: 6000, position: 'top-center',
+      icon: <CalendarCheck className="h-5 w-5" aria-hidden="true" />, classNames: INTENT_TOAST_STYLE,
+    });
+  }, [forDemo, planAgent, planTier]);
 
   /**
    * A company that signed itself up (/register) has its password in Supabase, not in NVIP, so the NVIP password
@@ -159,18 +192,8 @@ export default function LoginPage() {
           </div>
         </form>
       ) : (<>
-      {forDemo ? (<>
-        <h1 className="text-[1.65rem] font-semibold leading-tight tracking-[-0.03em] sm:text-[1.8rem]">Sign in to book your demo</h1>
-        <p className="mt-1.5 text-[0.95rem] text-[var(--l-muted)]">Demos are booked from your NVIP workspace.</p>
-        <div className="mt-5 flex items-start gap-3 rounded-xl border border-[var(--l-field-line)] px-4 py-3 text-sm text-[var(--l-muted)]"
-          data-testid="login-demo-note">
-          <CalendarPlus className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[var(--l-orange-text)]" aria-hidden="true" />
-          <span>Once you're in, NVIP's AI receptionist calls you to pick a demo agent and a time that suits you.</span>
-        </div>
-      </>) : (<>
-        <h1 className="text-[1.65rem] font-semibold leading-tight tracking-[-0.03em] sm:text-[1.8rem]">Welcome back</h1>
-        <p className="mt-1.5 text-[0.95rem] text-[var(--l-muted)]">Sign in to your NVIP workspace.</p>
-      </>)}
+      <h1 className="text-[1.65rem] font-semibold leading-tight tracking-[-0.03em] sm:text-[1.8rem]">Welcome back</h1>
+      <p className="mt-1.5 text-[0.95rem] text-[var(--l-muted)]">Sign in to your NVIP workspace.</p>
 
       <form onSubmit={handleSubmit} className="mt-8 space-y-5">
         <div className="space-y-2">
@@ -238,7 +261,7 @@ export default function LoginPage() {
         {signup.status === 'open' ? (
           <Link to="/register" className="font-semibold text-[var(--l-link)] underline-offset-4 transition-colors hover:underline"
             data-testid="login-signup-link">
-            {forDemo ? 'Create an account to book a demo' : 'Create an account'}
+            Create an account
           </Link>
         ) : (
           // Booking a demo needs an account, so with sign-up closed a new visitor contacts the team instead.

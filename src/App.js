@@ -184,8 +184,8 @@ export function AppShell() {
       <Route path="/agents/:agentType" element={<RequirePermission perm={PERMISSIONS.AGENTS_VIEW}><AgentConfigPage /></RequirePermission>} />
       <Route path="/settings" element={<SettingsPage />} />
       <Route path="/settings/calendar" element={<SettingsPage />} />
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/" element={<Navigate to={homePath(user)} replace />} />
+      <Route path="*" element={<Navigate to={homePath(user)} replace />} />
     </Routes>
   );
 

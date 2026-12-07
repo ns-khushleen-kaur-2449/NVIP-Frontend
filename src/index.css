@@ -1203,6 +1203,25 @@ html:has(.nv-public[data-nv-theme='dark']) { scrollbar-color: #2E3240 #0B0C11; }
   box-shadow: inset 0 0 0 1px rgba(254, 119, 37, 0.18);
 }
 .nvw-link { color: var(--nvw-orange-ink); font-weight: 600; }
+
+/* Agents page welcome panel: a soft orange light in the top-right corner over the card colour. */
+.nvw-agents-hero {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, #FE7725 9%, transparent) 0%, transparent 55%),
+    hsl(var(--card));
+  box-shadow: var(--nvw-shadow-card);
+}
+.nvw-agents-hero-glow {
+  position: absolute;
+  top: -40%;
+  right: -10%;
+  width: 55%;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgba(254, 119, 37, 0.22), transparent 70%);
+  filter: blur(10px);
+  pointer-events: none;
+}
 .nvw-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) {

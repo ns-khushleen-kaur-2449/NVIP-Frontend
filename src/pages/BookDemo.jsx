@@ -11,6 +11,7 @@ import { errorMessage } from '@/hooks/useApiAction';
 import ConfirmDialog from '@/components/ops/ConfirmDialog';
 import OpsButton from '@/components/ops/OpsButton';
 import StatusBadge from '@/components/ops/StatusBadge';
+import BackLink from '@/components/shared/BackLink';
 import { EmptyState, ErrorState, ScrollTable, SkeletonRows } from '@/components/ops/States';
 import {
   ACTIVE_BOOKING_STATUSES, CONSENT_TEXT, CONSENT_TEXT_VERSION, NOTIFICATION_KIND, OPEN_REQUEST_STATUSES,
@@ -395,6 +396,7 @@ export default function BookDemo() {
   return <>
     <main className="ops mx-auto max-w-[1280px] space-y-6 p-4 sm:p-6">
       <header>
+        <BackLink className="mb-3" />
         <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight">
           <CalendarPlus className="h-7 w-7 text-[var(--ops-accent)]" /> Book a Demo
         </h1>

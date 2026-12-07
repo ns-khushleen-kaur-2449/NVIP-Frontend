@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import {
-  LayoutDashboard, Users, PhoneCall, Inbox as InboxIcon, CalendarClock, Package, Layers, Phone, Mic, UploadCloud,
+  Users, PhoneCall, Inbox as InboxIcon, CalendarClock, Package, Layers, Phone, Mic, UploadCloud,
   Megaphone, ClipboardCheck, Bot, ChevronDown, ChevronRight, Settings, LogOut, GitCompareArrows, Crown, BarChart3,
   CalendarPlus, Menu, X, Sun, Moon,
 } from 'lucide-react';
@@ -14,15 +14,12 @@ import BrandLockup from '@/components/shared/BrandLockup';
 import NotificationBell from '@/components/ops/NotificationBell';
 import {
   canManageBilling, canViewAssistants, canViewOperations, featureEnabled, featureOn, hasPermission,
-  isSharedMode, PERMISSIONS, voiceTabEnabled,
+  homePath, isSharedMode, PERMISSIONS, voiceTabEnabled,
 } from '@/lib/rbac';
 
-// Primary destinations: tabs on the left of the header.
-const APP_NAV = [
-  { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  // Shown only with agents.view, the permission the /agents route requires; otherwise the link leads to the 403 page.
-  { path: '/agents', label: 'Agents', icon: Bot, requires: (user) => hasPermission(user, PERMISSIONS.AGENTS_VIEW) },
-];
+// The Agents page is the workspace's home: reached from the brand mark and the account menu, not from header tabs.
+// Shown only with agents.view, the permission the /agents route requires; otherwise the link leads to the 403 page.
+const canViewAgents = (user) => hasPermission(user, PERMISSIONS.AGENTS_VIEW);
 
 // LEGACY MODE only: Voice Agent's views, reached as /voice_agent?tab=<id> (or their own route when they carry `path`).
 const VOICE_TABS = [
@@ -154,13 +151,26 @@ function NavGroup({ label, icon: Icon, items, active }) {
   );
 }
 
-/** Avatar chip on the right; opens the account menu (profile, plan, Settings, theme, Logout). */
+/** Light/dark switch beside the notification bell, styled like it. Shows where a click takes you: sun in dark, moon in light. */
+function ThemeButton() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDark = resolvedTheme !== 'light';
+  const label = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+  return (
+    <button type="button" onClick={() => setTheme(isDark ? 'light' : 'dark')} aria-label={label} title={label}
+      data-testid="theme-toggle"
+      className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card transition-colors hover:bg-[hsl(var(--surface-2))] focus-visible:outline focus-visible:outline-2">
+      {isDark ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
+    </button>
+  );
+}
+
+/** Avatar chip on the right; opens the account menu (profile, plan, Settings, Logout). */
 function AccountMenu({ user, logout }) {
   const panel = usePanel();
   const { billingAdmin, plan } = usePlan(user);
-  const { resolvedTheme, setTheme } = useTheme();
-  const isDark = resolvedTheme !== 'light';
-  const topPlan = plan?.key === 'pro_plus';
+  // Pricing is per agent: 'paid' once any agent is bought (its name then lists them), else 'free'.
+  const paid = Boolean(plan?.key) && plan.key !== 'free';
   const name = displayName(user);
   const role = ROLE_LABELS[user?.role];
 
@@ -208,7 +218,9 @@ function AccountMenu({ user, logout }) {
             <div className="nvw-menu-card mx-1 mb-1.5 rounded-xl p-2.5">
               {plan && (
                 <p data-testid="current-plan" className="px-1 pb-2 text-xs text-[var(--nvw-side-muted)]">
-                  You are on the <span className="font-semibold text-[var(--nvw-orange-text)]">{plan.name}</span> plan
+                  {paid ? 'Your plans: ' : 'You are on the '}
+                  <span className="font-semibold text-[var(--nvw-orange-text)]">{plan.name}</span>
+                  {!paid && ' plan'}
                 </p>
               )}
               <NavLink
@@ -216,31 +228,24 @@ function AccountMenu({ user, logout }) {
                 className="nvw-upgrade group flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors"
               >
                 <Crown className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:-rotate-12 group-hover:scale-110" aria-hidden />
-                <span className="flex-1">{topPlan ? 'Manage Plan' : 'Upgrade Plan'}</span>
+                <span className="flex-1">{paid ? 'Manage Plan' : 'Upgrade Plan'}</span>
                 <ChevronRight className="h-4 w-4 shrink-0 opacity-60 transition-transform group-hover:translate-x-0.5" aria-hidden />
               </NavLink>
             </div>
           )}
 
           <div className="nvw-menu-sep border-t pt-1.5">
+            {canViewAgents(user) && (
+              <NavLink to="/agents" end className={menuItemClass}>
+                <Bot className="nvw-icon h-4 w-4 shrink-0" aria-hidden />
+                My agents
+              </NavLink>
+            )}
             {/* Users, Teams and Tenants open from Settings → General → Administration (lib/adminNav.js). */}
             <NavLink to="/settings" className={menuItemClass}>
               <Settings className="nvw-icon h-4 w-4 shrink-0" aria-hidden />
               Settings
             </NavLink>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isDark}
-              onClick={() => setTheme(isDark ? 'light' : 'dark')}
-              className={menuItemClass}
-            >
-              {isDark ? <Moon className="nvw-icon h-4 w-4 shrink-0" aria-hidden /> : <Sun className="nvw-icon h-4 w-4 shrink-0" aria-hidden />}
-              <span className="flex-1">Dark mode</span>
-              <span aria-hidden="true" className={cn('nvw-switch relative h-5 w-9 shrink-0 rounded-full transition-colors', isDark && 'is-on')}>
-                <span className={cn('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform', isDark ? 'translate-x-[1.1rem]' : 'translate-x-0.5')} />
-              </span>
-            </button>
           </div>
 
           <div className="nvw-menu-sep mt-1.5 border-t pt-1.5">
@@ -267,7 +272,6 @@ export function WorkspaceHeader() {
   const { pathname } = location;
 
   const primary = [
-    ...APP_NAV,
     // NEW MODE: while shared assistants are off, calls still use the Assistant builder's configuration.
     ...(agentInstancesMode
       ? [{ path: '/voice_agent?tab=create', label: 'Assistant builder', icon: Mic,
@@ -292,20 +296,23 @@ export function WorkspaceHeader() {
 
   // Book a Demo: only the Tenant Admin may ask for one (the backend refuses every other role). A button of its own under
   // the account chip, not an item inside its menu; not shown on the Book a Demo page itself.
+  const hasNav = primary.length + voice.length + pipeline.length > 0;
+
   const showBookDemo = user?.role === 'tenant_admin' && !pathActive(pathname, '/book-demo');
 
   return (
     <>
     <header className="nvw-header sticky top-0 z-40" data-testid="workspace-header">
       <div className="nvw-header-row flex h-16 items-center gap-3">
-        {/* The logo is only a brand mark: it does not navigate anywhere. */}
-        <div role="img" aria-label="NVIP by Netsmartz" className="flex shrink-0 items-center text-[var(--nvw-side-ink)]">
+        {/* With no header tabs, the brand mark is the way home (the Agents page). */}
+        <Link to={homePath(user)} aria-label="NVIP by Netsmartz — your agents"
+          className="flex shrink-0 items-center rounded-lg text-[var(--nvw-side-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--nv-orange)] focus-visible:ring-offset-2">
           <BrandLockup size="sm" />
-        </div>
+        </Link>
 
-        <span aria-hidden="true" className="nvw-header-sep mx-2 hidden h-6 w-px md:block" />
+        {hasNav && <span aria-hidden="true" className="nvw-header-sep mx-2 hidden h-6 w-px md:block" />}
 
-        <nav aria-label="Workspace" className="hidden min-w-0 items-center gap-1 md:flex">
+        {hasNav && <nav aria-label="Workspace" className="hidden min-w-0 items-center gap-1 md:flex">
           {primary.map((item) => (
             <Link key={item.path} to={item.to} data-active={item.active ? 'true' : undefined} aria-current={item.active ? 'page' : undefined} className={tabClass}>
               <item.icon className="nvw-icon h-4 w-4 shrink-0" aria-hidden />
@@ -318,12 +325,13 @@ export function WorkspaceHeader() {
           {pipeline.length > 0 && (
             <NavGroup label="Pipeline" icon={Layers} items={pipeline} active={pipeline.some((t) => t.active)} />
           )}
-        </nav>
+        </nav>}
 
         <div className="ml-auto flex shrink-0 items-center gap-2">
+          <ThemeButton />
           <NotificationBell />
           <AccountMenu user={user} logout={logout} />
-          <div ref={mobile.rootRef} className="md:hidden">
+          {hasNav && <div ref={mobile.rootRef} className="md:hidden">
             <button
               ref={mobile.triggerRef}
               type="button"
@@ -355,7 +363,7 @@ export function WorkspaceHeader() {
                 ))}
               </nav>
             )}
-          </div>
+          </div>}
         </div>
       </div>
     </header>

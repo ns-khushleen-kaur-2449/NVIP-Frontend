@@ -11,16 +11,21 @@ const openAccountMenu = () => fireEvent.click(screen.getByRole('button', { name:
 
 beforeEach(() => {
   jest.resetAllMocks();
-  api.getBillingSubscription.mockResolvedValue(subscription('plus', 'Plus'));
+  api.getBillingSubscription.mockResolvedValue(subscription('free', 'Free'));
 });
 
-it('has Dashboard and Agents as tabs in the header, and no sidebar', () => {
-  renderWithAuth(<WorkspaceHeader />, { user: USERS.tenant_admin, path: '/dashboard' });
-  const nav = screen.getByRole('navigation', { name: 'Workspace' });
-  const tabs = within(nav).getAllByRole('link').map((link) => link.textContent.trim());
-  expect(tabs.slice(0, 2)).toEqual(['Dashboard', 'Agents']);
-  expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
+it('has no header tabs or sidebar: the brand mark leads to the Agents page', () => {
+  renderWithAuth(<WorkspaceHeader />, { user: { ...USERS.tenant_admin, features: { agent_instances: true } }, path: '/agents' });
+  expect(screen.queryByRole('navigation', { name: 'Workspace' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /your agents/i })).toHaveAttribute('href', '/agents');
   expect(screen.queryByRole('button', { name: /sidebar/i })).not.toBeInTheDocument();
+});
+
+it('offers My agents in the account menu', () => {
+  renderWithAuth(<WorkspaceHeader />, { user: USERS.tenant_admin, path: '/settings' });
+  openAccountMenu();
+  expect(screen.getByRole('link', { name: 'My agents' })).toHaveAttribute('href', '/agents');
 });
 
 it('keeps Settings and the plan in the account menu, closed until opened, and Book a Demo outside it', async () => {
@@ -48,15 +53,15 @@ it('says which plan the organisation is on, above the upgrade link', async () =>
   renderWithAuth(<WorkspaceHeader />, { user: USERS.tenant_admin, path: '/dashboard' });
   openAccountMenu();
   const label = await screen.findByTestId('current-plan');
-  expect(label).toHaveTextContent('You are on the Plus plan');
+  expect(label).toHaveTextContent('You are on the Free plan');
   expect(label.nextElementSibling).toBe(screen.getByRole('link', { name: /Upgrade Plan/ }));
 });
 
-it('offers Manage Plan instead of Upgrade Plan on the top plan', async () => {
-  api.getBillingSubscription.mockResolvedValue(subscription('pro_plus', 'Pro+'));
+it('offers Manage Plan instead of Upgrade Plan once an agent is bought', async () => {
+  api.getBillingSubscription.mockResolvedValue(subscription('paid', 'HireSmartz Growth'));
   renderWithAuth(<WorkspaceHeader />, { user: USERS.tenant_admin, path: '/dashboard' });
   openAccountMenu();
-  expect(await screen.findByTestId('current-plan')).toHaveTextContent('You are on the Pro+ plan');
+  expect(await screen.findByTestId('current-plan')).toHaveTextContent('Your plans: HireSmartz Growth');
   expect(screen.getByRole('link', { name: /Manage Plan/ })).toHaveAttribute('href', '/billing');
   expect(screen.queryByRole('link', { name: /Upgrade Plan/ })).not.toBeInTheDocument();
 });
@@ -72,16 +77,17 @@ it('still shows Upgrade Plan when the plan cannot be loaded', async () => {
 it('updates the plan as soon as the Billing page reports a new one', async () => {
   renderWithAuth(<WorkspaceHeader />, { user: USERS.tenant_admin, path: '/billing' });
   openAccountMenu();
-  expect(await screen.findByTestId('current-plan')).toHaveTextContent('Plus');
-  act(() => { window.dispatchEvent(new CustomEvent(BILLING_CHANGED, { detail: { key: 'pro', name: 'Pro' } })); });
-  expect(screen.getByTestId('current-plan')).toHaveTextContent('You are on the Pro plan');
+  expect(await screen.findByTestId('current-plan')).toHaveTextContent('Free');
+  act(() => { window.dispatchEvent(new CustomEvent(BILLING_CHANGED, { detail: { key: 'paid', name: 'Outbound Lead Generation Starter' } })); });
+  expect(screen.getByTestId('current-plan')).toHaveTextContent('Your plans: Outbound Lead Generation Starter');
 });
 
-it('shared-only mode keeps Dashboard and Agents; what an agent uses lives in its workspace', () => {
+it('shared-only mode shows no Dashboard; Agents is in the account menu; what an agent uses lives in its workspace', () => {
   renderWithAuth(<WorkspaceHeader />, { user: { ...USERS.manager, features: { agent_instances: true } }, path: '/dashboard' });
   openAccountMenu();
   const names = screen.getAllByRole('link').map((link) => link.textContent.trim()).filter(Boolean);
-  expect(names).toEqual(expect.arrayContaining(['Dashboard', 'Agents', 'Settings']));
+  expect(names).toEqual(expect.arrayContaining(['My agents', 'Settings']));
+  expect(names).not.toContain('Dashboard');
   ['Campaigns', 'Prospects', 'Product catalog', 'Call logs', 'Single call', 'Inbox', 'Meetings', 'Operations']
     .forEach((moved) => expect(names).not.toContain(moved));
   expect(names).not.toContain('Assistant builder');
@@ -117,4 +123,13 @@ it.each(['super_admin', 'manager', 'rep'])('does not show Upgrade Plan, the plan
   expect(screen.queryByTestId('current-plan')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Logout/ })).toBeInTheDocument();
   expect(api.getBillingSubscription).not.toHaveBeenCalled();
+});
+
+it('switches light/dark from an icon beside the notifications, not from the account menu', () => {
+  renderWithAuth(<WorkspaceHeader />, { user: USERS.tenant_admin, path: '/agents' });
+  const toggle = screen.getByTestId('theme-toggle');
+  expect(toggle).toHaveAccessibleName(/Switch to (light|dark) mode/);
+  openAccountMenu();
+  expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  expect(screen.queryByText('Dark mode')).not.toBeInTheDocument();
 });

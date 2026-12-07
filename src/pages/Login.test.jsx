@@ -1,7 +1,10 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { Route } from 'react-router-dom';
 import { renderWithAuth } from '@/test/renderWithAuth';
-import LoginPage from './Login';
+import { toast } from 'sonner';
+import LoginPage, { intentToast } from './Login';
+
+jest.mock('sonner', () => ({ toast: Object.assign(jest.fn(), { success: jest.fn(), error: jest.fn(), message: jest.fn() }) }));
 
 // Decorative visuals (3D canvas, marketing cards) are not what this test is about.
 jest.mock('@/components/marketing/HeroWave3D', () => () => null);
@@ -168,20 +171,22 @@ describe('self-service sign-up', () => {
 });
 
 describe('coming from a public "Book a demo" button', () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => { sessionStorage.clear(); jest.clearAllMocks(); });
 
-  it('says why they are signing in, and a Tenant Admin lands on Book a Demo', async () => {
+  it('says why in a toast (the page keeps its usual welcome), and a Tenant Admin lands on the agents page', async () => {
     const { rememberIntent, BOOK_DEMO } = jest.requireActual('@/lib/afterSignIn');
     rememberIntent(BOOK_DEMO);
     const login = jest.fn().mockResolvedValue({ user: { id: 9, role: 'tenant_admin' } });
-    const routes = [<Route key="demo" path="/book-demo" element={<div>book-demo</div>} />];
+    const routes = [<Route key="demo" path="/book-demo" element={<div>book-demo</div>} />,
+      <Route key="agents" path="/agents" element={<div>agents-page</div>} />];
     renderWithAuth(<LoginPage />, { path: '/login?intent=demo', auth: { login }, routes });
-    expect(screen.getByRole('heading', { name: 'Sign in to book your demo' })).toBeInTheDocument();
-    expect(screen.getByTestId('login-demo-note')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
+    expect(toast.message).toHaveBeenCalledWith('Sign in to book your demo', expect.objectContaining({ id: 'login-intent' }));
     fireEvent.change(screen.getByTestId('login-email-input'), { target: { value: 'person@company.com' } });
     fireEvent.change(screen.getByTestId('login-password-input'), { target: { value: 'typed-by-the-person' } });
     fireEvent.click(screen.getByTestId('login-submit-btn'));
-    expect(await screen.findByText('book-demo')).toBeInTheDocument();
+    expect(await screen.findByText('agents-page')).toBeInTheDocument();
+    expect(screen.queryByText('book-demo')).not.toBeInTheDocument();
   });
 
   it('a plain sign-in (no ?intent=demo) forgets an earlier demo click and lands on the home page', async () => {
@@ -198,9 +203,22 @@ describe('coming from a public "Book a demo" button', () => {
     expect(screen.queryByText('book-demo')).not.toBeInTheDocument();
   });
 
-  it('shows the usual welcome without a pending demo, even with ?intent=demo in the address', () => {
+  it('names the plan chosen on Pricing in the toast', () => {
+    const { rememberIntent, BOOK_DEMO } = jest.requireActual('@/lib/afterSignIn');
+    rememberIntent(BOOK_DEMO);
+    renderWithAuth(<LoginPage />, { path: '/login?intent=demo&agent=inbound-voice-sdr&tier=growth' });
+    expect(toast.message).toHaveBeenCalledWith('Sign in to get Growth',
+      expect.objectContaining({ id: 'login-intent', description: "Inbound Voice SDR. We'll call you to set it up." }));
+  });
+
+  it('shows no toast without a pending demo, even with ?intent=demo in the address', () => {
     renderWithAuth(<LoginPage />, { path: '/login?intent=demo' });
     expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
-    expect(screen.queryByTestId('login-demo-note')).not.toBeInTheDocument();
+    expect(toast.message).not.toHaveBeenCalled();
+  });
+
+  it('never shows an unknown plan from the address, only the demo message', () => {
+    expect(intentToast('no-such-agent', 'growth').title).toBe('Sign in to book your demo');
+    expect(intentToast('inbound-voice-sdr', '<b>x</b>').title).toBe('Sign in to book your demo');
   });
 });
