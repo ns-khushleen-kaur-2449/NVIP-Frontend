@@ -62,9 +62,9 @@ export const mockDashboard = {
 };
 
 export const mockOrders = [
-  { id: 'ord_1042', agentType: AGENT_TYPES.HIRING, tier: 'Growth', status: 'active', billingSource: 'direct', placedAt: '2026-08-02', renewsAt: '2027-08-02', priceSnapshot: '$399 / mo' },
-  { id: 'ord_1057', agentType: AGENT_TYPES.SDR, tier: 'Starter', status: 'active', billingSource: 'pax8', placedAt: '2026-09-14', renewsAt: '2026-12-14', priceSnapshot: '$299 / mo' },
-  { id: 'ord_1081', agentType: AGENT_TYPES.OUTBOUND, tier: 'Starter', status: 'provisioning', billingSource: 'direct', placedAt: '2026-11-09', renewsAt: null, priceSnapshot: '$349 / mo' },
+  { id: 'ord_1042', agentType: AGENT_TYPES.HIRING, tier: 'Growth', status: 'active', billingSource: 'direct', placedAt: '2026-08-02', renewsAt: '2027-08-02', priceSnapshot: '$899 / mo' },
+  { id: 'ord_1057', agentType: AGENT_TYPES.SDR, tier: 'Starter', status: 'active', billingSource: 'pax8', placedAt: '2026-09-14', renewsAt: '2026-12-14', priceSnapshot: '$499 / mo' },
+  { id: 'ord_1081', agentType: AGENT_TYPES.OUTBOUND, tier: 'Starter', status: 'provisioning', billingSource: 'direct', placedAt: '2026-11-09', renewsAt: null, priceSnapshot: '$399 / mo' },
 ];
 
 export const mockUsage = {

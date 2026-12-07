@@ -1161,8 +1161,9 @@ export const getBillingInvoices = () => api.get('/api/v1/billing/invoices');
 export const createCheckoutSession = (plan, interval = 'month') => api.post('/api/v1/billing/checkout-session', { plan, interval });
 export const createPortalSession = () => api.post('/api/v1/billing/portal-session');
 export const changeBillingPlan = (plan, interval = 'month') => api.post('/api/v1/billing/change-plan', { plan, interval });
-export const cancelBillingSubscription = () => api.post('/api/v1/billing/cancel');
-export const resumeBillingSubscription = () => api.post('/api/v1/billing/resume');
+// Pricing is per agent: cancel / resume name the agent (billing key from config/agents.js) whose subscription to change.
+export const cancelBillingSubscription = (agent) => api.post('/api/v1/billing/cancel', { agent });
+export const resumeBillingSubscription = (agent) => api.post('/api/v1/billing/resume', { agent });
 
 export { authApi, reportApi, voiceApi, http, API_BASE };
 export default voiceApi;

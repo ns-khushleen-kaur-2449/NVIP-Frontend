@@ -1,34 +1,53 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { CreditCard } from 'lucide-react';
 import {
   cancelBillingSubscription, changeBillingPlan, createCheckoutSession, createPortalSession,
   getBillingPlans, getBillingSubscription, resumeBillingSubscription, syncBillingSubscription,
 } from '@/lib/api';
 import { errorMessage } from '@/hooks/useApiAction';
+import { cn } from '@/lib/utils';
 import ConfirmDialog from '@/components/ops/ConfirmDialog';
 import OpsButton from '@/components/ops/OpsButton';
 import { ErrorState, SkeletonRows } from '@/components/ops/States';
 import CurrentPlan from '@/components/billing/CurrentPlan';
-import CurrencyToggle from '@/components/billing/CurrencyToggle';
 import PlanCards from '@/components/billing/PlanCards';
+import BackLink from '@/components/shared/BackLink';
+import { AGENTS, getAgentByBillingKey } from '@/config/agents';
 import { BILLING_CHANGED, formatDate, redirectTo } from '@/components/billing/billingUi';
 
 // After Checkout the plan is switched on by Stripe's webhook, not by this page. Ask the backend until it has.
 const CONFIRM_EVERY_MS = 2500;
 const CONFIRM_ATTEMPTS = 12;
 
+// The agents sold through billing, in the pricing pages' order.
+const BILLED = AGENTS.filter((agent) => agent.billingKey);
+
+/** The agent a backend plan key belongs to ("hiring_growth" -> HireSmartz). */
+const agentOfPlan = (planKey) => BILLED.find((agent) => planKey?.startsWith(`${agent.billingKey}_`));
+const bought = (entry) => Boolean(entry?.plan);
+
+/**
+ * Billing & subscription. Pricing is per agent, exactly as on the public pricing page (config/agents.js TIERS): each
+ * agent has its own tab with Starter / Growth / Enterprise, and is bought, changed and cancelled on its own.
+ * `?agent=<billing key>` opens that agent's tab (the Agents page's Purchase button links here that way).
+ */
 export default function Billing() {
   const [params, setParams] = useSearchParams();
   const checkout = params.get('checkout');
   // Back from Stripe's upgrade page: the plan that was paid for.
   const upgradeTo = params.get('upgrade');
+  const [agentKey, setAgentKey] = useState(() => {
+    const asked = params.get('agent') || agentOfPlan(upgradeTo)?.billingKey;
+    return getAgentByBillingKey(asked) ? asked : null;
+  });
   const [plans, setPlans] = useState(null);
   const [subscription, setSubscription] = useState(null);
   const [configured, setConfigured] = useState(true);
   const [loadError, setLoadError] = useState(null);
-  const [billingInterval, setBillingInterval] = useState('month');
-  const [currency, setCurrency] = useState('usd');
+  // Plans are monthly only (as on the pricing page).
+  const billingInterval = 'month';
   const [busy, setBusy] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -40,7 +59,7 @@ export default function Billing() {
       setConfigured(planResponse.data.billing_configured !== false);
       setSubscription(subscriptionResponse.data);
       setLoadError(null);
-      // A webhook can be missed (e.g. `stripe listen` not running): re-read the plan from Stripe itself.
+      // A webhook can be missed (e.g. `stripe listen` not running): re-read the plans from Stripe itself.
       if (subscriptionResponse.data.has_billing_account) {
         syncBillingSubscription().then(({ data }) => setSubscription(data)).catch(() => {});
       }
@@ -51,7 +70,13 @@ export default function Billing() {
 
   useEffect(() => { load(); }, [load]);
 
-  // Tell the sidebar which plan the organisation is on now.
+  // No agent asked for: open the first one the organisation has bought, else the first one.
+  useEffect(() => {
+    if (agentKey || !subscription) return;
+    setAgentKey((BILLED.find((agent) => bought(subscription.agents?.[agent.billingKey])) || BILLED[0]).billingKey);
+  }, [agentKey, subscription]);
+
+  // Tell the sidebar which plans the organisation has now.
   const planKey = subscription?.plan;
   const planName = subscription?.plan_name;
   useEffect(() => {
@@ -60,14 +85,22 @@ export default function Billing() {
 
   // Back from Stripe Checkout or Stripe's upgrade page.
   useEffect(() => {
+    const keepAgent = (key) => setParams(key ? { agent: key } : {}, { replace: true });
+    const returnedFor = params.get('agent');
     if (checkout === 'cancelled') {
       setNotice({ tone: 'info', text: 'Checkout was cancelled. You have not been charged.' });
-      setParams({}, { replace: true });
+      keepAgent(returnedFor);
       return undefined;
     }
     let done = null;
-    if (checkout === 'success') done = (data) => data.plan !== 'free';
-    else if (upgradeTo) done = (data) => data.plan === upgradeTo;
+    let agent = null;
+    if (checkout === 'success' && getAgentByBillingKey(returnedFor)) {
+      agent = getAgentByBillingKey(returnedFor);
+      done = (data) => bought(data.agents?.[agent.billingKey]);
+    } else if (upgradeTo && agentOfPlan(upgradeTo)) {
+      agent = agentOfPlan(upgradeTo);
+      done = (data) => data.agents?.[agent.billingKey]?.plan === upgradeTo;
+    }
     if (!done) return undefined;
     let stopped = false;
     let timer;
@@ -80,8 +113,9 @@ export default function Billing() {
         if (stopped) return;
         setSubscription(data);
         if (done(data)) {
-          setNotice({ tone: 'good', text: `Payment confirmed. Your ${data.plan_name} plan is now active.` });
-          setParams({}, { replace: true });
+          const entry = data.agents[agent.billingKey];
+          setNotice({ tone: 'good', text: `Payment confirmed. Your ${agent.pricing.title} ${entry.plan_name} plan is now active.` });
+          keepAgent(agent.billingKey);
           return;
         }
       } catch {
@@ -90,15 +124,19 @@ export default function Billing() {
       attempts += 1;
       if (attempts >= CONFIRM_ATTEMPTS) {
         setNotice({ tone: 'warn', text: 'Your payment is still being confirmed. This usually takes a few seconds — refresh this page shortly. You have not been charged twice.' });
-        setParams({}, { replace: true });
+        keepAgent(agent.billingKey);
         return;
       }
       timer = setTimeout(poll, CONFIRM_EVERY_MS);
     };
     poll();
     return () => { stopped = true; clearTimeout(timer); };
+    // Runs once per return from Stripe; `params` is read for the agent only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkout, upgradeTo, setParams]);
 
+  const agent = getAgentByBillingKey(agentKey);
+  const agentSubscription = subscription?.agents?.[agentKey] || null;
   const fail = (error, fallback) => toast.error(errorMessage(error, fallback));
 
   const startCheckout = async (plan) => {
@@ -126,9 +164,9 @@ export default function Billing() {
   const resume = async () => {
     setBusy('resume');
     try {
-      const { data } = await resumeBillingSubscription();
+      const { data } = await resumeBillingSubscription(agentKey);
       setSubscription(data);
-      setNotice({ tone: 'good', text: `Your ${data.plan_name} subscription will renew as normal.` });
+      setNotice({ tone: 'good', text: `Your ${agent.pricing.title} subscription will renew as normal.` });
     } catch (error) {
       fail(error, 'The subscription could not be resumed.');
     } finally {
@@ -138,7 +176,6 @@ export default function Billing() {
 
   const choose = (plan, kind) => {
     if (kind === 'subscribe') startCheckout(plan);
-    else if (kind === 'cancel') setConfirm({ kind: 'cancel' }); // moving to Free is cancelling at the period end
     else setConfirm({ kind, plan });
   };
 
@@ -152,12 +189,13 @@ export default function Billing() {
         redirectTo(data.payment_url);
         return true;
       }
+      const name = `${agent.pricing.title} ${plan.name}`;
       if (data.result === 'scheduled') {
-        setNotice({ tone: 'info', text: `You will move to ${plan.name} on ${formatDate(data.effective_at)}. Until then you keep all your current features.` });
+        setNotice({ tone: 'info', text: `You will move to ${name} on ${formatDate(data.effective_at)}. Until then you keep all your current features.` });
       } else if (data.result === 'pending_payment') {
-        setNotice({ tone: 'warn', text: `Your ${plan.name} upgrade starts as soon as Stripe has taken the payment.`, href: data.payment_url, linkLabel: 'Complete payment' });
+        setNotice({ tone: 'warn', text: `Your ${name} upgrade starts as soon as Stripe has taken the payment.`, href: data.payment_url, linkLabel: 'Complete payment' });
       } else {
-        setNotice({ tone: 'good', text: `You are now on ${plan.name}. Stripe charges only the prorated difference for this period.` });
+        setNotice({ tone: 'good', text: `You are now on ${name}. Stripe charges only the prorated difference for this period.` });
       }
       return true;
     } catch (error) {
@@ -168,9 +206,10 @@ export default function Billing() {
 
   const applyCancel = async () => {
     try {
-      const { data } = await cancelBillingSubscription();
+      const { data } = await cancelBillingSubscription(agentKey);
       setSubscription(data);
-      setNotice({ tone: 'warn', text: `Your subscription is cancelled. ${data.plan_name} stays active until ${formatDate(data.current_period_end)}.` });
+      const entry = data.agents[agentKey];
+      setNotice({ tone: 'warn', text: `Your ${agent.pricing.title} subscription is cancelled. ${entry.plan_name} stays active until ${formatDate(entry.current_period_end)}.` });
       return true;
     } catch (error) {
       fail(error, 'The subscription could not be cancelled.');
@@ -178,33 +217,38 @@ export default function Billing() {
     }
   };
 
-  const hasYearly = Boolean(plans?.some((plan) => plan.intervals.includes('year')));
-  const pastDue = subscription && ['past_due', 'unpaid'].includes(subscription.status);
+  const pastDue = BILLED.filter((a) => ['past_due', 'unpaid'].includes(subscription?.agents?.[a.billingKey]?.status));
   const target = confirm?.plan;
 
   let confirmProps = null;
   if (confirm?.kind === 'upgrade') {
     confirmProps = {
-      title: `Upgrade to ${target.name}`, confirmLabel: 'Continue to payment', onConfirm: applyChange,
+      title: `Upgrade ${agent.pricing.title} to ${target.name}`, confirmLabel: 'Continue to payment', onConfirm: applyChange,
       description: `You will go to Stripe's secure payment page to review and pay the prorated difference for the rest of this billing period. You can change your card there. ${target.name} starts as soon as the payment succeeds.`,
     };
   } else if (confirm?.kind === 'downgrade') {
     confirmProps = {
-      title: `Downgrade to ${target.name}`, confirmLabel: `Downgrade to ${target.name}`, onConfirm: applyChange,
-      description: `You keep ${subscription.plan_name} until ${formatDate(subscription.current_period_end)}, then move to ${target.name} at your next billing date. Nothing is removed before then.`,
+      title: `Downgrade ${agent.pricing.title} to ${target.name}`, confirmLabel: `Downgrade to ${target.name}`, onConfirm: applyChange,
+      description: `You keep ${agentSubscription.plan_name} until ${formatDate(agentSubscription.current_period_end)}, then move to ${target.name} at your next billing date. Nothing is removed before then.`,
     };
   } else if (confirm?.kind === 'cancel') {
     confirmProps = {
-      title: 'Cancel subscription', confirmLabel: 'Cancel subscription', danger: true, onConfirm: applyCancel,
-      description: `${subscription.plan_name} stays active until ${formatDate(subscription.current_period_end)}. After that your organisation moves to the Free plan and you are not charged again.`,
+      title: `Cancel ${agent.pricing.title}`, confirmLabel: 'Cancel subscription', danger: true, onConfirm: applyCancel,
+      description: `${agentSubscription.plan_name} stays active until ${formatDate(agentSubscription.current_period_end)}. After that ${agent.pricing.title} is no longer included and you are not charged for it again.`,
     };
   }
 
   return <>
     <main className="ops space-y-6">
-      <header>
-        <h1 className="text-3xl font-semibold tracking-tight">Billing &amp; subscription</h1>
-        <p className="mt-1 max-w-xl text-sm text-muted-foreground">Choose a plan for your organisation, change it at any time, and manage your payment details.</p>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <BackLink className="mb-3" />
+          <h1 className="text-3xl font-semibold tracking-tight">Billing &amp; subscription</h1>
+          <p className="mt-1 max-w-xl text-sm text-muted-foreground">Each agent is bought on its own. Choose a plan per agent, change it at any time, and manage your payment details.</p>
+        </div>
+        {subscription?.has_billing_account && (
+          <OpsButton onClick={openPortal} busy={busy === 'portal'}><CreditCard className="h-4 w-4" aria-hidden="true" /> Manage payment details</OpsButton>
+        )}
       </header>
 
       {notice && (
@@ -214,9 +258,9 @@ export default function Billing() {
           {!notice.pending && <OpsButton variant="quiet" size="sm" onClick={() => setNotice(null)}>Dismiss</OpsButton>}
         </div>
       )}
-      {pastDue && (
+      {pastDue.length > 0 && (
         <div role="alert" className="ops-tone ops-tone-bad flex flex-wrap items-center gap-3 rounded-[14px] p-4 text-sm">
-          <p className="flex-1"><strong>Your last payment failed.</strong> Update your payment method so your plan is not interrupted.</p>
+          <p className="flex-1"><strong>Your last payment for {pastDue.map((a) => a.pricing.title).join(', ')} failed.</strong> Update your payment method so your plan is not interrupted.</p>
           <OpsButton variant="primary" size="sm" onClick={openPortal} busy={busy === 'portal'}>Update payment method</OpsButton>
         </div>
       )}
@@ -229,29 +273,38 @@ export default function Billing() {
       {loadError && <ErrorState title="Billing could not be loaded." message={loadError} onRetry={load} />}
       {!loadError && !subscription && <div aria-busy="true"><SkeletonRows rows={1} label="Loading your plan" /></div>}
 
-      {subscription && plans && <>
-        {subscription.plan !== 'free' && (
-          <CurrentPlan subscription={subscription} busy={busy} onPortal={openPortal} onResume={resume} onCancel={() => setConfirm({ kind: 'cancel' })} />
-        )}
+      {subscription && plans && agent && <>
+        <div role="tablist" aria-label="Agents" className="flex flex-wrap gap-2">
+          {BILLED.map((a) => {
+            const selected = a.billingKey === agentKey;
+            return (
+              <button key={a.billingKey} type="button" role="tab" aria-selected={selected} onClick={() => setAgentKey(a.billingKey)}
+                className={cn('inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors',
+                  selected ? 'border-transparent bg-[var(--ops-accent)] text-white' : 'border-border text-muted-foreground hover:text-foreground')}>
+                {a.pricing.tab}
+                {bought(subscription.agents?.[a.billingKey]) && (
+                  <span className={cn('h-1.5 w-1.5 rounded-full', selected ? 'bg-white' : 'bg-[var(--ops-good)]')} aria-label="(subscribed)" />
+                )}
+              </button>
+            );
+          })}
+        </div>
 
-        <section aria-label="Available plans" className="space-y-3">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="text-xl font-semibold tracking-tight">Available plans</h2>
-            <div className="flex flex-wrap items-center gap-3">
-              <CurrencyToggle value={currency} onChange={setCurrency} />
-              {hasYearly && (
-                <div role="group" aria-label="Billing interval" className="inline-flex rounded-lg border border-border p-0.5 text-sm">
-                  {[['month', 'Monthly'], ['year', 'Annual']].map(([value, label]) => (
-                    <button key={value} type="button" aria-pressed={billingInterval === value} onClick={() => setBillingInterval(value)}
-                      className={`rounded-md px-3 py-1 font-semibold transition-colors ${billingInterval === value ? 'bg-[var(--ops-accent)] text-white' : 'text-muted-foreground hover:text-foreground'}`}>
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
+        <section aria-label={`${agent.pricing.title} plans`} className="space-y-4">
+          <div>
+            <div className="max-w-3xl">
+              <h2 className="text-2xl font-semibold tracking-tight">{agent.pricing.title} — plans &amp; pricing</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{agent.pricing.description}</p>
             </div>
           </div>
-          <PlanCards plans={plans} subscription={subscription} interval={billingInterval} currency={currency} busyPlan={busy} onChoose={choose} />
+
+          {bought(agentSubscription) && (
+            <CurrentPlan agentName={agent.pricing.title} subscription={agentSubscription} busy={busy}
+              onResume={resume} onCancel={() => setConfirm({ kind: 'cancel' })} />
+          )}
+
+          <PlanCards agent={agent} plans={plans} subscription={agentSubscription} interval={billingInterval}
+            busyPlan={busy} onChoose={choose} />
         </section>
       </>}
     </main>
