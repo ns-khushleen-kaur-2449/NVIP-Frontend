@@ -618,9 +618,9 @@ export const summarizeCall = (id) => api.post(`/api/agents/call-summarize/${id}`
 
 // ── Voice Agent ──
 // ── Voice campaigns: one campaign API for selected leads and uploaded files ──
-// data: { name, description, notes, assistant_id, timezone, calling_window,
+// data: { name, description, notes, timezone, calling_window,
 //         calling_config, start: 'now'|'scheduled'|'draft', scheduled_at,
-//         prospect_ids | contacts, source_filename }
+//         prospect_ids | contacts, source_filename }. Calls use the shared Outbound SDR.
 export const createVoiceCampaign = (data) => api.post('/api/campaigns', data);
 // "What the agent will tell leads": the form's unsaved offer values (voice_campaigns/offer.py; nothing is saved).
 export const previewCampaignOffer = (data) => api.post('/api/campaigns/offer-preview', data);
@@ -666,7 +666,7 @@ export const getVoiceCampaign = (id) => api.get(`/api/campaigns/${id}`);
 export const getVoiceCampaignContacts = (id) => api.get(`/api/campaigns/${id}/contacts`);
 export const deleteVoiceCampaign = (id) => api.delete(`/api/campaigns/${id}`);
 // Name/description/notes any time; calling settings until it finishes;
-// assistant, timezone, scheduled_at and contacts only while draft or scheduled.
+// timezone, scheduled_at and contacts only while draft or scheduled.
 export const updateVoiceCampaign = (id, data) => api.patch(`/api/campaigns/${id}`, data);
 // One immediate outbound call (Single Call tab).  A number the contact rules hold back is a 409
 // { code, allowed_at, message }; allow_recent + reason calls it anyway (Tenant Admin / Manager only).

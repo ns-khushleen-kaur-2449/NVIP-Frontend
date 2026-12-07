@@ -223,7 +223,7 @@ export function AgentConfigEditor({ agentType, user, back = DEFAULT_BACK }) {
       setStale(null);
       setConflicts([]);
       setRebaseNote(null);
-      setPublishedNote(publishedModeMessage(user));
+      setPublishedNote(publishedModeMessage());
       toast.success(`Version ${current.version} published`);
       await load();
     } catch (e) {

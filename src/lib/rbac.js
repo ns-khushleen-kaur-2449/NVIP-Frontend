@@ -236,15 +236,13 @@ export function featureEnabled(actor, key) {
 
 // Off unless a Super Admin switched them on (backend core.features.OFF_BY_DEFAULT). /api/auth/me sends them resolved;
 // a missing key here means off, never on.
-export const OFF_BY_DEFAULT_FEATURES = Object.freeze(['agent_instances', 'shared_assistants', 'allow_platform_caller_id',
-  'all_tools']);
+export const OFF_BY_DEFAULT_FEATURES = Object.freeze(['agent_instances', 'allow_platform_caller_id', 'all_tools']);
 
 /**
- * The signed-in tenant is in shared-assistant mode: the one place the UI reads it, always from the session's
- * /api/auth/me `features` (the backend's core.features.is_shared_mode decides the value).
+ * Outbound calls always use the platform's shared agent; the retired tenant switch is ignored.
  */
-export function isSharedMode(actor) {
-  return featureOn(actor, 'shared_assistants');
+export function isSharedMode() {
+  return true;
 }
 
 /** For the off-by-default features: on only when /api/auth/me says `true`. */

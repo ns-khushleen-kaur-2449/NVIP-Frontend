@@ -29,7 +29,7 @@ const pickProspect = async (user) => {
   await user.selectOptions(screen.getByLabelText('Prospect'), 'p1');
 };
 
-test('shared assistants on: the shared Outbound SDR calls, no tenant assistant is sent', async () => {
+test('Outbound SDR places a call without a tenant assistant ID', async () => {
   const user = userEvent.setup();
   renderWithAuth(<SingleCallPage />, { user: { ...USERS.manager, ...SHARED } });
   await pickProspect(user);
@@ -37,28 +37,29 @@ test('shared assistants on: the shared Outbound SDR calls, no tenant assistant i
   await waitFor(() => expect(button).toBeEnabled());
   await user.click(button);
   await waitFor(() => expect(api.initiateSmartsdrCall).toHaveBeenCalledWith({
-    phone_number: '+15551234567', user_name: 'Alex Prospect', assistant_id: undefined, prospect_id: 'p1',
+    phone_number: '+15551234567', user_name: 'Alex Prospect', prospect_id: 'p1',
   }));
   expect(api.getAssistants).not.toHaveBeenCalled();
 });
 
-test('shared assistants on but Outbound SDR not published: the call waits for setup', async () => {
+test('Outbound SDR not published: the call waits for setup', async () => {
   api.getAgentInstance.mockResolvedValue({ data: { published_version: null } });
   renderWithAuth(<SingleCallPage />, { user: { ...USERS.tenant_admin, ...SHARED } });
   expect(await screen.findByRole('link', { name: 'Set up Outbound SDR' })).toHaveAttribute('href', '/agents/sdr_outbound');
   expect(screen.getByRole('button', { name: 'Call with Outbound SDR' })).toBeDisabled();
 });
 
-test('shared assistants off: the call uses one of the tenant\'s own assistants, as before', async () => {
+test('the retired flag does not enable a tenant assistant selection', async () => {
   const user = userEvent.setup();
   renderWithAuth(<SingleCallPage />, { user: { ...USERS.manager, ...OWN } });
   await pickProspect(user);
-  await screen.findByRole('option', { name: 'Main agent' });
-  await user.click(screen.getByRole('button', { name: 'Start call' }));
+  const button = await screen.findByRole('button', { name: 'Call with Outbound SDR' });
+  await waitFor(() => expect(button).toBeEnabled());
+  await user.click(button);
   await waitFor(() => expect(api.initiateSmartsdrCall).toHaveBeenCalledWith({
-    phone_number: '+15551234567', user_name: 'Alex Prospect', assistant_id: 'own-1', prospect_id: 'p1',
+    phone_number: '+15551234567', user_name: 'Alex Prospect', prospect_id: 'p1',
   }));
-  expect(api.listAvailableAgentTypes).not.toHaveBeenCalled();
+  expect(api.getAssistants).not.toHaveBeenCalled();
 });
 
 test('a chosen campaign is sent, and calling waits until one is chosen', async () => {
@@ -91,8 +92,8 @@ test('a short purpose is sent (shared Outbound SDR only)', async () => {
     campaign_id: undefined, purpose: "I'm calling about your linen order." })));
 });
 
-test('own assistants: no short purpose option', async () => {
+test('there is no assistant selector, regardless of the retired flag', async () => {
   renderWithAuth(<SingleCallPage />, { user: { ...USERS.manager, ...OWN } });
-  await screen.findByRole('option', { name: 'Main agent' });
-  expect(screen.queryByLabelText('Use a short purpose')).not.toBeInTheDocument();
+  expect(await screen.findByLabelText('Use a short purpose')).toBeInTheDocument();
+  expect(screen.queryByLabelText(/^Assistant/)).not.toBeInTheDocument();
 });

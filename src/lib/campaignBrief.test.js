@@ -62,9 +62,9 @@ describe('goals and checks', () => {
   });
 
   test('the required checklist', () => {
-    const items = requiredChecklist({ ...filled(), offer: { enabled: true, text: '' } }, { leadCount: 2, assistantId: '' });
+    const items = requiredChecklist({ ...filled(), offer: { enabled: true, text: '' } }, { leadCount: 2 });
     expect(Object.fromEntries(items.map((i) => [i.key, i.done]))).toEqual({
-      leads: true, name: true, goal: true, callPurpose: true, assistant: false, offerText: false,
+      leads: true, name: true, goal: true, callPurpose: true, offerText: false,
     });
   });
 

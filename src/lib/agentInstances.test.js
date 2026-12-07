@@ -24,7 +24,6 @@ describe('instance state', () => {
 describe('feature flags are read, never assumed', () => {
   test('off-by-default features need an explicit true', () => {
     expect(featureOn({ features: {} }, 'agent_instances')).toBe(false);
-    expect(featureOn({}, 'shared_assistants')).toBe(false);
     expect(featureOn({ features: { agent_instances: true } }, 'agent_instances')).toBe(true);
     // Ordinary features keep the old rule: missing means on.
     expect(featureOn({ features: {} }, 'campaigns')).toBe(true);
@@ -41,10 +40,8 @@ describe('feature flags are read, never assumed', () => {
     expect(canForcePublish({ role: 'manager' })).toBe(false);
   });
 
-  test('the message after a publish follows shared_assistants', () => {
-    expect(publishedModeMessage({ features: { shared_assistants: true } })).toBe('Live on your next calls.');
-    expect(publishedModeMessage({ features: { shared_assistants: false } })).toMatch(/still use the Assistant builder/);
-    expect(publishedModeMessage({ features: {} })).toMatch(/still use the Assistant builder/);
+  test('publishing is live on the shared agent regardless of the retired flag', () => {
+    expect(publishedModeMessage()).toBe('Live on your next calls.');
   });
 });
 

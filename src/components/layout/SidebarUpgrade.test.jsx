@@ -51,14 +51,13 @@ it('updates the plan as soon as the Billing page reports a new one', async () =>
   expect(screen.getByTestId('current-plan')).toHaveTextContent('You are on the Pro plan');
 });
 
-it('new mode: the platform keeps Dashboard and Agents; what an agent uses lives in its workspace', () => {
+it('shared-only mode keeps Dashboard and Agents; what an agent uses lives in its workspace', () => {
   renderWithAuth(<Sidebar />, { user: { ...USERS.manager, features: { agent_instances: true } }, path: '/dashboard' });
   const names = screen.getAllByRole('link').map((link) => link.textContent.trim()).filter(Boolean);
   expect(names).toEqual(expect.arrayContaining(['Dashboard', 'Agents', 'Settings']));
   ['Campaigns', 'Prospects', 'Product catalog', 'Call logs', 'Single call', 'Inbox', 'Meetings', 'Operations']
     .forEach((moved) => expect(names).not.toContain(moved));
-  // Shared assistants off: the Assistant builder still drives calls, so it stays in the menu.
-  expect(names).toContain('Assistant builder');
+  expect(names).not.toContain('Assistant builder');
   // The Knowledge Base is hidden in the new setup.
   expect(names).not.toContain('Knowledge Base');
   expect(screen.queryByRole('button', { name: 'Voice Agent' })).not.toBeInTheDocument();
@@ -66,8 +65,8 @@ it('new mode: the platform keeps Dashboard and Agents; what an agent uses lives 
   expect(screen.queryByRole('link', { name: 'CSV Call Campaign' })).not.toBeInTheDocument();
 });
 
-it('new mode with shared assistants: no Knowledge Base (hidden in the new setup) and no Assistant builder', () => {
-  renderWithAuth(<Sidebar />, { user: { ...USERS.tenant_admin, features: { agent_instances: true, shared_assistants: true } }, path: '/dashboard' });
+it('the retired shared_assistants flag does not restore the Assistant builder', () => {
+  renderWithAuth(<Sidebar />, { user: { ...USERS.tenant_admin, features: { agent_instances: true, shared_assistants: false } }, path: '/dashboard' });
   const names = screen.getAllByRole('link').map((link) => link.textContent.trim()).filter(Boolean);
   expect(names).not.toContain('Knowledge Base');
   expect(names).not.toContain('Assistant builder');

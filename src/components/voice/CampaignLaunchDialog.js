@@ -1,9 +1,8 @@
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { createVoiceCampaign } from '@/lib/api';
 import { AuthContext } from '@/lib/AuthContext';
 import { toast } from 'sonner';
@@ -34,14 +33,10 @@ function Section({ title, children }) {
  *       | { type: 'csv', contacts: object[], filename: string, skipped?: number }
  * Calls POST /api/campaigns with start "now" or "scheduled", then onCreated(campaign).
  */
-export default function CampaignLaunchDialog({ open, onOpenChange, source, assistants: offered = [], defaultAssistantId = '', onCreated }) {
-  // A local-only assistant (no Vapi id, e.g. the demo seed) cannot place calls, and an option
-  // needs a value: leave it out.
-  const assistants = useMemo(() => offered.filter((a) => a.vapi_assistant_id), [offered]);
+export default function CampaignLaunchDialog({ open, onOpenChange, source, onCreated }) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [notes, setNotes] = useState('');
-  const [assistantId, setAssistantId] = useState('');
   // A new campaign starts in the tenant's timezone (from /api/auth/me); unknown: none is sent and the backend uses it.
   const tenantZone = tenantTimeZone(useContext(AuthContext)?.user);
   const [timeZone, setTimeZone] = useState(tenantZone);
@@ -58,10 +53,9 @@ export default function CampaignLaunchDialog({ open, onOpenChange, source, assis
 
   useEffect(() => {
     if (!open) return;
-    setAssistantId((prev) => prev || defaultAssistantId || assistants[0]?.vapi_assistant_id || '');
     setTimeZone((prev) => prev || tenantZone);
     setError('');
-  }, [open, defaultAssistantId, assistants, tenantZone]);
+  }, [open, tenantZone]);
 
   const [tried, setTried] = useState(false);
   let plannedStart = null;
@@ -87,7 +81,6 @@ export default function CampaignLaunchDialog({ open, onOpenChange, source, assis
     const problem =
       (!name.trim() && 'Give the campaign a name.') ||
       (!description.trim() && 'Say what the campaign is about.') ||
-      (!assistantId && 'Pick the assistant that will make the calls.') ||
       (offer.announce && (!offer.offering_name.trim() || !offer.offer_text.trim())
         && `${OFFER_TOGGLE_LABEL} is on: fill in the offer name and offer details, or turn it off.`) ||
       validateSettings({ window: callingWindow, config, timeZone, zoneRequired: startMode === 'scheduled' });
@@ -112,7 +105,6 @@ export default function CampaignLaunchDialog({ open, onOpenChange, source, assis
       name: name.trim(),
       description: description.trim(),
       notes: notes.trim() || null,
-      assistant_id: assistantId,
       ...timezoneField(timeZone),
       calling_window: callingWindow,
       calling_config: config,
@@ -181,21 +173,11 @@ export default function CampaignLaunchDialog({ open, onOpenChange, source, assis
               <label className="text-xs font-medium text-muted-foreground">Notes</label>
               <Textarea value={notes} maxLength={5000} onChange={(e) => setNotes(e.target.value)} className="min-h-[56px]" placeholder="Anything the team should know" />
             </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Assistant <span className="text-red-500">*</span></label>
-              <Select value={assistantId} onValueChange={setAssistantId}>
-                <SelectTrigger><SelectValue placeholder={assistants.length ? 'Select an assistant' : 'No assistants available'} /></SelectTrigger>
-                <SelectContent>
-                  {assistants.map((a) => (
-                    <SelectItem key={a.vapi_assistant_id} value={a.vapi_assistant_id}>{a.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <p className="text-sm text-muted-foreground">Calls are placed by your shared Outbound SDR agent.</p>
           </Section>
 
           <Section title="Offer">
-            <CampaignOfferFields value={offer} onChange={setOffer} assistantId={assistantId} name={name.trim()}
+            <CampaignOfferFields value={offer} onChange={setOffer} name={name.trim()}
               timeZone={timeZone.trim()} idPrefix="launch-offer" />
           </Section>
 

@@ -50,13 +50,15 @@ describe('/voice_agent in the new mode', () => {
     expect(screen.getByTestId('where')).toHaveTextContent(target);
   });
 
-  test('the Assistant builder stays while shared assistants are off', () => {
+  test('the Assistant builder gives way to agent setup without needing the retired flag', () => {
     visit(<VoiceAgentModeRedirect />, '/va?tab=create', { ...USERS.manager, ...NEW });
-    expect(screen.getByText('Voice agent page')).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('/agents/sdr_outbound');
   });
 
-  test('the Assistant builder gives way to agent setup once shared assistants are on', () => {
-    visit(<VoiceAgentModeRedirect />, '/va?tab=create', { ...USERS.manager, ...SHARED });
+  test('the Assistant builder gives way to agent setup when the retired flag is false', () => {
+    visit(<VoiceAgentModeRedirect />, '/va?tab=create', {
+      ...USERS.manager, features: { agent_instances: true, shared_assistants: false },
+    });
     expect(screen.getByTestId('where')).toHaveTextContent('/agents/sdr_outbound');
   });
 
