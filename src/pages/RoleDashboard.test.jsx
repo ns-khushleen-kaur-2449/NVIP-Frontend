@@ -28,9 +28,11 @@ describe('Dashboard page', () => {
     expect(screen.getAllByRole('heading', { name: 'Dashboard' })).toHaveLength(1);
   });
 
-  test('a Tenant Admin gets the Book a Demo action', async () => {
-    renderWithAuth(<RoleDashboard />, { user: USERS.tenant_admin, path: '/dashboard' });
-    expect(await screen.findByRole('link', { name: /Book a Demo/ })).toHaveAttribute('href', '/book-demo');
+  test.each(['tenant_admin'])('%s gets no Book a Demo or New campaign buttons in the header', async (role) => {
+    renderWithAuth(<RoleDashboard />, { user: USERS[role], path: '/dashboard' });
+    await waitFor(() => expect(api.getRoleDashboard).toHaveBeenCalled());
+    expect(screen.queryByRole('link', { name: /Book a Demo/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /New campaign|Voice Agent/ })).not.toBeInTheDocument();
   });
 
 });

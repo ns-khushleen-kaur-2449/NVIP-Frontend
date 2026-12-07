@@ -26,7 +26,7 @@ const FAQS = [
   },
   {
     q: 'How is pricing structured?',
-    a: "Per agent. Every agent has Starter, Growth and Enterprise tiers, and usage beyond what a tier includes is itemized separately. Enterprise volumes are quoted.",
+    a: "Per agent. Every agent has Starter, Growth and Enterprise tiers: a monthly platform fee and a one-time setup fee, with an included usage pool. Usage beyond the pool is metered per minute (per call for the hiring agent). Enterprise is quoted.",
   },
 ];
 

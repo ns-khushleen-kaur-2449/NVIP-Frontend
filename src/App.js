@@ -6,8 +6,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, useAuth } from "@/lib/AuthContext";
 import { TopBar } from "@/components/layout/TopBar";
 import { ExecSidebar } from "@/components/layout/ExecSidebar";
-import { Sidebar } from "@/components/layout/Sidebar";
-import SidebarTopBar from "@/components/layout/SidebarTopBar";
+import { WorkspaceHeader } from "@/components/layout/WorkspaceHeader";
 import DashboardPage from "@/pages/Dashboard";
 import LeadsPage from "@/pages/Leads";
 import ResearchPage from "@/pages/Research";
@@ -17,6 +16,8 @@ import PropertiesPage from "@/pages/Properties";
 import SettingsPage from "@/pages/Settings";
 import LoginPage from "@/pages/Login";
 import InviteAcceptPage from "@/pages/InviteAccept";
+import RegisterPage from "@/pages/Register";
+import SignupCallbackPage from "@/pages/SignupCallback";
 import AgentRunsPage from "@/pages/AgentRuns";
 import VoiceCampaigns from "@/components/voice/VoiceCampaigns";
 import VoiceCampaignDetail from "@/components/voice/VoiceCampaignDetail";
@@ -28,6 +29,7 @@ import AgentDetail from "@/pages/public/AgentDetail";
 import PricingPage from "@/pages/public/Pricing";
 import HowItWorks from "@/pages/public/HowItWorks";
 import RequestAccess from "@/pages/public/RequestAccess";
+import BookDemoGate from "@/pages/public/BookDemoGate";
 import EmailCodeAuth from "@/pages/public/EmailCodeAuth";
 import { NextThemesBridge } from "@/context/ThemeContext";
 import MarketplaceListingsPage from "@/pages/MarketplaceListings";
@@ -100,7 +102,7 @@ function SmartRoot() {
   return <AgentCatalog />;
 }
 
-// Pages that get the persistent left Sidebar instead of the TopBar. Everything
+// Pages that get the workspace header (WorkspaceHeader: tabs + account menu) instead of the old TopBar. Everything
 // else in AppShell keeps the TopBar exactly as before.
 const SIDEBAR_SECTION_PATHS = ['/dashboard', '/prospecting', '/conversion', '/strategist', '/inbox', '/catalog', '/meetings', '/settings',
   '/operations', '/leads', '/billing', '/reports', '/agents', '/book-demo'];
@@ -178,8 +180,8 @@ export function AppShell() {
       <Route path="/agents/:agentType" element={<RequirePermission perm={PERMISSIONS.AGENTS_VIEW}><AgentConfigPage /></RequirePermission>} />
       <Route path="/settings" element={<SettingsPage />} />
       <Route path="/settings/calendar" element={<SettingsPage />} />
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/" element={<Navigate to={homePath(user)} replace />} />
+      <Route path="*" element={<Navigate to={homePath(user)} replace />} />
     </Routes>
   );
 
@@ -189,12 +191,9 @@ export function AppShell() {
 
   if (useSidebar) {
     return (
-      <div className="app-shell-row">
-        <Sidebar />
-        <div className="flex-1 min-w-0 overflow-y-auto">
-          <SidebarTopBar />
-          <div className="page-content">{routes}</div>
-        </div>
+      <div className="app-shell">
+        <WorkspaceHeader />
+        <div className="page-content">{routes}</div>
       </div>
     );
   }
@@ -239,7 +238,7 @@ function ExecAppShell({ children }) {
   );
 }
 
-// The main sidebar shell: TopBar-less, renders <Sidebar /> beside the page.
+// The main workspace shell: <WorkspaceHeader /> above the page.
 // Used by Voice Agent and Report Agent alike so following a link between them
 // does not swap the chrome out from under the user.
 function SidebarShell({ children }) {
@@ -258,13 +257,10 @@ function SidebarShell({ children }) {
   }
 
   return (
-    <div className="app-shell-row bg-background">
-      <Sidebar />
-      <div className="flex-1 min-w-0 overflow-y-auto">
-        <SidebarTopBar />
-        <div className="page-content">
-          {children}
-        </div>
+    <div className="app-shell bg-background">
+      <WorkspaceHeader />
+      <div className="page-content">
+        {children}
       </div>
     </div>
   );
@@ -290,10 +286,10 @@ function App() {
             <Route path="/marketplace/:slug" element={<AgentDetail />} />
             <Route path="/pricing" element={<PricingPage />} />
             <Route path="/how-it-works" element={<HowItWorks />} />
-            <Route path="/request-demo" element={<RequestAccess kind="demo" />} />
+            {/* Every public "Book a demo" button: booking needs an account, so this sends visitors to sign in first. */}
+            <Route path="/request-demo" element={<BookDemoGate />} />
             <Route path="/request-quote" element={<RequestAccess kind="quote" />} />
-            {/* Email-code sign-up and sign-in (Supabase proves the email; the backend issues the NVIP session). */}
-            <Route path="/signup" element={<EmailCodeAuth mode="signup" />} />
+            {/* Email-code sign-in (Supabase proves the email; the backend issues the NVIP session). Sign-up is /register. */}
             <Route path="/login/code" element={<EmailCodeAuth mode="signin" />} />
           </Route>
           {/* predev's mock sign-in is replaced by the real one. */}
@@ -301,7 +297,11 @@ function App() {
           <Route path="/login" element={<LoginPage />} />
           {/* Public: an invite link (no sign-in); the page keeps the token out of any Referer. */}
           <Route path="/invite/:token" element={<InviteAcceptPage />} />
-          <Route path="/register" element={<Navigate to="/login" replace />} />
+          {/* Public: self-service company sign-up (Supabase). /auth/callback is where the confirmation email lands;
+              it must be in the Supabase project's allowed redirect URLs. */}
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/signup" element={<Navigate to="/register" replace />} />
+          <Route path="/auth/callback" element={<SignupCallbackPage />} />
           <Route path="/marketplace" element={<Navigate to="/" replace />} />
           <Route path="/marketplace/listings" element={<MarketplaceListingsPage />} />
           <Route path="/marketplace/listings/:id" element={<MarketplaceDetailsPage />} />

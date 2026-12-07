@@ -60,6 +60,13 @@ describe('/voice_agent in the new mode', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/agents/sdr_outbound');
   });
 
+  test('the Assistant builder gives way to agent setup when the retired flag is false', () => {
+    visit(<VoiceAgentModeRedirect />, '/va?tab=create', {
+      ...USERS.manager, features: { agent_instances: true, shared_assistants: false },
+    });
+    expect(screen.getByTestId('where')).toHaveTextContent('/agents/sdr_outbound');
+  });
+
   test('the retired tabs (Assistant requests) and an unknown tab go to the campaign builder', () => {
     for (const query of ['?tab=requests', '?tab=csv', '?tab=other']) {
       const { unmount } = visit(<VoiceAgentModeRedirect />, `/va${query}`, { ...USERS.tenant_admin, ...SHARED });

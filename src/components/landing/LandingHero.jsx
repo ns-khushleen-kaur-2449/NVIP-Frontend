@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import {
-  AudioWaveform, CalendarCheck, CalendarDays, CirclePlay, DatabaseZap, Mail, Phone,
+  AudioWaveform, CalendarCheck, CalendarDays, CirclePlay, DatabaseZap, Mail,
   PhoneCall, UserCheck,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -162,11 +162,9 @@ export default function LandingHero() {
             intelligent AI voice agents.
           </motion.p>
           <motion.div className="mt-9 flex flex-wrap gap-3" {...rise(0.24)}>
-            <ButtonLink to="/request-demo" size="lg" className="shadow-[0_14px_28px_-14px_rgba(254,119,37,0.9)]">
-              <Phone className="h-4 w-4" aria-hidden /> Book a demo
-            </ButtonLink>
-            <ButtonLink to="/#agents" size="lg" variant="secondary">
-              <CirclePlay className="h-[18px] w-[18px] text-[var(--nvp-orange-text)]" aria-hidden /> Explore AI agents
+            {/* Booking a demo needs an account, so the hero leads to the agents; "Book a demo" stays in the header. */}
+            <ButtonLink to="/#agents" size="lg" className="shadow-[0_14px_28px_-14px_rgba(254,119,37,0.9)]">
+              <CirclePlay className="h-[18px] w-[18px]" aria-hidden /> Explore AI agents
             </ButtonLink>
           </motion.div>
         </div>

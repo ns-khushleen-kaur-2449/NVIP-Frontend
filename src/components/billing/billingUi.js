@@ -1,4 +1,3 @@
-import { AudioLines, CalendarSync, Headset, Mail, PhoneCall, Users } from 'lucide-react';
 import { DEFAULT_TIME_ZONE } from '@/lib/ops';
 
 /** Window event the Billing page sends when the organisation's plan is known or changes; the sidebar listens. */
@@ -27,29 +26,6 @@ export const INVOICE_STATUS = {
   void: { label: 'Void', tone: 'neutral' },
 };
 
-// The plan's allowances, in the order the pricing cards list them. `null` is unlimited.
-export const USAGE = [
-  { key: 'calls_per_month', icon: PhoneCall, label: 'AI-qualified calls/month' },
-  { key: 'voice_minutes', icon: AudioLines, label: 'voice minutes' },
-];
-export const SEATS = [
-  { key: 'admin_seats', icon: Users, label: 'Tenant Admin' },
-];
-
-export function featureIcon(label) {
-  if (/CRM|calendar/i.test(label)) return CalendarSync;
-  if (/success manager/i.test(label)) return Headset;
-  return Mail;
-}
-
-export function limitText(value) {
-  return value == null ? 'Unlimited' : value.toLocaleString('en-US');
-}
-
-export function seatLabel(label, value) {
-  return `${label} seat${value === 1 ? '' : 's'}`;
-}
-
 export function formatDate(iso, timeZone = DEFAULT_TIME_ZONE) {
   if (!iso) return '—';
   const date = new Date(iso);
@@ -67,10 +43,7 @@ export function formatMoney(minorUnits, currency = 'usd') {
   }
 }
 
-// Indicative display rate only: Stripe always charges in USD. Override with REACT_APP_USD_INR_RATE.
-export const USD_TO_INR = Number(process.env.REACT_APP_USD_INR_RATE) || 88;
-
-export function formatPrice(amount, currency = 'usd') {
-  if (currency === 'inr') return `₹${Math.round(amount * USD_TO_INR).toLocaleString('en-IN')}`;
+/** A plan's whole-dollar price, e.g. 999 -> "$999". */
+export function formatPrice(amount) {
   return `$${amount.toLocaleString('en-US')}`;
 }

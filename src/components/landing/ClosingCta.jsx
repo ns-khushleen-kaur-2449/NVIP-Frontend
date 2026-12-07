@@ -20,7 +20,7 @@ export default function ClosingCta() {
             <ButtonLink to="/request-demo" size="lg" className="shadow-[0_14px_28px_-14px_rgba(254,119,37,0.9)]">
               <Phone className="h-4 w-4" aria-hidden /> Book a demo
             </ButtonLink>
-            <ButtonLink to="/request-quote" size="lg" variant="secondary">Get a quote</ButtonLink>
+            <ButtonLink to="/request-quote" size="lg" variant="secondary" className="nvp-cta-secondary">Get a quote</ButtonLink>
           </div>
         </div>
       </div>

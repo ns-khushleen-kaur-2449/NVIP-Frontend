@@ -1,10 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route } from 'react-router-dom';
 import AgentsAdminPage from '@/pages/admin/AgentsAdmin';
 import AgentsPage from '@/pages/Agents';
 import RequirePermission from '@/components/auth/RequirePermission';
-import { Sidebar } from '@/components/layout/Sidebar';
+import { WorkspaceHeader } from '@/components/layout/WorkspaceHeader';
 import { PERMISSIONS } from '@/lib/rbac';
 import { PLATFORM_NAV, visibleNavItems } from '@/lib/adminNav';
 import { agentRoute, accessSummary, healthState, problemLabel } from '@/lib/agents';
@@ -75,8 +75,9 @@ describe('agent permissions', () => {
     const catalog = (user) => visibleNavItems(user, PLATFORM_NAV).some((item) => item.path === '/admin/agent-catalog');
     expect(catalog(USERS.super_admin)).toBe(true);
     ['tenant_admin', 'manager', 'rep'].forEach((role) => expect(catalog(USERS[role])).toBe(false));
-    renderWithAuth(<Sidebar />, { user: USERS.rep, path: '/dashboard' });
-    expect(screen.getByText('Agents')).toBeInTheDocument();
+    renderWithAuth(<WorkspaceHeader />, { user: USERS.rep, path: '/dashboard' });
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
+    expect(screen.getByRole('link', { name: 'My agents' })).toHaveAttribute('href', '/agents');
   });
 });
 
