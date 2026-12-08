@@ -53,7 +53,7 @@ export const AGENTS = [
     startingPrice: 399,
     primaryUsers: 'Sales teams, MSPs',
     captures: ['Interest level', 'Objections', 'Best callback time', 'Do-not-contact requests'],
-    tools: ['CRM lookup / update', 'Calendar availability (Nylas)', 'SMS follow-up (Twilio)'],
+    tools: ['CRM lookup / update', 'Calendar availability (Nylas)'],
     systemOfRecord: 'CRM',
     booking: 'Callback / sales meeting',
     guardrails: ['DNC enforced', 'Consent checked before every dial', 'Calling-hour window', 'Attempt caps'],
@@ -91,7 +91,7 @@ export const AGENTS = [
     startingPrice: 349,
     primaryUsers: 'Recruiters, staffing teams, MSPs',
     captures: ['Experience & skills', 'Location & availability', 'Notice period', 'Work authorization'],
-    tools: ['ATS lookup / update', 'Interview scheduling (Nylas)', 'Reminders (SMS / email)'],
+    tools: ['ATS lookup / update', 'Interview scheduling (Nylas)', 'Email reminders'],
     systemOfRecord: 'ATS',
     booking: 'Interview',
     guardrails: ['No auto hire/reject', 'Recording consent gated', 'No protected-characteristic questions'],
@@ -119,40 +119,40 @@ export const AGENTS = [
 
 /**
  * Package tiers per agent (doc §13.2). `price` is the monthly platform fee in USD
- * (null = quoted); `included` / `overage` / `setupFee` are display strings.
+ * (null = quoted); `included` / `overage` are display strings.
  */
-const ENTERPRISE = { id: 'enterprise', name: 'Enterprise', price: null, included: 'Custom', overage: 'Negotiated', setupFee: 'Negotiated' };
+const ENTERPRISE = { id: 'enterprise', name: 'Enterprise', price: null, included: 'Custom', overage: 'Negotiated' };
 
 export const TIERS = {
   [AGENT_TYPES.OUTBOUND]: [
-    { id: 'starter', name: 'Starter', price: 399, included: '500 min', overage: '$0.45/min', setupFee: '$500',
+    { id: 'starter', name: 'Starter', price: 399, included: '500 min', overage: '$0.45/min',
       features: ['1 active outbound campaign, 1 voice persona', 'Standard qualification script and call flow', '1 CRM integration (standard connector)', 'Call logging, transcript & outcome written back to CRM'] },
-    { id: 'growth', name: 'Growth', price: 999, popular: true, included: '2,000 min', overage: '$0.38/min', setupFee: '$1,000',
+    { id: 'growth', name: 'Growth', price: 999, popular: true, included: '2,000 min', overage: '$0.38/min',
       features: ['Multiple concurrent campaigns and lead lists', 'Up to 3 CRM/calendar integrations', 'Call recording, full transcripts and A/B script testing', 'Priority support and dedicated onboarding'] },
     { ...ENTERPRISE,
       features: ['Unlimited campaigns across regions/brands, dedicated infra & SLA', 'Custom CRM/dialer integrations beyond standard connectors', 'Custom voice persona, branding, multi-language scripts', 'Advanced analytics, DNC/TCPA compliance, dedicated CSM'] },
   ],
   [AGENT_TYPES.SDR]: [
-    { id: 'starter', name: 'Starter', price: 499, included: '600 min', overage: '$0.42/min', setupFee: '$750',
+    { id: 'starter', name: 'Starter', price: 499, included: '600 min', overage: '$0.42/min',
       features: ['1 inbound number/line', 'Standard FAQ + lead-qualification script', 'Live calendar booking for qualified callers', 'Basic CRM logging of call outcome'] },
-    { id: 'growth', name: 'Growth', price: 1299, popular: true, included: '2,500 min', overage: '$0.35/min', setupFee: '$1,500',
+    { id: 'growth', name: 'Growth', price: 1299, popular: true, included: '2,500 min', overage: '$0.35/min',
       features: ['Multiple inbound numbers/lines', 'Warm transfer to live agents with call context', 'Multilingual support', 'Advanced CRM write-back and call-analytics dashboard'] },
     { ...ENTERPRISE,
       features: ['Custom latency/uptime SLA, dedicated telephony infra', 'Deep CRM / contact-centre (CCaaS) integration', 'Custom escalation routing and knowledge-base ingestion', 'Full white-labelled voice persona'] },
   ],
   [AGENT_TYPES.HIRING]: [
-    { id: 'starter', name: 'Starter', price: 349, included: '150 intake calls', overage: '$2.75/intake call', setupFee: '$500',
+    { id: 'starter', name: 'Starter', price: 349, included: '150 intake calls', overage: '$2.75/intake call',
       features: ['1 active job requisition workflow', 'Standard intake-call script (150 calls included)', '1 ATS integration', 'Scored transcript and recording per candidate'] },
-    { id: 'growth', name: 'Growth', price: 899, popular: true, included: '600 intake + 250 screening', overage: '$2.75 intake / $3.25 screening', setupFee: '$1,000',
+    { id: 'growth', name: 'Growth', price: 899, popular: true, included: '600 intake + 250 screening', overage: '$2.75 intake / $3.25 screening',
       features: ['Multiple concurrent job requisitions', 'Audio-screening mode with rubric-based scoring', 'Multi-ATS sync and bias-audit reporting', 'Priority support'] },
     { ...ENTERPRISE,
       features: ['Unlimited requisitions across departments/locations', 'Custom scoring rubric per role, dedicated ATS build', 'Multi-language screening', 'Dedicated compliance package (consent, bias-audit, EEOC)'] },
   ],
   [AGENT_TYPES.REAL_ESTATE]: [
-    { id: 'starter', name: 'Starter', price: 449, included: '400 min', overage: '$0.45/min', setupFee: '$750',
+    { id: 'starter', name: 'Starter', price: 449, included: '400 min', overage: '$0.45/min',
       features: ['1 property region/office', 'Standard enquiry + qualification script', '1 CRM integration', 'Showing booking via calendar link'] },
-    { id: 'growth', name: 'Growth', price: 1199, popular: true, included: '1,800 min', overage: '$0.40/min', setupFee: '$1,500',
-      features: ['Multiple listings/regions', 'Live MLS lookup for real-time price & availability', 'Open-house follow-up calling campaigns', 'Multi-CRM sync and SMS confirmation layer'] },
+    { id: 'growth', name: 'Growth', price: 1199, popular: true, included: '1,800 min', overage: '$0.40/min',
+      features: ['Multiple listings/regions', 'Live MLS lookup for real-time price & availability', 'Open-house follow-up calling campaigns', 'Multi-CRM sync'] },
     { ...ENTERPRISE,
       features: ['Brokerage-wide deployment across multiple offices', 'Custom MLS/IDX integration build, dedicated infra & SLA', 'White-labelled, branded voice persona per office', 'Advanced lead-scoring analytics'] },
   ],

@@ -30,7 +30,7 @@ export function planAction(plan, subscription, plans, interval) {
 }
 
 /**
- * One tier card. Its content (price, Included / Overage / Setup fee, features, Most popular) comes from TIERS in
+ * One tier card. Its content (price, Included / Overage, features, Most popular) comes from TIERS in
  * config/agents.js, the same source as the public pricing page, so every pricing view shows the same plans.
  */
 function TierCard({ agent, tier, plan, plans, subscription, interval, busy, onChoose }) {
@@ -62,7 +62,7 @@ function TierCard({ agent, tier, plan, plans, subscription, interval, busy, onCh
       </div>
 
       <dl className="mt-5 divide-y divide-border text-sm">
-        {[['Included', tier.included], ['Overage', tier.overage], ['Setup fee', tier.setupFee]].map(([label, value]) => (
+        {[['Included', tier.included], ['Overage', tier.overage]].map(([label, value]) => (
           <div key={label} className="flex items-baseline justify-between gap-4 py-2">
             <dt className="text-muted-foreground">{label}</dt>
             <dd className="ops-num text-right font-semibold">{value}</dd>
