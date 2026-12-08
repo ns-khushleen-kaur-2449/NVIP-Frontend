@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { FileSpreadsheet, House, Phone } from 'lucide-react';
+import { ArrowLeft, FileSpreadsheet, House, Phone } from 'lucide-react';
 import RequirePermission from '@/components/auth/RequirePermission';
 import { EmptyState, SkeletonRows } from '@/components/ops/States';
 import { RealEstateError } from '@/components/realEstate/RealEstateBits';
@@ -79,6 +79,9 @@ export default function RealEstateAgentPage() {
 
   return (
     <div className="ops mx-auto max-w-7xl space-y-5 px-4 py-4 sm:px-6 sm:py-6" data-testid="real-estate-page">
+      <Link to="/agents" className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> All agents
+      </Link>
       <header>
         <h1 className="font-display text-2xl font-semibold flex items-center gap-2">
           <House className="h-6 w-6 text-primary" /> Real Estate
