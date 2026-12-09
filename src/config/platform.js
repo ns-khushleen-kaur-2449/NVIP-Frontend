@@ -8,11 +8,11 @@ export const GO_LIVE_STEPS = [
   { id: 'demo', title: 'Book a demo', body: 'Talk to a sandboxed agent — same voice stack, no writes to real systems.' },
   { id: 'package', title: 'Pick a package', body: 'Order a tier yourself, or accept a custom quote for enterprise volumes.' },
   { id: 'provision', title: 'We provision it', body: 'Your workspace, agent instance and phone number are created automatically.' },
-  { id: 'connect', title: 'Connect & configure', body: 'Link your CRM, ATS or calendar with OAuth, then tune prompts and rules.' },
+  { id: 'connect', title: 'Connect & configure', body: 'Link your CRM or calendar with OAuth, then tune prompts and rules.' },
   { id: 'live', title: 'Test, then go live', body: 'Run test calls, pass the acceptance checklist, and approve activation.' },
 ];
 
-/** The managed voice stack the public site names (How it works, footer). ElevenLabs is not named publicly. */
+/** The managed voice stack the public site names (How it works, footer). */
 export const VOICE_STACK = [
   { name: 'Twilio', role: 'Phone numbers, call control and SMS' },
   { name: 'Vapi', role: 'Real-time conversation, speech-to-text, interruptions' },
@@ -22,7 +22,6 @@ export const VOICE_STACK = [
 /**
  * The landing page's integrations strip. Only tools the platform actually connects to: the Zoho CRM integration
  * (Settings → Integrations), calendars through Nylas, and the voice stack. No HubSpot or Salesforce until they ship.
- * ElevenLabs is left out on purpose: it is part of the managed voice stack, not something a customer connects.
  */
 export const INTEGRATIONS = [
   { id: 'zoho', name: 'Zoho CRM', role: 'Lead and outcome sync' },

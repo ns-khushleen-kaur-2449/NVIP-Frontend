@@ -146,7 +146,7 @@ The dark theme: a near-black ground, orange light, and a faint grid in the hero.
 
 **The Band Flip Rule.** Navy bands and the CTA panel re-point the neutral tokens instead of restyling components.
 
-**The True Claims Rule.** The hero proof row, chips and integrations only state what the platform does. The integrations are Zoho CRM, Google Calendar and Outlook (via Nylas), Twilio and Vapi. ElevenLabs is part of the managed voice stack, not a customer integration, so it is not in the strip. HubSpot and Salesforce are not shown until they ship.
+**The True Claims Rule.** The hero proof row, chips and integrations only state what the platform does. The integrations are Zoho CRM, Google Calendar and Outlook (via Nylas), Twilio and Vapi. HubSpot and Salesforce are not shown until they ship.
 
 ## Typography
 

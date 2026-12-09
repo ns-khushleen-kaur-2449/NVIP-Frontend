@@ -11,7 +11,7 @@ const STATUS = {
 /**
  * Customer-owned systems (doc §14.4, FR-ACCESS-04/05). OAuth where supported;
  * scoped API key as fallback, never redisplayed after entry. The voice stack
- * (Twilio/Vapi/ElevenLabs/Nylas accounts) is NVIP-managed and never shown here.
+ * (Twilio/Vapi/Nylas accounts) is NVIP-managed and never shown here.
  */
 export default function Integrations() {
   const query = useNvipQuery(() => workspaceApi.integrations(), []);

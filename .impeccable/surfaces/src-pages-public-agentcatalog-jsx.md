@@ -9,7 +9,7 @@ related_targets: ["src/layouts/PublicLayout.jsx"]
 
 Scope: `/` (src/pages/public/AgentCatalog.jsx) inside the public layout (src/layouts/PublicLayout.jsx). Visitor mode: Persuade.
 
-Audience and job: business buyers (sales, recruitment, support, real estate, MSPs) choosing a voice agent. Action: Book a demo (primary), Get a quote (secondary). Proof: Netsmartz company facts only (since 1999, 2000+ clients, 1500+ people); a sample transcript labelled as a sample. Constraints: agent data from marketplaceApi.listAgents(); one heading per agent name (route test); integrations limited to shipped ones (Zoho CRM, Google Calendar and Outlook via Nylas, Twilio, Vapi, ElevenLabs).
+Audience and job: business buyers (sales, recruitment, support, real estate, MSPs) choosing a voice agent. Action: Book a demo (primary), Get a quote (secondary). Proof: Netsmartz company facts only (since 1999, 2000+ clients, 1500+ people); a sample transcript labelled as a sample. Constraints: agent data from marketplaceApi.listAgents(); one heading per agent name (route test); integrations limited to shipped ones (Zoho CRM, Google Calendar and Outlook via Nylas, Twilio, Vapi).
 
 ## Direction contract
 

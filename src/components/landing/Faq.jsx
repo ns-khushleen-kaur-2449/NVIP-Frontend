@@ -5,12 +5,12 @@ import { TextLink } from '@/components/primitives';
 /** Answers drawn from the platform's own documentation (How it works, agent guardrails, pricing notes). */
 const FAQS = [
   {
-    q: 'Do we need our own Twilio, Vapi or ElevenLabs accounts?',
+    q: 'Do we need our own Twilio or Vapi accounts?',
     a: 'No. NVIP manages the voice stack for you. Your team gets a login to the NVIP workspace, never raw provider credentials.',
   },
   {
-    q: 'Does NVIP replace our CRM or ATS?',
-    a: 'No. Agents look up and update your CRM, ATS or property system, and it stays the system of record.',
+    q: 'Does NVIP replace our CRM?',
+    a: 'No. Agents look up and update your CRM, and it stays the system of record.',
   },
   {
     q: 'Can we try an agent before going live?',

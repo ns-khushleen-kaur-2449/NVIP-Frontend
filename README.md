@@ -1,8 +1,8 @@
 # NVIP — Netsmartz Voice Intelligence Platform (frontend)
 
 One portal for every NVIP voice agent: AI Receptionist / Router, Outbound Lead Gen,
-Inbound Voice SDR, Hiring / Recruitment and Real Estate. All agents run on the same
-platform (Twilio · Vapi · ElevenLabs · Nylas); each one is a configuration, not a
+Inbound Voice SDR, Hiring and Real Estate. All agents run on the same
+platform (Twilio · Vapi · Nylas); each one is a configuration, not a
 separate app. See the NVIP Architecture, SRS & FRS document, §29 for the portal structure.
 
 ## Run it
