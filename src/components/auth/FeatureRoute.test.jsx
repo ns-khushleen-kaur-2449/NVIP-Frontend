@@ -2,8 +2,8 @@ import { screen } from '@testing-library/react';
 import FeatureRoute from './FeatureRoute';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
 import { featureEnabled, voiceTabEnabled } from '@/lib/rbac';
-import { tabsFor } from '@/pages/Operations';
-import { SETTINGS_TABS } from '@/pages/Settings';
+import { tabsFor } from '@/pages/operations/Operations';
+import { SETTINGS_TABS } from '@/pages/account/Settings';
 
 const off = (user, ...keys) => ({ ...user, features: Object.fromEntries(keys.map((key) => [key, false])) });
 

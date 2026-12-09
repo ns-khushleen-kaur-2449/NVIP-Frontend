@@ -6,10 +6,13 @@ import { requestStepUp, setStepUpHandler } from '@/lib/stepUp';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
 import AuthGate from './AuthGate';
 import StepUpDialog from './StepUpDialog';
-import MfaSetupPage from '@/pages/MfaSetup';
+import MfaSetupPage from '@/pages/auth/MfaSetup';
 import SecurityPage from '@/pages/admin/Security';
 
-jest.mock('@/pages/ChangePassword', () => () => <div>change-password</div>);
+// lib/api re-exports its domain modules (read-only bindings); serve the real module as a plain object so the tests
+// below can jest.spyOn its functions.
+jest.mock('@/lib/api', () => ({ __esModule: true, ...jest.requireActual('@/lib/api') }));
+jest.mock('@/pages/auth/ChangePassword', () => () => <div>change-password</div>);
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn(), info: jest.fn() } }));
 
 const refusal = (config, action) => Promise.reject(Object.assign(new Error('refused'), {

@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
 import ControlsPage from './Controls';
-import OperationsPage from './Operations';
+import OperationsPage from './PlatformOperations';
 import UsagePage from './Usage';
 import PeriodPicker, { periodRange } from '@/components/admin/PeriodPicker';
 import AdminOverviewPage from './Overview';

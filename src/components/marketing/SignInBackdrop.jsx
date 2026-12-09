@@ -2,7 +2,7 @@ import HeroWave3D from '@/components/marketing/HeroWave3D';
 import { cn } from '@/lib/utils';
 
 /**
- * The sign-in page's background (pages/Login.js), for other pages that should look the same: the 3D wave along the
+ * The sign-in page's background (pages/auth/Login.jsx), for other pages that should look the same: the 3D wave along the
  * bottom, two slow orange glows and a faint grid. Put it first inside a `relative isolate overflow-hidden` wrapper
  * that also carries SIGN_IN_PAGE_BG; every layer sits at -z-10 and ignores the pointer. `waveClassName` places the wave
  * (default: along the bottom, as on sign-in; a long page such as the landing puts it behind its hero instead).

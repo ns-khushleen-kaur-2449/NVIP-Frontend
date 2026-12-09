@@ -13,7 +13,7 @@ import { REFUSALS } from '@/lib/campaignRefusals';
 import { goalLabel } from '@/lib/campaignBrief';
 import { canViewOperations } from '@/lib/rbac';
 import { formatCount, formatDelta, formatRate } from '@/lib/voiceDashboard';
-import KpiCard from '@/components/voice/dashboard/KpiCard';
+import KpiCard from '@/components/voice/dashboard/VoiceKpiCard';
 import { workspacePath } from '@/lib/agentWorkspace';
 import CallSidePanel from './CallSidePanel';
 import InboundOverview from './InboundOverview';

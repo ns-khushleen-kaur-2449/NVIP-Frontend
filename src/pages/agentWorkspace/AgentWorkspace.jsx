@@ -22,13 +22,13 @@ import VoiceCampaigns from '@/components/voice/VoiceCampaigns';
 import VoiceCampaignDetail from '@/components/voice/VoiceCampaignDetail';
 import CallLogsList from '@/components/voice/CallLogsList';
 import CampaignBuilderPage from '@/pages/campaignBuilder/CampaignBuilderPage';
-import ProspectsHub from '@/pages/ProspectsHub';
-import LeadsPage from '@/pages/Leads';
+import ProspectsHub from '@/pages/prospects/ProspectsHub';
+import LeadsPage from '@/pages/prospects/Leads';
 import CallersPage from './CallersPage';
 import SingleCallPage from '@/pages/SingleCallPage';
 import MeetingsPage from '@/pages/Meetings';
 import InboxPage from '@/pages/Inbox';
-import OperationsPage, { OPERATIONS_TABS } from '@/pages/Operations';
+import OperationsPage, { OPERATIONS_TABS } from '@/pages/operations/Operations';
 import CatalogPage from '@/pages/Catalog';
 import { AgentConfigScreen } from '@/pages/agentConfig/AgentConfigPage';
 import AgentOverview from './AgentOverview';
@@ -38,7 +38,7 @@ import { loadUpcomingMeetings } from './upcomingMeetings';
 const STATE_TONES = { not_set_up: 'warn', draft: 'warn', active: 'good', not_in_plan: 'neutral' };
 
 /**
- * /agents/:agentSlug/* in NEW MODE (App.js renders the app shell instead in LEGACY MODE). An old raw key
+ * /agents/:agentSlug/* in NEW MODE (App.jsx renders the app shell instead in LEGACY MODE). An old raw key
  * (/agents/sdr_outbound, the old configuration page) goes to that agent's Configuration tab; no tab goes to Overview.
  */
 export function AgentWorkspaceRoute() {

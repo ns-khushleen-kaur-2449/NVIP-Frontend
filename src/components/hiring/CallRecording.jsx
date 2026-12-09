@@ -5,7 +5,7 @@ import { getHiringCallRecording } from '@/lib/api';
 import { isForbidden, isNotFound } from '@/lib/hiring';
 
 /**
- * Plays a call's recording, the way SDR's call log does (components/voice/CallLogDetail.js): the link is signed and
+ * Plays a call's recording, the way SDR's call log does (components/voice/CallLogDetail.jsx): the link is signed and
  * short-lived (about 30 minutes) and <audio> cannot send the login token, so the page asks Hiring's route for a fresh
  * link and plays it directly. Asked for only when someone wants to listen. An expired link fails on play: one new link
  * is fetched and tried. The link itself is never shown as text.

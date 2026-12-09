@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderWithAuth, USERS } from '@/test/renderWithAuth';
-import CallbacksPage from '@/pages/Callbacks';
+import CallbacksPage from '@/pages/operations/Callbacks';
 import * as api from '@/lib/api';
 import { notificationLink } from '@/lib/ops';
 

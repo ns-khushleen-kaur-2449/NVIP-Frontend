@@ -1,4 +1,4 @@
-// F-02: every route App.js guards by a tenant feature is in featureLoss.PAGE_FEATURES (and nothing stale is), so a
+// F-02: every route App.jsx guards by a tenant feature is in featureLoss.PAGE_FEATURES (and nothing stale is), so a
 // switch turned off while the page is open always leads to the dashboard with a notice.
 //   CI=true npx craco test --watchAll=false src/lib/featureLossRoutes.test.js
 import fs from 'fs';
@@ -7,14 +7,14 @@ import * as rbac from '@/lib/rbac';
 import { PAGE_FEATURES, pageFeatures } from '@/lib/featureLoss';
 
 const SRC = path.join(__dirname, '..');
-const APP = fs.readFileSync(path.join(SRC, 'App.js'), 'utf8');
+const APP = fs.readFileSync(path.join(SRC, 'App.jsx'), 'utf8');
 
-// Routes whose page checks a feature itself (not visible in App.js): path → [file, the check it must contain, features].
+// Routes whose page checks a feature itself (not visible in App.jsx): path → [file, the check it must contain, features].
 const IN_PAGE_GUARDS = {
   '/agents/:agentType': ['pages/agentConfig/AgentConfigPage.jsx', "featureOn(user, 'agent_instances')", ['agent_instances']],
 };
 
-/** [path, features] for every <Route> in App.js guarded by FeatureRoute or by ModeRedirect's legacyTo. */
+/** [path, features] for every <Route> in App.jsx guarded by FeatureRoute or by ModeRedirect's legacyTo. */
 function guardedRoutes() {
   return APP.split('<Route ').slice(1).flatMap((chunk) => {
     const route = chunk.match(/^path="([^"]+)"/);
@@ -35,19 +35,19 @@ function guardedRoutes() {
 
 const sample = (route) => route.replace(/:[A-Za-z]+/g, 'x');
 
-test('App.js has guarded routes to check (the parser still reads it)', () => {
+test('App.jsx has guarded routes to check (the parser still reads it)', () => {
   const paths = guardedRoutes().map(([p]) => p);
   expect(paths).toEqual(expect.arrayContaining(['/catalog', '/voice-campaigns', '/prospects', '/call-logs', '/single-call']));
 });
 
-test('every feature-guarded route in App.js is watched for the same features', () => {
+test('every feature-guarded route in App.jsx is watched for the same features', () => {
   const missing = [...guardedRoutes(), ...Object.entries(IN_PAGE_GUARDS).map(([p, [, , f]]) => [p, f])]
     .filter(([route, features]) => !features.every((key) => pageFeatures(sample(route)).includes(key)))
     .map(([route, features]) => `${route} needs ${features.join(', ')}`);
   expect(missing).toEqual([]);
 });
 
-test("a NEW MODE page's legacy target is its ModeRedirect legacyTo in App.js", () => {
+test("a NEW MODE page's legacy target is its ModeRedirect legacyTo in App.jsx", () => {
   const legacy = Object.fromEntries(APP.split('<Route ').slice(1)
     .map((chunk) => [chunk.match(/^path="([^"]+)"/)?.[1], chunk.match(/<ModeRedirect\s+legacyTo="([^"]+)"/)?.[1]])
     .filter(([route, to]) => route && to));

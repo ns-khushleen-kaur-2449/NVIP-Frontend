@@ -23,11 +23,10 @@
         Learn how to configure a non-root public URL by running `npm run build`.
         -->
         <title>NVIP — Netsmartz Voice Intelligence Platform</title>
-        <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
             <script>
           /* Apply the theme before first paint, the same way React will: the .dark/.light class and data-theme
              always agree. The app's one theme is next-themes' (storageKey 'smartsdr-theme', default dark, in
-             src/App.js). The public pages (PublicLayout routes in src/App.js; keep this list in step) open light
+             src/App.jsx). The public pages (PublicLayout routes in src/App.jsx; keep this list in step) open light
              until the visitor picks a theme, and also honour the older 'nvip_theme' key, as PublicLayout does. */
           (function () {
             var p = location.pathname.replace(/\/+$/, '') || '/';

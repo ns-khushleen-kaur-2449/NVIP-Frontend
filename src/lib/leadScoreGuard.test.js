@@ -7,7 +7,7 @@ const path = require('path');
 
 const SRC = path.join(__dirname, '..');
 const LEAD_SCORE_FILES = [
-  'components/leads/LeadScorePanel.js',
+  'components/leads/LeadScorePanel.jsx',
   'components/leads/WhyThisScore.jsx',
   'components/leads/DataCompleteness.jsx',
   'components/leads/TemperatureChip.jsx',
@@ -16,9 +16,9 @@ const LEAD_SCORE_FILES = [
   'components/leads/ScoreChips.jsx',
   'components/ops/LeadScoringSettings.jsx',
   'components/ops/LeadScoringOverview.jsx',
-  'components/prospecting/ProspectResultRow.js',
-  'components/voice/VoiceCampaignDetail.js',
-  'pages/Leads.js',
+  'components/prospecting/ProspectResultRow.jsx',
+  'components/voice/VoiceCampaignDetail.jsx',
+  'pages/prospects/Leads.jsx',
   'components/realEstate/RealEstateBits.jsx',
   'pages/realEstate/BatchPage.jsx',
   'lib/realEstate.js',
@@ -37,7 +37,7 @@ it.each(LEAD_SCORE_FILES)('%s has no hard-coded score cut-offs', (file) => {
 });
 
 it('the lead panel always gives the gauge its own colour and label', () => {
-  const gauges = read('components/leads/LeadScorePanel.js').match(/<ScoreGauge[^>]*>/g) || [];
+  const gauges = read('components/leads/LeadScorePanel.jsx').match(/<ScoreGauge[^>]*>/g) || [];
   expect(gauges.length).toBeGreaterThan(0);
   gauges.forEach((gauge) => {
     expect(gauge).toMatch(/\bcolor=\{/);

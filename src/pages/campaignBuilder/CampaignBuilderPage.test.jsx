@@ -4,7 +4,7 @@ import CampaignBuilderPage, { PREVIEW_KEY } from '@/pages/campaignBuilder/Campai
 import step2Payload from '@/pages/campaignBuilder/__fixtures__/step2Payload.json';
 import * as api from '@/lib/api';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
-import { pickToProspect } from '@/pages/Prospecting';
+import { pickToProspect } from '@/pages/prospects/Prospecting';
 import { resetTimezoneCache } from '@/components/shared/TimezoneSelect';
 
 jest.mock('@/lib/api', () => ({

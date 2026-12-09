@@ -33,3 +33,6 @@ Thumbs.db
 
 # Templates are safe to track — they hold placeholders, not secrets.
 !.env.example
+
+# Local design-review tooling output (screenshots, surface notes)
+.impeccable/

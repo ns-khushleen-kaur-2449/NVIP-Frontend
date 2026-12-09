@@ -6,7 +6,7 @@ import { campaignBanner, insideWindow } from '@/lib/campaignView';
 import { formatDateTime, maskPhone, notificationLink, planToasts, relativeTime, toastText } from '@/lib/ops';
 import { formatDuration, formatRate, formatCount, initials } from '@/lib/voiceDashboard';
 import { ruleErrors } from './RulesSettings';
-import { revertSummary } from '@/pages/DoNotCall';
+import { revertSummary } from '@/pages/operations/DoNotCall';
 import { USERS } from '@/test/renderWithAuth';
 
 function setHidden(hidden) {

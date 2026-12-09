@@ -2,7 +2,7 @@ import { useContext, useLayoutEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, Link } from 'react-router-dom';
 import { Menu, X, Phone } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import ThemeToggle from '../components/ThemeToggle';
+import ThemeToggle from '@/components/shared/ThemeToggle';
 import { ButtonLink } from '../components/primitives';
 import NvipLockup from '../components/landing/NvipLockup';
 import PublicFooter from '../components/landing/PublicFooter';
@@ -10,7 +10,7 @@ import { AuthContext } from '@/lib/AuthContext';
 import { ForceThemeContext, ThemeContext } from '@/context/ThemeContext';
 import { homePath } from '@/lib/rbac';
 
-// Where a visitor's explicit theme choice is saved: next-themes in the full app (App.js), ThemeContext in predev.
+// Where a visitor's explicit theme choice is saved: next-themes ('smartsdr-theme'); 'nvip_theme' is an older key still honoured.
 const THEME_KEYS = ['smartsdr-theme', 'nvip_theme'];
 function savedThemeChoice() {
   try {
@@ -109,7 +109,7 @@ export default function PublicLayout() {
             {LINKS.map((l) => navItem(l, linkClass))}
           </nav>
           <div className="ml-auto hidden items-center gap-3 xl:flex">
-            <ThemeToggle className="h-10 w-10" />
+            <ThemeToggle variant="public" className="h-10 w-10" />
             <ButtonLink to={signedIn ? workspace : '/login'} variant="secondary">
               {signedIn ? 'Go to workspace' : 'Sign in'}
             </ButtonLink>
@@ -118,7 +118,7 @@ export default function PublicLayout() {
             </ButtonLink>
           </div>
           <div className="ml-auto flex items-center gap-2 xl:hidden">
-            <ThemeToggle className="h-10 w-10" />
+            <ThemeToggle variant="public" className="h-10 w-10" />
             <ButtonLink to="/request-demo" className="hidden sm:inline-flex" onClick={() => setOpen(false)}>
               <Phone className="h-4 w-4" aria-hidden /> Book a demo
             </ButtonLink>

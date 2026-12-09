@@ -23,7 +23,7 @@ import {
 import { agentTypeLabel, canonicalAgentType } from '@/lib/agents';
 import { formatCount, formatDelta, formatHour, userTimeZone } from '@/lib/voiceDashboard';
 import { tenantTimeZone } from '@/components/voice/CampaignSettingsFields';
-import KpiCard from '@/components/voice/dashboard/KpiCard';
+import KpiCard from '@/components/voice/dashboard/VoiceKpiCard';
 import { workspacePath } from '@/lib/agentWorkspace';
 import CallSidePanel from './CallSidePanel';
 import { useAgentMeetings, useAgentSummary } from './useAgentData';

@@ -1,71 +1,10 @@
 # NVIP — Netsmartz Voice Intelligence Platform (frontend)
 
 One portal for every NVIP voice agent: AI Receptionist / Router, Outbound Lead Gen,
-Inbound Voice SDR, Hiring and Real Estate. All agents run on the same
-platform (Twilio · Vapi · Nylas); each one is a configuration, not a
-separate app. See the NVIP Architecture, SRS & FRS document, §29 for the portal structure.
+Inbound Voice SDR, Hiring and Real Estate. All agents run on the same platform
+(Twilio · Vapi · Nylas); each one is a configuration, not a separate app.
 
-## Run it
-
-```bash
-npm install
-npm start          # http://localhost:3000
-```
-
-Without a backend it runs on built-in demo data. Open `/signin`, enter any email and
-pick a role to preview that role's workspace.
-
-```bash
-npm test -- --watchAll=false   # tests
-npm run build                  # production build in /build
-```
-
-Copy `.env.example` to `.env` to point at a real backend:
-
-| Variable | Meaning |
-|---|---|
-| `REACT_APP_NVIP_API_URL` | NVIP backend origin; requests go to `<origin>/api/v1/...` |
-| `REACT_APP_NVIP_USE_MOCKS` | `false` to call the backend instead of demo data |
-
-## Structure
-
-```
-src/
-  routes.jsx            all routes: public site, /signin, /app/* workspace
-  config/
-    agents.js           agent catalog: the one list of agent types, tiers, guardrails
-    navigation.js       sidebar per role; also decides route access
-    roles.js            platform admin, tenant admin, agent user, reporting
-  api/
-    client.js           axios client, auth header, mock switch
-    services.js         platform endpoints (doc §9), one function each
-    mocks.js            demo data
-  agents/               per-agent screens — the plug-in point for each agent's backend
-    index.js            registry: agent type → extra tabs on the agent page
-    <type>/index.jsx    that agent's tabs (Campaigns, Candidates, Listings…)
-  lib/                  lifecycle rules (§26), acceptance checklist (§18)
-  layouts/              public top-nav layout, workspace sidebar layout
-  pages/public/         marketplace, agent detail, pricing, demo/quote, sign-in
-  pages/workspace/      dashboard, my agents, agent page, orders, usage, team, integrations
-  components/           shared UI primitives
-```
-
-### Adding an agent's backend
-
-1. Put the agent's endpoints in `src/agents/<type>/api.js`, using `http` and `call`
-   from `src/api/client.js`.
-2. Replace the placeholder tabs in `src/agents/<type>/index.jsx` with real screens.
-   Each tab receives `{ instance, agent }`.
-
-Routing, navigation and the agent page pick the tabs up automatically.
-
----
-
-# NVIP Frontend
-
-The web app for NVIP: leads, AI calling, campaigns, conversion, meetings, reports and
-administration. It is a React 19 single-page app that talks to one backend, the NVIP API
-(`smartsdr-platform`, FastAPI).
+It is a React 19 single-page app that talks to one backend, the NVIP API (FastAPI).
 
 ## Quick start
 
@@ -78,7 +17,7 @@ cp .env.example .env      # Windows: copy .env.example .env
 npm start                 # http://localhost:3000
 ```
 
-Sign in with a user from the backend's seed data.
+Sign in at `/login` with a user from the backend's seed data.
 
 ## Configuration
 
@@ -88,12 +27,12 @@ put secrets in them.
 | Variable | Purpose |
 |---|---|
 | `REACT_APP_BACKEND_URL` | The API origin. Leave empty locally (falls back to `http://localhost:8000`); set per deployment in Netlify. Never commit an ngrok URL. |
-| `REACT_APP_USD_INR_RATE` | Optional display rate for prices shown in INR (default 88). Stripe always charges in USD. |
+| `REACT_APP_SUPABASE_URL`, `REACT_APP_SUPABASE_ANON_KEY` | Optional: email-code sign-up and sign-in (`/register`, `/login/code`). Both empty hides them. |
+| `REACT_APP_NVIP_API_URL`, `REACT_APP_NVIP_USE_MOCKS` | The public "Request a quote" form (`src/api/`). With mocks on (the default) the form answers locally. |
 | `BACKEND_URL` | Optional target of the dev-server proxy in `src/setupProxy.js` (default `http://localhost:8000`). |
-| `ENABLE_HEALTH_CHECK` | Optional `true` adds the dev-server health endpoints in `plugins/health-check/`. |
 
 `REACT_APP_VOICE_AGENT_URL` and `REACT_APP_REPORT_AGENT_URL` are deprecated: everything is served by the
-one backend, and `src/lib/api.js` uses `REACT_APP_BACKEND_URL` first.
+one backend, and `src/lib/api` uses `REACT_APP_BACKEND_URL` first.
 
 ## Scripts
 
@@ -101,44 +40,61 @@ one backend, and `src/lib/api.js` uses `REACT_APP_BACKEND_URL` first.
 |---|---|
 | `npm start` | Dev server on port 3000 with hot reload. |
 | `npm test` | Jest in watch mode. |
-| `npm test -- --watchAll=false` | Runs every test once (about 785 tests, under a minute). |
+| `npm test -- --watchAll=false` | Runs every test once. |
 | `npm run build` | Production build in `build/`. |
 
-The scripts run through CRACO (`craco.config.js`), which adds the `@` → `src/` import alias and the
-React hooks lint rules. `NODE_OPTIONS` (OpenSSL legacy provider, 4 GB heap) is already set in
-`package.json`.
+The scripts run through CRACO (`craco.config.js`), which adds the `@` → `src/` import alias, the
+React hooks lint rules and the Jest module mappings. `NODE_OPTIONS` (OpenSSL legacy provider, 4 GB heap)
+is already set in `package.json`.
 
 ## Project structure
 
 ```
 src/
-├── App.js          routes and role guards
-├── pages/          one file per screen (tests sit next to them as *.test.jsx)
-├── components/     feature components (leads, conversion, voice, billing, admin, ...) and ui/ primitives
-├── lib/            API client (api.js), auth context, role rules (rbac.js), shared helpers
-├── hooks/          shared hooks (polling, call logs, API actions, toasts)
-└── test/           test helpers and fixtures (renderWithAuth, lead score fixtures)
+├── App.jsx            the route table and the app-wide providers
+├── index.js           entry point
+├── pages/             one file per screen; tests sit next to them as *.test.jsx
+│   ├── public/        marketplace, agent detail, pricing, how it works, demo/quote, email-code sign-in
+│   ├── auth/          login, register, sign-up callback, invite, MFA setup, change password, 403
+│   ├── admin/         the Super Admin platform area (/admin/*)
+│   ├── agentWorkspace/, agentConfig/, campaignBuilder/   an agent's workspace, configuration and campaign builder
+│   ├── hiring/, realEstate/                             the Hiring and Real Estate agents
+│   ├── prospects/     leads, prospecting, research, Google Sheets sync, conversion
+│   ├── operations/    appointments, callbacks, do-not-call, intent review
+│   ├── reports/       dashboards, reports, call quality, audio upload, agent runs, weights
+│   └── account/       billing, book a demo, settings
+├── components/        feature components (voice, leads, hiring, ops, admin, ...) and ui/ (shadcn primitives)
+├── layouts/           PublicLayout (the public site)
+├── context/           ThemeContext (light/dark)
+├── lib/               api/ (the API client, one module per domain), AuthContext, rbac.js, shared helpers
+├── api/               the public quote form's client (src/api/client.js, services.js)
+├── config/            agents.js: the agent catalog shown on the public site
+├── hooks/             shared hooks (polling, call logs, API actions)
+└── test/              test helpers and fixtures (renderWithAuth, lead score fixtures)
 ```
 
+Import the API client from `@/lib/api` (never from a file inside `lib/api/`): tests mock `@/lib/api` as a whole.
+
 UI building blocks are shadcn/ui components (Radix UI + Tailwind CSS) in `components/ui/`, configured in
-`components.json`. Charts use Recharts.
+`components.json`. Toasts use `sonner`. Charts use Recharts.
 
 ## Main screens
 
 | Area | Routes |
 |---|---|
-| Leads and prospecting | `/leads` (incl. Archived view), `/prospecting`, `/research`, `/sheets-sync` |
-| Calling | `/voice_agent`, `/voice-campaigns`, `/calls`, `/audio-upload`, `/call-quality`, `/agent-performance`, `/agent-runs` |
-| Campaigns and inbox | `/campaigns/*`, `/inbox` |
-| Conversion | `/conversion` |
-| Meetings | `/meetings`, `/settings/calendar` (Nylas calendar connection) |
-| Dashboards and reports | `/dashboard`, `/manager-dashboard`, `/reports` |
-| Catalog and marketplace | `/catalog`, `/marketplace`, `/projects`, `/properties` |
-| Administration | `/settings`, `/settings/users`, `/settings/teams`, `/settings/tenants`, `/billing`, `/weight-config`, `/knowledge-base` |
+| Public site | `/`, `/marketplace/:slug`, `/pricing`, `/how-it-works`, `/request-demo`, `/request-quote` |
+| Sign-in | `/login`, `/login/code`, `/register`, `/auth/callback`, `/invite/:token` |
+| Agents | `/agents`, `/agents/:agentType` (configuration), `/agents/:agentSlug/*` (workspace), `/hiring_agent/*`, `/real_estate_agent/*` |
+| Leads and prospecting | `/prospects`, `/leads`, `/prospecting`, `/research`, `/sheets-sync`, `/conversion` |
+| Calling | `/voice_agent`, `/voice-campaigns`, `/call-logs`, `/single-call`, `/audio-upload`, `/call-quality`, `/agent-runs` |
+| Operations | `/operations`, `/appointments`, `/callbacks`, `/do-not-call`, `/inbox`, `/meetings` |
+| Dashboards and reports | `/dashboard`, `/reports`, `/reports/legacy`, `/strategist`, `/weight-config` |
+| Catalog | `/catalog`, `/knowledge-base`, `/projects`, `/properties`, `/marketplace/listings` |
+| Account | `/settings`, `/settings/users`, `/settings/calendar`, `/billing`, `/book-demo` |
+| Platform (Super Admin) | `/admin/overview`, `/admin/tenants`, `/admin/users`, `/admin/tenant-users`, `/admin/agent-catalog`, `/admin/tools`, `/admin/operations`, `/admin/usage`, `/admin/controls`, `/admin/audit-logs`, `/admin/security`, `/admin/integrations` |
 
 What each role can see is defined in `src/lib/rbac.js` (it mirrors the backend's
-`app/core/permissions.py`). The frontend only hides things; the backend enforces every rule. Lead
-visibility, archive/restore and delete follow the backend's lead rules (see its README).
+`app/core/permissions.py`). The frontend only hides things; the backend enforces every rule.
 
 ## Analytics
 

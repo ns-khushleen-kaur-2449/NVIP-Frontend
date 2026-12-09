@@ -11,7 +11,7 @@ import TenantAdminsPage from '@/pages/admin/TenantAdmins';
 import AdminAuditLogsPage from '@/pages/admin/AuditLogs';
 import SecurityPage from '@/pages/admin/Security';
 import ControlsPage from '@/pages/admin/Controls';
-import OperationsPage from '@/pages/admin/Operations';
+import OperationsPage from '@/pages/admin/PlatformOperations';
 import UsagePage from '@/pages/admin/Usage';
 import IntegrationsPage from '@/pages/admin/Integrations';
 
