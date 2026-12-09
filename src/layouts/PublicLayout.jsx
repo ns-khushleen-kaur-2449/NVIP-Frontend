@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from 'react';
+import { useContext, useLayoutEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, Link } from 'react-router-dom';
 import { Menu, X, Phone } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -7,7 +7,7 @@ import { ButtonLink } from '../components/primitives';
 import NvipLockup from '../components/landing/NvipLockup';
 import PublicFooter from '../components/landing/PublicFooter';
 import { AuthContext } from '@/lib/AuthContext';
-import { ThemeContext } from '@/context/ThemeContext';
+import { ForceThemeContext, ThemeContext } from '@/context/ThemeContext';
 import { homePath } from '@/lib/rbac';
 
 // Where a visitor's explicit theme choice is saved: next-themes in the full app (App.js), ThemeContext in predev.
@@ -27,11 +27,23 @@ function savedThemeChoice() {
 /**
  * The public site opens on the white Netsmartz page. The app-wide default theme is dark, so the public pages
  * follow it only once the visitor has picked a theme; the toggle here saves that choice for the whole app.
+ *
+ * While these pages are shown, <html> (the .dark class and data-theme) shows this theme too, without saving it, so
+ * the app-wide CSS cannot mix in the other theme (a half-dark, half-light page for first-time visitors). Leaving
+ * the public pages hands <html> back to the saved app theme. Layout effect: in place before the browser paints.
  */
 function usePublicTheme() {
   const app = useContext(ThemeContext);
+  const forceTheme = useContext(ForceThemeContext);
   const [choice, setChoice] = useState(savedThemeChoice);
   const theme = choice ?? 'light';
+
+  useLayoutEffect(() => {
+    if (!forceTheme) return undefined;
+    forceTheme(theme);
+    return () => forceTheme(undefined);
+  }, [forceTheme, theme]);
+
   const value = useMemo(() => {
     const setTheme = (next) => {
       setChoice(next);

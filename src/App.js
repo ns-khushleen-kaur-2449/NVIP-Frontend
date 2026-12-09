@@ -1,7 +1,6 @@
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import ScrollToTop from "@/components/shared/ScrollToTop";
-import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, useAuth } from "@/lib/AuthContext";
 import { TopBar } from "@/components/layout/TopBar";
@@ -31,7 +30,7 @@ import HowItWorks from "@/pages/public/HowItWorks";
 import RequestAccess from "@/pages/public/RequestAccess";
 import BookDemoGate from "@/pages/public/BookDemoGate";
 import EmailCodeAuth from "@/pages/public/EmailCodeAuth";
-import { NextThemesBridge } from "@/context/ThemeContext";
+import { AppThemeProvider, NextThemesBridge } from "@/context/ThemeContext";
 import MarketplaceListingsPage from "@/pages/MarketplaceListings";
 import MarketplaceDetailsPage from "@/pages/MarketplaceDetails";
 // import AdminDashboardPage from "@/pages/AdminDashboard";
@@ -268,7 +267,7 @@ function SidebarShell({ children }) {
 
 function App() {
   return (
-    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="smartsdr-theme">
+    <AppThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="smartsdr-theme">
     <NextThemesBridge>
     <BrowserRouter>
       {/* New pages open at the top instead of at the previous page's scroll position. */}
@@ -339,7 +338,7 @@ function App() {
       <Toaster position="bottom-right" />
     </BrowserRouter>
     </NextThemesBridge>
-    </ThemeProvider>
+    </AppThemeProvider>
   );
 }
 
