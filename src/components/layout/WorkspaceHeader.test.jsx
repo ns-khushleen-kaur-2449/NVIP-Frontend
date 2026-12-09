@@ -58,10 +58,10 @@ it('says which plan the organisation is on, above the upgrade link', async () =>
 });
 
 it('offers Manage Plan instead of Upgrade Plan once an agent is bought', async () => {
-  api.getBillingSubscription.mockResolvedValue(subscription('paid', 'HireSmartz Growth'));
+  api.getBillingSubscription.mockResolvedValue(subscription('paid', 'Hiring Growth'));
   renderWithAuth(<WorkspaceHeader />, { user: USERS.tenant_admin, path: '/dashboard' });
   openAccountMenu();
-  expect(await screen.findByTestId('current-plan')).toHaveTextContent('Your plans: HireSmartz Growth');
+  expect(await screen.findByTestId('current-plan')).toHaveTextContent('Your plans: Hiring Growth');
   expect(screen.getByRole('link', { name: /Manage Plan/ })).toHaveAttribute('href', '/billing');
   expect(screen.queryByRole('link', { name: /Upgrade Plan/ })).not.toBeInTheDocument();
 });

@@ -49,7 +49,7 @@ const tab = (name) => screen.getByRole('tab', { name: new RegExp(`^${name}`) });
 it('shows the same per-agent plans as the pricing page, one agent per tab', async () => {
   renderPage();
   expect(await screen.findByRole('heading', { name: 'Outbound Lead Generation — plans & pricing' })).toBeInTheDocument();
-  expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Outbound', 'Inbound SDR', 'HireSmartz', 'Real Estate']);
+  expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Outbound', 'Inbound SDR', 'Hiring', 'Real Estate']);
   expect(tab('Outbound')).toHaveAttribute('aria-selected', 'true');
   expect(screen.getAllByRole('article').map((card) => card.getAttribute('aria-label'))).toEqual(['Starter plan', 'Growth plan', 'Enterprise plan']);
   expect(plan('Starter').getByText('$399')).toBeInTheDocument();
@@ -65,8 +65,8 @@ it('shows the same per-agent plans as the pricing page, one agent per tab', asyn
   // Plans are monthly only: there is no monthly/annual switch.
   expect(screen.queryByRole('group', { name: 'Billing interval' })).not.toBeInTheDocument();
 
-  fireEvent.click(tab('HireSmartz'));
-  expect(screen.getByRole('heading', { name: 'HireSmartz — plans & pricing' })).toBeInTheDocument();
+  fireEvent.click(tab('Hiring'));
+  expect(screen.getByRole('heading', { name: 'Hiring — plans & pricing' })).toBeInTheDocument();
   expect(plan('Starter').getByText('$349')).toBeInTheDocument();
   expect(plan('Growth').getByText('600 intake + 250 screening')).toBeInTheDocument();
   expect(screen.getByText(/\$\/intake call \(Starter\)/)).toBeInTheDocument();
@@ -89,7 +89,7 @@ it('sends a new subscriber to Stripe Checkout for the chosen agent plan', async 
 it('does not offer a plan the backend cannot sell yet', async () => {
   respond(FREE, PLANS.filter((p) => p.agent !== 'hiring'));
   renderPage('/billing?agent=hiring');
-  await screen.findByRole('heading', { name: 'HireSmartz — plans & pricing' });
+  await screen.findByRole('heading', { name: 'Hiring — plans & pricing' });
   expect(plan('Starter').getByRole('button', { name: 'Not available yet' })).toBeDisabled();
 });
 
@@ -110,10 +110,10 @@ it('marks the current plan, offers upgrade and downgrade, and marks bought agent
   expect(plan('Starter').getByRole('button', { name: 'Current plan' })).toBeDisabled();
   expect(plan('Growth').getByRole('button', { name: 'Upgrade to Growth' })).toBeEnabled();
   expect(within(tab('Outbound')).getByLabelText('(subscribed)')).toBeInTheDocument();
-  expect(within(tab('HireSmartz')).queryByLabelText('(subscribed)')).not.toBeInTheDocument();
+  expect(within(tab('Hiring')).queryByLabelText('(subscribed)')).not.toBeInTheDocument();
 
   // Another agent is bought separately: its own Choose buttons, no Current plan box.
-  fireEvent.click(tab('HireSmartz'));
+  fireEvent.click(tab('Hiring'));
   expect(screen.queryByRole('region', { name: 'Current plan' })).not.toBeInTheDocument();
   expect(plan('Starter').getByRole('button', { name: 'Choose Starter' })).toBeEnabled();
 });
@@ -121,7 +121,7 @@ it('marks the current plan, offers upgrade and downgrade, and marks bought agent
 it('opens the first bought agent when none is asked for', async () => {
   respond(tenant({ hiring: { ...OUTBOUND_STARTER, plan: 'hiring_starter' } }, { plan: 'paid', has_billing_account: true }));
   renderPage();
-  expect(await screen.findByRole('heading', { name: 'HireSmartz — plans & pricing' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Hiring — plans & pricing' })).toBeInTheDocument();
 });
 
 it('sends every upgrade to Stripe\'s payment page after confirmation', async () => {
@@ -249,6 +249,6 @@ describe('coming back from Stripe Checkout', () => {
   it('says nothing was charged when Checkout was cancelled, on the agent that was being bought', async () => {
     renderPage('/billing?checkout=cancelled&agent=hiring&plan=hiring_growth');
     expect(await screen.findByText('Checkout was cancelled. You have not been charged.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'HireSmartz — plans & pricing' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Hiring — plans & pricing' })).toBeInTheDocument();
   });
 });
