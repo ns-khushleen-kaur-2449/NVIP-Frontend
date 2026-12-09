@@ -29,7 +29,7 @@ put secrets in them.
 | `REACT_APP_BACKEND_URL` | The API origin. Leave empty locally (falls back to `http://localhost:8000`); set per deployment in Netlify. Never commit an ngrok URL. |
 | `REACT_APP_SUPABASE_URL`, `REACT_APP_SUPABASE_ANON_KEY` | Optional: email-code sign-up and sign-in (`/register`, `/login/code`). Both empty hides them. |
 | `REACT_APP_NVIP_API_URL`, `REACT_APP_NVIP_USE_MOCKS` | The public "Request a quote" form (`src/api/`). With mocks on (the default) the form answers locally. |
-| `BACKEND_URL` | Optional target of the dev-server proxy in `src/setupProxy.js` (default `http://localhost:8000`). |
+| `BACKEND_URL` | Optional target of the dev-server proxy in `vite.config.mjs` (default `http://localhost:8000`). |
 
 `REACT_APP_VOICE_AGENT_URL` and `REACT_APP_REPORT_AGENT_URL` are deprecated: everything is served by the
 one backend, and `src/lib/api` uses `REACT_APP_BACKEND_URL` first.
@@ -39,13 +39,13 @@ one backend, and `src/lib/api` uses `REACT_APP_BACKEND_URL` first.
 | Command | What it does |
 |---|---|
 | `npm start` | Dev server on port 3000 with hot reload. |
-| `npm test` | Jest in watch mode. |
-| `npm test -- --watchAll=false` | Runs every test once. |
+| `npm test` | Runs every test once (Jest). Add `--watch` while developing. |
 | `npm run build` | Production build in `build/`. |
+| `npm run preview` | Serves the production build locally on port 3000. |
 
-The scripts run through CRACO (`craco.config.js`), which adds the `@` → `src/` import alias, the
-React hooks lint rules and the Jest module mappings. `NODE_OPTIONS` (OpenSSL legacy provider, 4 GB heap)
-is already set in `package.json`.
+The app is built and served by Vite (`vite.config.mjs`), which sets the `@` → `src/` import alias, the dev-server
+proxy and the `REACT_APP_*` variables (they keep their names, so `.env` files and Netlify settings are unchanged).
+Tests run on Jest (`jest.config.js`, `babel.config.js`).
 
 ## Project structure
 
@@ -104,6 +104,6 @@ call quality) are never recorded. Keep that list in step when adding a page that
 
 ## Deployment
 
-Netlify builds the site with `netlify.toml` (Node 22, `craco build`, `build/` published, all routes
+Netlify builds the site with `netlify.toml` (Node 22, `vite build`, `build/` published, all routes
 served by `index.html`). Set `REACT_APP_BACKEND_URL` in Netlify's environment variables for each
 deploy context.

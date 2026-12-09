@@ -1,5 +1,5 @@
 // F-02: a Super Admin switch change reaches a signed-in user without signing out.
-//   CI=true npx craco test --watchAll=false src/lib/authRefresh.test.jsx src/lib/featureLoss.test.js
+//   npx jest src/lib/authRefresh.test.jsx src/lib/featureLoss.test.js
 import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';

@@ -33,7 +33,7 @@ Every agent runs on one managed voice stack (Twilio, Vapi, Nylas), and the custo
 - Prices are placeholders pending commercial sign-off ("From $X/mo" per agent; Starter, Growth, Enterprise tiers).
 - Receptionist and Real Estate have no backend agent yet (shown as Coming soon inside the workspace).
 - Supported integrations to show publicly: Twilio, Vapi, Nylas. Do not list other CRMs or vendors.
-- Stack: React 19 (CRA + craco), Tailwind 3, framer-motion, three.js. No React Three Fiber.
+- Stack: React 19 (Vite), Tailwind 3, framer-motion, three.js. No React Three Fiber.
 
 ## Brand Commitments
 

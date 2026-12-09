@@ -1,6 +1,6 @@
 // F-02: every route App.jsx guards by a tenant feature is in featureLoss.PAGE_FEATURES (and nothing stale is), so a
 // switch turned off while the page is open always leads to the dashboard with a notice.
-//   CI=true npx craco test --watchAll=false src/lib/featureLossRoutes.test.js
+//   npx jest src/lib/featureLossRoutes.test.js
 import fs from 'fs';
 import path from 'path';
 import * as rbac from '@/lib/rbac';
