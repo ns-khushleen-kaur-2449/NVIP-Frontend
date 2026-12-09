@@ -1,5 +1,5 @@
 /**
- * Hiring / Recruitment (HireSmartz) module (doc §2.4, §7.8).
+ * Hiring module (doc §2.4, §7.8).
  * Add this agent's endpoints in ./api.js and its screens as tabs below.
  */
 import AgentModulePlaceholder from '../AgentModulePlaceholder';
@@ -20,8 +20,7 @@ const Candidates = () => (
     title="Candidates"
     planned={[
       'Scored candidate list per requisition (FR-HIRE-03)',
-      'ATS sync status (FR-HIRE-04)',
-      'Booked interviews and reminders (FR-HIRE-06)',
+      'Booked interviews (FR-HIRE-06)',
       'Shortlist for recruiter review — no automated hire / reject (FR-HIRE-07)',
     ]}
   />

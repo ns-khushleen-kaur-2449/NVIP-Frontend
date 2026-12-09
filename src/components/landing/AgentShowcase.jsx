@@ -212,7 +212,7 @@ export default function AgentShowcase({ query }) {
         <div className="mx-auto max-w-2xl text-center">
           <h2 id="agents-title" className="nvp-h2">Pick the voice agent your business needs</h2>
           <p className="nvp-lede mt-4 text-[var(--nv-muted)]">
-            Every agent runs on the same trusted platform — your CRM, ATS or property system stays the system of record.
+            Every agent runs on the same trusted platform — your CRM stays the system of record.
           </p>
         </div>
 

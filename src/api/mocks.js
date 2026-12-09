@@ -86,6 +86,4 @@ export const mockTeam = [
 export const mockIntegrations = [
   { id: 'calendar', name: 'Calendar & email (Nylas)', kind: 'oauth', status: 'connected', detail: 'Google Workspace' },
   { id: 'crm', name: 'CRM', kind: 'oauth', status: 'connected', detail: 'HubSpot' },
-  { id: 'ats', name: 'ATS', kind: 'oauth', status: 'error', detail: 'Token expired — reconnect' },
-  { id: 'property', name: 'Property / MLS feed', kind: 'api_key', status: 'not_connected', detail: null },
 ];

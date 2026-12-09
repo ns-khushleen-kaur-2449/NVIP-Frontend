@@ -6,7 +6,7 @@
 import { AGENT_TYPES } from '../config/agents';
 
 const ALL_AGENTS = [
-  { id: 'e2e_call', label: 'Test call completes end-to-end through Twilio → Vapi → ElevenLabs' },
+  { id: 'e2e_call', label: 'Test call completes end-to-end through Twilio → Vapi' },
   { id: 'transcript_disposition', label: 'Transcript and disposition are recorded correctly' },
   { id: 'human_handoff', label: 'Human handoff works and carries a correct context summary' },
   { id: 'tenant_isolation', label: "Tenant isolation verified — no access to another tenant's data" },
@@ -28,7 +28,6 @@ const BY_TYPE = {
   ],
   [AGENT_TYPES.HIRING]: [
     { id: 'screening_order', label: 'Screening questions run in configured order with correct scoring' },
-    { id: 'ats_update', label: 'ATS record updates correctly' },
     { id: 'consent_decline', label: 'Declining recording consent routes to the non-recorded human path' },
   ],
   [AGENT_TYPES.REAL_ESTATE]: [

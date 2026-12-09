@@ -54,7 +54,7 @@ const ConfigurationTab = () => (
     planned={[
       'Prompt / persona editor with Draft and Published states (FR-CONFIG-04)',
       'Tool permissions and escalation targets',
-      'Voice selection (ElevenLabs) and greeting',
+      'Voice selection and greeting',
       'Consent script per jurisdiction',
       'Version history with rollback (FR-CONFIG-01/02)',
     ]}
@@ -78,7 +78,7 @@ const CallsTab = () => (
     planned={[
       'Searchable call log: disposition, duration, cost',
       'Transcript and recording (where enabled)',
-      'Linked CRM / ATS / property record and tool-call audit trail (FR-CORE-06)',
+      'Linked CRM record and tool-call audit trail (FR-CORE-06)',
     ]}
   />
 );

@@ -8,10 +8,8 @@ const ListingsAndInquiries = () => (
   <AgentModulePlaceholder
     title="Listings & inquiries"
     planned={[
-      'Connected property / MLS feed status (FR-RE-01)',
       'Qualified inquiries — intent, budget, timeline (FR-RE-02)',
-      'Booked viewings by listing and listing agent (FR-RE-03/05)',
-      'Escalations for pricing / legal questions (FR-RE-06)',
+      'Booked site visits (FR-RE-03/05)',
     ]}
   />
 );
