@@ -128,13 +128,6 @@ describe('Real Estate: who may open it', () => {
     expect(tabs.getByRole('link', { name: 'New call' })).toHaveAttribute('aria-current', 'page');
   });
 
-  test('a rep reads the calls but has no New call', async () => {
-    open('rep');
-    expect(await screen.findByTestId('call-row-r-1')).toHaveTextContent('Asha Rao');
-    expect(screen.queryByRole('link', { name: 'New call' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Knowledge base' })).toBeInTheDocument();
-  });
-
   test('a Super Admin gets 403 and nothing is loaded', () => {
     open('super_admin');
     expect(screen.getByText('Forbidden')).toBeInTheDocument();
@@ -211,7 +204,6 @@ describe('Real Estate: a call page', () => {
     open('rep', '/real_estate_agent/calls/r-1');
     expect(await screen.findByText('Palm Springs villas from 1.2 Cr.')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Site visit' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Call again/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show transcript' }));
     expect(await screen.findByText('AI: Hi Asha')).toBeInTheDocument();
   });
@@ -270,13 +262,6 @@ describe('Real Estate: the knowledge base tab', () => {
     await waitFor(() => expect(api.saveRealEstateKnowledgeBase).toHaveBeenCalledWith('Palm Springs villas'));
   });
 
-  test('a rep reads it and cannot change it', async () => {
-    open('rep', PATH);
-    expect(await screen.findByText('Oakwood floors from 1.15 Cr.')).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Knowledge base/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Save/ })).not.toBeInTheDocument();
-  });
-
   test('every version is listed, newest first, with the one in use marked', async () => {
     const user = userEvent.setup();
     open('tenant_admin', PATH);
@@ -301,12 +286,6 @@ describe('Real Estate: the knowledge base tab', () => {
       .not.toBeInTheDocument(); // the one in use has no button
   });
 
-  test('a rep sees the versions but cannot switch them', async () => {
-    open('rep', PATH);
-    expect(await screen.findByTestId('knowledge-base-version-1')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Use this version' })).not.toBeInTheDocument();
-  });
-
   test('one that is too long cannot be saved', async () => {
     api.getRealEstateKnowledgeBase.mockResolvedValue({ data: { ...SAVED, knowledge_base: 'x'.repeat(20001) } });
     open('tenant_admin', PATH);
@@ -314,7 +293,6 @@ describe('Real Estate: the knowledge base tab', () => {
     expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled();
   });
 });
-
 
 describe('Real Estate: bulk calls', () => {
   const BULK = '/real_estate_agent/bulk';
@@ -370,12 +348,6 @@ describe('Real Estate: bulk calls', () => {
     expect(await screen.findByText('Row 3: This number is on your do-not-call list')).toBeInTheDocument();
   });
 
-  test('a rep sees the uploads but cannot upload', async () => {
-    open('rep', BULK);
-    expect(await screen.findByTestId('batch-row-b-1')).toHaveTextContent('leads.xlsx');
-    expect(screen.queryByTestId('bulk-file')).not.toBeInTheDocument();
-  });
-
   test('a batch page calls again by hand only the leads not answered', async () => {
     const user = userEvent.setup();
     open('manager', `${BULK}/b-1`);
@@ -394,13 +366,7 @@ describe('Real Estate: bulk calls', () => {
     expect(api.callRealEstateBatchAgain.mock.calls[0][0]).toBe('b-1');
   });
 
-  test('a rep cannot call a batch lead again', async () => {
-    open('rep', `${BULK}/b-1`);
-    await screen.findByTestId('batch-lead-c-2');
-    expect(screen.queryByRole('button', { name: /Call again/ })).not.toBeInTheDocument();
-  });
 });
-
 
 describe('Real Estate: lead score', () => {
   const SCORE = (score, temperature, reasons = []) => ({ score, temperature, version: 'real-estate-v1', reasons });

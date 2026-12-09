@@ -106,14 +106,6 @@ it('imports a CSV and shows what happened', async () => {
   expect(api.importCatalog).toHaveBeenCalledWith(file, { name: 'name' });
 });
 
-it('lets a Sales Rep look but not edit', async () => {
-  renderWithAuth(<CatalogPage />, { user: USERS.rep });
-  const row = await screen.findByTestId('catalog-row-i-1');
-  fireEvent.click(within(row).getByText('electric'));
-  expect(screen.queryByLabelText('Fuel type of Nexon EV')).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /Import CSV|Add field|Add product|Deactivate/ })).not.toBeInTheDocument();
-});
-
 it('builds a template from the current columns', () => {
   expect(templateCsv(columns)).toBe('source_row_id,name,category,price,fuel_type,Mileage,location,units,test_drive_available\n');
 });
@@ -132,13 +124,6 @@ it('lets editors choose which columns the agent sees; matching columns stay lock
   await waitFor(() => expect(api.setCatalogVisibility).toHaveBeenCalledWith('stock', false));
 });
 
-it('shows a sales rep what the agent sees without toggles', async () => {
-  renderWithAuth(<CatalogPage />, { user: USERS.rep });
-  await screen.findByTestId('catalog-row-i-1');
-  expect(screen.queryByRole('button', { name: /from the agent|to the agent/ })).not.toBeInTheDocument();
-  expect(screen.getByLabelText('Mileage: hidden from the agent')).toBeInTheDocument();
-});
-
 it('puts the company brochure on top and a Brochure column per product', async () => {
   api.uploadCatalogItemBrochure.mockResolvedValue({ data: {} });
   const { unmount } = renderWithAuth(<CatalogPage />, { user: USERS.tenant_admin });
@@ -153,17 +138,6 @@ it('puts the company brochure on top and a Brochure column per product', async (
   fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
   await waitFor(() => expect(api.uploadCatalogItemBrochure).toHaveBeenCalledWith('i-1', file, 'Nexon EV Brochure'));
   unmount();
-
-  const manager = renderWithAuth(<CatalogPage />, { user: USERS.manager });
-  expect(await screen.findByText('Apex.pdf')).toBeInTheDocument();
-  expect(screen.getByRole('columnheader', { name: 'Brochure' })).toBeInTheDocument();
-  expect(screen.queryByLabelText(/Brochure for|Company brochure file/)).not.toBeInTheDocument();
-  manager.unmount();
-
-  renderWithAuth(<CatalogPage />, { user: USERS.rep });
-  await screen.findByTestId('catalog-row-i-1');
-  expect(screen.queryByRole('heading', { name: 'Company brochure' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('columnheader', { name: 'Brochure' })).not.toBeInTheDocument();
 });
 
 it('shows a product brochure in its row', async () => {
@@ -239,16 +213,6 @@ it('offers rename and remove on every field, matched on or not, but never on nam
   confirm.mockRestore();
 });
 
-it('gives a Manager the same field actions and a Sales Rep none', async () => {
-  const { unmount } = renderWithAuth(<CatalogPage />, { user: USERS.manager });
-  await screen.findByTestId('catalog-row-i-1');
-  expect((await openFieldMenu('Fuel type')).getByRole('menuitem', { name: 'Rename' })).toBeInTheDocument();
-  unmount();
-  renderWithAuth(<CatalogPage />, { user: USERS.rep });
-  await screen.findByTestId('catalog-row-i-1');
-  expect(screen.queryByRole('button', { name: /Field actions|Rename|Remove/ })).not.toBeInTheDocument();
-});
-
 describe('matching columns before an import', () => {
   const PRODUCTS_PREVIEW = { data: { row_count: 2, blocked: false, looks_like_people: false, message: null, targets: [],
     fields: [{ key: 'fabric', label: 'Fabric', type: 'text' }],
@@ -308,7 +272,6 @@ describe('matching columns before an import', () => {
     expect(dialog.getByRole('button', { name: 'Import' })).toBeDisabled();
   });
 });
-
 
 describe('a column the agent never gets', () => {
   const category = { key: 'category', label: 'Category', agent_visible: false, locked: true };

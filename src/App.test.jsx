@@ -53,12 +53,6 @@ describe('NVIP routing', () => {
     expect((await screen.findAllByText('Inbound SDR')).length).toBeGreaterThan(0);
   });
 
-  test('agent user is sent to their own home instead of an admin page', async () => {
-    signInAs(ROLES.AGENT_USER);
-    renderAt('/app/dashboard');
-    expect(await screen.findByRole('heading', { name: 'My Queue' })).toBeInTheDocument();
-  });
-
   test('agent page shows that agent type’s module tabs', async () => {
     signInAs(ROLES.TENANT_ADMIN);
     renderAt('/app/agents/ai_hiring_wh');

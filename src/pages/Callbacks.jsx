@@ -4,7 +4,7 @@ import { AlertTriangle, MoreHorizontal } from 'lucide-react';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { getAssistants, getCallbackHandoffCount, getScheduledCalls, scheduledCallAction } from '@/lib/api';
+import { getCallbackHandoffCount, getScheduledCalls, scheduledCallAction } from '@/lib/api';
 import { useAuth } from '@/lib/AuthContext';
 import { canOperate } from '@/lib/rbac';
 import { plural } from '@/lib/ops';
@@ -31,7 +31,6 @@ export const CALLBACK_TABS = [
 // Row actions, in menu order; which apply comes from each row's allowed_actions.
 export const CALLBACK_ACTIONS = {
   reschedule: { label: 'Reschedule', path: 'reschedule', success: 'Callback rescheduled' },
-  reassign: { label: 'Reassign assistant', path: 'reassign', success: 'Assistant changed' },
   dial_now: { label: 'Dial now', path: 'dial-now', success: 'It will be dialled within a minute' },
   next_attempt: { label: 'Change next attempt', path: 'next-attempt', success: 'Next attempt changed' },
   requeue: { label: 'Requeue', path: 'requeue', success: 'Callback requeued' },
@@ -40,25 +39,22 @@ export const CALLBACK_ACTIONS = {
   cancel: { label: 'Cancel', path: 'cancel', success: 'Callback cancelled', danger: true },
 };
 
-function CallbackActionDialog({ action, call, assistants, zone, onClose, onDone }) {
+function CallbackActionDialog({ action, call, zone, onClose, onDone }) {
   const meta = CALLBACK_ACTIONS[action];
   const initial = isoToZoned(call.next_attempt_at || call.scheduled_time, zone);
   const [date, setDate] = useState(initial.date);
   const [time, setTime] = useState(initial.time);
-  const [assistantId, setAssistantId] = useState(call.assistant_id || '');
   const request = useCallback((reason) => {
     const body = { reason };
     if (action === 'reschedule') body.scheduled_time = zonedToIso(date, time, zone);
     if (action === 'next_attempt') body.next_attempt_at = zonedToIso(date, time, zone);
-    if (action === 'reassign') body.assistant_id = assistantId;
     if (action === 'attempts') body.reset = true;
     return scheduledCallAction(call.id, meta.path, body);
-  }, [action, call, meta, date, time, zone, assistantId]);
+  }, [action, call, meta, date, time, zone]);
   const { run } = useApiAction(request, { success: meta.success, onSuccess: onDone, onConflict: onDone });
   const needsTime = action === 'reschedule' || action === 'next_attempt';
   const changes = {
     reschedule: ['The callback moves to the new time (inside calling hours in the lead\'s zone).'],
-    reassign: ['A different assistant makes the call.'],
     dial_now: ['The call goes out at the next runner tick; the timing rules are skipped once (never do-not-call).'],
     next_attempt: ['The next try happens at the new time.'],
     requeue: ['The callback goes back to Pending.'],
@@ -69,7 +65,7 @@ function CallbackActionDialog({ action, call, assistants, zone, onClose, onDone 
   return (
     <ReasonDialog open onOpenChange={(open) => { if (!open) onClose(); }} title={`${meta.label}: ${call.name || 'callback'}`}
       changes={changes} confirmLabel={meta.label} danger={meta.danger}
-      canConfirm={(!needsTime || (date && time)) && (action !== 'reassign' || assistantId)}
+      canConfirm={!needsTime || (date && time)}
       onConfirm={async (reason) => Boolean(await run(reason))}>
       {needsTime && (
         <div className="grid grid-cols-2 gap-2">
@@ -80,14 +76,6 @@ function CallbackActionDialog({ action, call, assistants, zone, onClose, onDone 
             <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="h-9 rounded-lg border border-border bg-background px-2" />
           </label>
         </div>
-      )}
-      {action === 'reassign' && (
-        <label className="flex flex-col gap-1 text-sm font-medium">Assistant
-          <select value={assistantId} onChange={(e) => setAssistantId(e.target.value)} className="h-9 rounded-lg border border-border bg-background px-2">
-            <option value="">Choose an assistant</option>
-            {(assistants || []).filter((a) => a.is_live && a.vapi_assistant_id).map((a) => <option key={a.id} value={a.vapi_assistant_id}>{a.name}</option>)}
-          </select>
-        </label>
       )}
     </ReasonDialog>
   );
@@ -102,11 +90,9 @@ export default function CallbacksPage({ agentType = '' }) {
   const tab = CALLBACK_TABS.find((t) => t.id === params.get('tab')) || CALLBACK_TABS[0];
   const [calls, setCalls] = useState(null);
   const [error, setError] = useState(null);
-  const [assistants, setAssistants] = useState([]);
   const [acting, setActing] = useState(null);
   const [handoffCount, setHandoffCount] = useState(null);
 
-  useEffect(() => { getAssistants().then((r) => setAssistants(r.data)).catch(() => setAssistants([])); }, []);
   const loadHandoffCount = useCallback(() => {
     Promise.resolve().then(() => getCallbackHandoffCount(agentType ? { agent_type: agentType } : undefined))
       .then((r) => setHandoffCount(r?.data?.open ?? null)).catch(() => setHandoffCount(null));
@@ -123,10 +109,7 @@ export default function CallbacksPage({ agentType = '' }) {
   }, [loadHandoffCount, agentType]);
   usePolling(load, REFRESH_MS);
 
-  const assistantName = useMemo(() => {
-    const byId = new Map(assistants.map((a) => [a.vapi_assistant_id, a.name]));
-    return (id) => byId.get(id) || (id ? 'Unknown assistant' : '—');
-  }, [assistants]);
+  const assistantName = (id) => id || '—';
   const byTab = useMemo(() => Object.fromEntries(CALLBACK_TABS.map((t) => [t.id, (calls || []).filter((c) => t.statuses.includes(c.status))])), [calls]);
   const rows = byTab[tab.id] || [];
   const missed = byTab.missed?.length || 0;
@@ -166,7 +149,7 @@ export default function CallbacksPage({ agentType = '' }) {
         ))}
       </div>
 
-      {tab.handoffs && <HandoffsPanel assistants={assistants} zone={zone} onChanged={loadHandoffCount} />}
+      {tab.handoffs && <HandoffsPanel zone={zone} onChanged={loadHandoffCount} />}
       {!tab.handoffs && error && <ErrorState message={error} onRetry={load} />}
       {!tab.handoffs && !error && calls === null && <SkeletonRows rows={5} label="Loading callbacks" />}
       {!tab.handoffs && !error && calls && rows.length === 0 && <EmptyState title={`No ${tab.label.toLowerCase()} callbacks.`} />}
@@ -222,7 +205,7 @@ export default function CallbacksPage({ agentType = '' }) {
         </ScrollTable>
       )}
       {acting && (
-        <CallbackActionDialog action={acting.action} call={acting.call} assistants={assistants} zone={zone}
+        <CallbackActionDialog action={acting.action} call={acting.call} zone={zone}
           onClose={() => setActing(null)} onDone={load} />
       )}
     </div>

@@ -140,7 +140,7 @@ const profileBody = (form) => ({ ...form, locations: (form.locations || []).filt
 const MODE_LABELS = { fixed: 'Fixed assistant', shared: 'NVIP agent' };
 const BUSINESS_ADVANCED = ['location', 'brochure', 'business_hours', 'locations'];
 
-/** The business profile: Tenant Admins edit it (Save replaces it), Managers read it. Not part of the agent version,
+/** The business profile: Tenant Admins edit it (Save replaces it). Not part of the agent version,
  * so the draft's autosave never saves it: `businessFlush` (a ref the page holds) gets this tab's save while there are
  * unsaved changes, and the page calls it before leaving the tab, saving the draft or publishing. */
 export function BusinessStep({ context, user, businessFlush }) {

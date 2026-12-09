@@ -1,7 +1,6 @@
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import ScrollToTop from "@/components/shared/ScrollToTop";
-import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider, useAuth } from "@/lib/AuthContext";
 import { TopBar } from "@/components/layout/TopBar";
@@ -21,7 +20,7 @@ import SignupCallbackPage from "@/pages/SignupCallback";
 import AgentRunsPage from "@/pages/AgentRuns";
 import VoiceCampaigns from "@/components/voice/VoiceCampaigns";
 import VoiceCampaignDetail from "@/components/voice/VoiceCampaignDetail";
-// NVIP public marketplace (the agent cards from predev). The SmartSDR LandingPage is no longer the home page;
+// NVIP public marketplace (the agent cards from predev). The NVIP LandingPage is no longer the home page;
 // the file is kept (pages/LandingPage.js).
 import PublicLayout from "@/layouts/PublicLayout";
 import AgentCatalog from "@/pages/public/AgentCatalog";
@@ -31,13 +30,12 @@ import HowItWorks from "@/pages/public/HowItWorks";
 import RequestAccess from "@/pages/public/RequestAccess";
 import BookDemoGate from "@/pages/public/BookDemoGate";
 import EmailCodeAuth from "@/pages/public/EmailCodeAuth";
-import { NextThemesBridge } from "@/context/ThemeContext";
+import { AppThemeProvider, NextThemesBridge } from "@/context/ThemeContext";
 import MarketplaceListingsPage from "@/pages/MarketplaceListings";
 import MarketplaceDetailsPage from "@/pages/MarketplaceDetails";
 // import AdminDashboardPage from "@/pages/AdminDashboard";
 import AudioUploadPage from "@/pages/AudioUpload";
 import CallQualityDashboard from "@/pages/CallQualityDashboard";
-import ManagerDashboard from "@/pages/ManagerDashboard";
 import ProjectsPage from "@/pages/Projects";
 // import AgentPerformancePage from "@/pages/AgentPerformance";
 import GoogleSheetsSyncPage from "@/pages/GoogleSheetsSync";
@@ -51,7 +49,6 @@ import BookDemoPage from "@/pages/BookDemo";
 import StrategistPage from "@/pages/Strategist";
 import ForbiddenPage from "@/pages/Forbidden";
 import UsersAdminPage from "@/pages/admin/Users";
-import TeamsAdminPage from "@/pages/admin/Teams";
 import AgentsPage from "@/pages/Agents";
 import AgentConfigPage from "@/pages/agentConfig/AgentConfigPage";
 import CampaignBuilderPage from "@/pages/campaignBuilder/CampaignBuilderPage";
@@ -80,9 +77,8 @@ import { WorkspaceRedirect } from "@/pages/agentWorkspace/workspaceAgents";
 import ProspectsHub from "@/pages/ProspectsHub";
 import SingleCallPage from "@/pages/SingleCallPage";
 
-// The backend's roles (lib/rbac.js).  Older routes said "admin", a role that never existed.
+// The backend's supported account roles are defined in lib/rbac.js.
 const ADMINS = ['super_admin', 'tenant_admin'];
-const ADMINS_AND_MANAGERS = ['super_admin', 'tenant_admin', 'manager'];
 
 /** The Knowledge Base: legacy mode only; hidden in NEW MODE (sent to the Agents page). */
 function KnowledgeBaseRoute() {
@@ -144,16 +140,16 @@ export function AppShell() {
       <Route path="/welcome" element={<DashboardPage />} />
       <Route path="/leads" element={<ModeRedirect instancesTo="/prospects"><LeadsPage /></ModeRedirect>} />
       <Route path="/research" element={
-        <ProtectedRoute roles={ADMINS_AND_MANAGERS}><ResearchPage /></ProtectedRoute>
+        <ProtectedRoute roles={ADMINS}><ResearchPage /></ProtectedRoute>
       } />
       {/* Reports & Analytics for every role; the backend scopes the data. The previous Reports page is kept at /reports/legacy. */}
       <Route path="/reports" element={<ReportsPage />} />
       <Route path="/reports/legacy" element={
-        <ProtectedRoute roles={ADMINS_AND_MANAGERS}><LegacyReportsPage /></ProtectedRoute>
+        <ProtectedRoute roles={ADMINS}><LegacyReportsPage /></ProtectedRoute>
       } />
       <Route path="/properties" element={<PropertiesPage />} />
       <Route path="/agent-runs" element={
-        <ProtectedRoute roles={ADMINS_AND_MANAGERS}><AgentRunsPage /></ProtectedRoute>
+        <ProtectedRoute roles={ADMINS}><AgentRunsPage /></ProtectedRoute>
       } />
       <Route path="/prospecting" element={<ModeRedirect instancesTo="/prospects"><ProspectingPage /></ModeRedirect>} />
       <Route path="/conversion" element={<ConversionWorkspace />} />
@@ -174,7 +170,6 @@ export function AppShell() {
       <Route path="/settings/users" element={
         <SuperAdminGoesTo to="/admin/tenant-users"><RequirePermission perm={PERMISSIONS.USERS_VIEW}><UsersAdminPage /></RequirePermission></SuperAdminGoesTo>
       } />
-      <Route path="/settings/teams" element={<RequirePermission perm={PERMISSIONS.TEAMS_MANAGE}><TeamsAdminPage /></RequirePermission>} />
       <Route path="/settings/tenants" element={<Navigate to="/admin/tenants" replace />} />
       {/* The agent catalog moved into the platform area with the rest of the Super Admin's pages. */}
       <Route path="/settings/agents" element={<Navigate to="/admin/agent-catalog" replace />} />
@@ -272,7 +267,7 @@ function SidebarShell({ children }) {
 
 function App() {
   return (
-    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="smartsdr-theme">
+    <AppThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="smartsdr-theme">
     <NextThemesBridge>
     <BrowserRouter>
       {/* New pages open at the top instead of at the previous page's scroll position. */}
@@ -314,9 +309,7 @@ function App() {
           <Route path="/projects" element={<ExecAppShell><ProjectsPage /></ExecAppShell>} />
           <Route path="/audio-upload" element={<SidebarShell><AudioUploadPage /></SidebarShell>} />
           <Route path="/call-quality" element={<SidebarShell><CallQualityDashboard /></SidebarShell>} />
-          <Route path="/manager-dashboard" element={<SidebarShell><ManagerDashboard /></SidebarShell>} />
-          {/* <Route path="/agent-performance" element={<ExecAppShell><ProtectedRoute roles={ADMINS_AND_MANAGERS}><AgentPerformancePage /></ProtectedRoute></ExecAppShell>} /> */}
-          <Route path="/sheets-sync" element={<SidebarShell><ProtectedRoute roles={ADMINS_AND_MANAGERS}><GoogleSheetsSyncPage /></ProtectedRoute></SidebarShell>} />
+          <Route path="/sheets-sync" element={<SidebarShell><ProtectedRoute roles={ADMINS}><GoogleSheetsSyncPage /></ProtectedRoute></SidebarShell>} />
           <Route path="/weight-config" element={<SidebarShell><ProtectedRoute roles={ADMINS}><WeightConfigPage /></ProtectedRoute></SidebarShell>} />
           <Route path="/knowledge-base" element={<KnowledgeBaseRoute />} />
 
@@ -345,7 +338,7 @@ function App() {
       <Toaster position="bottom-right" />
     </BrowserRouter>
     </NextThemesBridge>
-    </ThemeProvider>
+    </AppThemeProvider>
   );
 }
 

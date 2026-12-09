@@ -18,12 +18,12 @@ NVIP (Netsmartz Voice Intelligence Platform) is one portal for every Netsmartz v
 
 ## Positioning
 
-Every agent runs on one managed voice stack (Twilio, Vapi, ElevenLabs, Nylas), and the customer's own CRM, ATS or property system stays the system of record. Customers get a workspace login, never raw provider credentials. Guardrails are fixed per agent and shown, not hidden.
+Every agent runs on one managed voice stack (Twilio, Vapi, Nylas), and the customer's own CRM stays the system of record. Customers get a workspace login, never raw provider credentials. Guardrails are fixed per agent and shown, not hidden.
 
 ## Operating Context
 
-- Agents in the catalog (src/config/agents.js): AI Receptionist, Outbound Lead Gen, Inbound Voice SDR (marked most popular), Hiring / Recruitment, Real Estate Agent. Categories: Sales, Recruitment, Support, Real Estate.
-- Path to live (src/pages/public/HowItWorks.jsx): book a demo with a sandboxed agent, pick a package, NVIP provisions it, connect and configure (OAuth to CRM/ATS/calendar), test and go live after the acceptance checklist.
+- Agents in the catalog (src/config/agents.js): AI Receptionist, Outbound Lead Gen, Inbound Voice SDR (marked most popular), Hiring, Real Estate Agent. Categories: Sales, Recruitment, Support, Real Estate.
+- Path to live (src/pages/public/HowItWorks.jsx): book a demo with a sandboxed agent, pick a package, NVIP provisions it, connect and configure (OAuth to CRM/calendar), test and go live after the acceptance checklist.
 - Calendar booking runs through Nylas (Google and Microsoft 365 / Outlook calendars).
 
 ## Capabilities and Constraints
@@ -32,13 +32,13 @@ Every agent runs on one managed voice stack (Twilio, Vapi, ElevenLabs, Nylas), a
 - Agent data comes from `marketplaceApi.listAgents()`; the catalog config is the single source of truth.
 - Prices are placeholders pending commercial sign-off ("From $X/mo" per agent; Starter, Growth, Enterprise tiers).
 - Receptionist and Real Estate have no backend agent yet (shown as Coming soon inside the workspace).
-- Supported integrations to show publicly: Twilio, Vapi, ElevenLabs, Nylas. Do not list other CRMs or vendors.
+- Supported integrations to show publicly: Twilio, Vapi, Nylas. Do not list other CRMs or vendors.
 - Stack: React 19 (CRA + craco), Tailwind 3, framer-motion, three.js. No React Three Fiber.
 
 ## Brand Commitments
 
-- NVIP is a Netsmartz product. The landing hero leads with a large Netsmartz logo above an "NVIP" wordmark, the SmartSDR arrangement (user-confirmed 2026-11-19); the landing header carries no logo. Inner pages and the footer use the Netsmartz │ NVIP lockup. Logo files: `src/assets/netsmartz-27-on-light.png`, `src/assets/netsmartz-27-on-dark.png`.
-- The public site follows the user's approved mockup (2026-11-19, replacing the 2026-11-18 white-and-navy direction): warm cream page, white cards, Netsmartz orange `#FE7725`, navy ink, pill buttons, Inter type, a dark glass orb with headphones on a glowing stand. Light and dark themes both stay; dark follows the SmartSDR site.
+- NVIP is a Netsmartz product. The landing hero leads with a large Netsmartz logo above an "NVIP" wordmark (user-confirmed 2026-11-19); the landing header carries no logo. Inner pages and the footer use the Netsmartz │ NVIP lockup. Logo files: `src/assets/netsmartz-27-on-light.png`, `src/assets/netsmartz-27-on-dark.png`.
+- The public site follows the user's approved mockup (2026-11-19, replacing the 2026-11-18 white-and-navy direction): warm cream page, white cards, Netsmartz orange `#FE7725`, navy ink, pill buttons, Inter type, a dark glass orb with headphones on a glowing stand. Light and dark themes both stay; dark follows the NVIP site.
 
 ## Evidence on Hand
 

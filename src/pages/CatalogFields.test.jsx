@@ -24,7 +24,6 @@ const fabric = field('fabric', 'Fabric', { type: 'choice', matchable: true, matc
 const twill = { id: 'i-1', name: 'Twill', category: 'fabric', price: 900, values: { colour: 'navy', fabric: 'cotton' },
   attrs: { fabric: 'cotton' }, extra: { colour: 'navy' }, active: true, source: 'import', stock: [] };
 const table = (columns) => ({ data: { columns: [...fixed, ...columns], stock: { agent_visible: true, locked: false }, rows: [twill] } });
-const agents = (extra = {}) => ({ republish_scheduled: true, delay_seconds: 30, drafts: [], ...extra });
 
 const openFieldMenu = async (label) => {
   fireEvent.keyDown(screen.getByRole('button', { name: `Field actions for ${label}` }), { key: 'Enter' });
@@ -48,7 +47,7 @@ describe('Agent can filter by this', () => {
   it('turns on matching for Colour and says it became a list of its 11 values (the Raymond case)', async () => {
     const matched = { ...colour, type: 'choice', matchable: true, matching: true, custom: false, allowed_values: COLOURS,
       options: COLOURS };
-    api.updateCatalogField.mockResolvedValue({ data: { ...matched, agents: agents({ drafts: ['Riya'] }) } });
+    api.updateCatalogField.mockResolvedValue({ data: { ...matched } });
     renderWithAuth(<CatalogPage />, { user: USERS.tenant_admin });
     await screen.findByTestId('catalog-row-i-1');
     expect(screen.getByRole('columnheader', { name: /Colour/ })).not.toHaveTextContent('match');
@@ -60,14 +59,13 @@ describe('Agent can filter by this', () => {
     await waitFor(() => expect(api.updateCatalogField).toHaveBeenCalledWith('colour', { matchable: true }));
     const notice = await screen.findByRole('status', { name: 'Catalog change' });
     expect(notice).toHaveTextContent('Colour: converted to a list (pick one) with 11 values.');
-    expect(notice).toHaveTextContent('Your agents will update in about 30 seconds.');
-    expect(notice).toHaveTextContent('Not updated because it has unpublished changes: Riya.');
+    expect(notice).not.toHaveTextContent(/agents will update|unpublished/);  // the agents read the catalog at call time
     await waitFor(() => expect(screen.getByRole('columnheader', { name: /Colour/ })).toHaveTextContent('match'));
   });
 
   it('shows the API note when a field with many values stays text', async () => {
     api.updateCatalogField.mockResolvedValue({ data: { ...colour, matchable: true, matching: true,
-      note: 'more than 50 different values, so it stays a text field', agents: agents() } });
+      note: 'more than 50 different values, so it stays a text field' } });
     renderWithAuth(<CatalogPage />, { user: USERS.manager });
     await screen.findByTestId('catalog-row-i-1');
     fireEvent.click((await openFieldMenu('Colour')).getByRole('menuitemcheckbox', { name: 'Agent can filter by this' }));
@@ -76,7 +74,7 @@ describe('Agent can filter by this', () => {
   });
 
   it('turns matching off from the same item, ticked for a matchable field', async () => {
-    api.updateCatalogField.mockResolvedValue({ data: { ...fabric, matchable: false, agents: agents({ republish_scheduled: false }) } });
+    api.updateCatalogField.mockResolvedValue({ data: { ...fabric, matchable: false } });
     renderWithAuth(<CatalogPage />, { user: USERS.tenant_admin });
     await screen.findByTestId('catalog-row-i-1');
     const item = (await openFieldMenu('Fabric')).getByRole('menuitemcheckbox', { name: 'Agent can filter by this' });
@@ -84,13 +82,6 @@ describe('Agent can filter by this', () => {
     fireEvent.click(item);
     await waitFor(() => expect(api.updateCatalogField).toHaveBeenCalledWith('fabric', { matchable: false }));
     expect(screen.queryByRole('status', { name: 'Catalog change' })).not.toBeInTheDocument(); // nothing to say
-  });
-
-  it('gives a Sales Rep the badge but no menu', async () => {
-    renderWithAuth(<CatalogPage />, { user: USERS.rep });
-    await screen.findByTestId('catalog-row-i-1');
-    expect(screen.getByRole('columnheader', { name: /Fabric/ })).toHaveTextContent('match');
-    expect(screen.queryByRole('button', { name: /Field actions/ })).not.toBeInTheDocument();
   });
 
   it('shows a refusal as an error and changes nothing', async () => {
@@ -112,7 +103,7 @@ describe('Field settings', () => {
   const modeNames = (dialog) => within(dialog.getByLabelText('How to match')).getAllByRole('option').map((o) => o.textContent);
 
   it('edits every setting in plain words and sends only what changed', async () => {
-    api.updateCatalogField.mockResolvedValue({ data: { ...colour, agents: agents() } });
+    api.updateCatalogField.mockResolvedValue({ data: { ...colour } });
     api.setCatalogVisibility.mockResolvedValue({ data: {} });
     renderWithAuth(<CatalogPage />, { user: USERS.tenant_admin });
     await screen.findByTestId('catalog-row-i-1');
@@ -144,7 +135,8 @@ describe('Field settings', () => {
       synonyms: { 'dark blue': 'navy' }, aliases: ['Shade'], ask_lead: true, weight: 3,
     }));
     expect(api.setCatalogVisibility).toHaveBeenCalledWith('colour', false);
-    expect(await screen.findByRole('status', { name: 'Catalog change' })).toHaveTextContent('Your agents will update in about 30 seconds.');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByRole('status', { name: 'Catalog change' })).not.toBeInTheDocument();  // nothing to say
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -217,7 +209,7 @@ describe('Matching order', () => {
   };
 
   it('reorders both lists and saves them together', async () => {
-    api.orderCatalogFields.mockResolvedValue({ data: { columns: [], agents: agents() } });
+    api.orderCatalogFields.mockResolvedValue({ data: { columns: [] } });
     const sheet = await open(USERS.tenant_admin);
     const asks = sheet.getByRole('list', { name: 'Questions the agent asks' });
     expect(names(asks)).toEqual(['Fabric', 'Colour', 'Width']);
@@ -236,7 +228,7 @@ describe('Matching order', () => {
     await waitFor(() => expect(api.orderCatalogFields).toHaveBeenCalledWith({
       ask_order: ['width', 'colour', 'fabric'], relax_order: ['width', 'fabric'], never_relax: ['colour'] }));
     expect(api.updateCatalogField).not.toHaveBeenCalled(); // one request, never one per field
-    expect(await screen.findByRole('status', { name: 'Catalog change' })).toHaveTextContent('Your agents will update');
+    expect(screen.queryByRole('status', { name: 'Catalog change' })).not.toBeInTheDocument();  // nothing to say
   });
 
   it('keeps the sheet open with the reason when the order is refused', async () => {
@@ -246,12 +238,6 @@ describe('Matching order', () => {
     expect(await sheet.findByRole('alert')).toHaveTextContent('Say whether to relax Width too.');
   });
 
-  it('shows a Sales Rep the order without changing it', async () => {
-    const sheet = await open(USERS.rep);
-    expect(names(sheet.getByRole('list', { name: 'Questions the agent asks' }))).toEqual(['Fabric', 'Colour', 'Width']);
-    expect(sheet.queryByRole('button', { name: /Move|Always require|Allow dropping|Save order/ })).not.toBeInTheDocument();
-    expect(sheet.getAllByRole('button', { name: 'Close' }).length).toBeGreaterThan(0);
-  });
 });
 
 describe('Presets', () => {
@@ -273,7 +259,7 @@ describe('Presets', () => {
   };
 
   it('shows what applying adds, keeps what the tenant has, and shows the result', async () => {
-    api.applyCatalogPreset.mockResolvedValue({ data: { preset: 'shop_a', added: ['gsm'], agents: agents() } });
+    api.applyCatalogPreset.mockResolvedValue({ data: { preset: 'shop_a', added: ['gsm'] } });
     const dialog = await open(USERS.tenant_admin);
     expect(dialog.getByText('Nothing you already have is changed or removed.', { exact: false })).toBeInTheDocument();
     const preview = dialog.getByLabelText('What it adds');
@@ -286,28 +272,18 @@ describe('Presets', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Add these fields' }));
     await waitFor(() => expect(api.applyCatalogPreset).toHaveBeenCalledWith('shop_a'));
     expect(await dialog.findByRole('status', { name: 'Preset result' })).toHaveTextContent('Added 1 field from fabric shop: GSM.');
-    // Behind the dialog (hidden from assistive tech until it closes), the page says it too.
-    expect(screen.getByRole('status', { name: 'Catalog change', hidden: true })).toHaveTextContent('Your agents will update');
+    // The page's notice behind the dialog says nothing about republishing agents.
+    expect(screen.getByRole('status', { name: 'Catalog change', hidden: true })).not.toHaveTextContent(/agents will update/);
   });
 
   it('says when every field was already there', async () => {
-    api.applyCatalogPreset.mockResolvedValue({ data: { preset: 'shop_b', added: [], agents: agents({ republish_scheduled: false }) } });
+    api.applyCatalogPreset.mockResolvedValue({ data: { preset: 'shop_b', added: [] } });
     const dialog = await open(USERS.tenant_admin);
     fireEvent.click(dialog.getByLabelText('property developer'));
     expect(dialog.getByText('None: you already have all of them.')).toBeInTheDocument();
     fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
     expect(await dialog.findByRole('status', { name: 'Preset result' }))
       .toHaveTextContent('You already had every field of property developer; nothing was added.');
-  });
-
-  it('lets a Manager look but not apply, and gives a Sales Rep no picker', async () => {
-    const dialog = await open(USERS.manager);
-    expect(dialog.getByText('Only a Tenant Admin can apply a preset.')).toBeInTheDocument();
-    expect(dialog.queryByRole('button', { name: /Add these fields|Apply/ })).not.toBeInTheDocument();
-    cleanupAll();
-    renderWithAuth(<CatalogPage />, { user: USERS.rep });
-    await screen.findByTestId('catalog-row-i-1');
-    expect(screen.queryByRole('button', { name: /Presets/ })).not.toBeInTheDocument();
   });
 
   it('downloads the chosen preset\'s template, for a Manager too', async () => {
@@ -353,7 +329,7 @@ describe('Catalog settings', () => {
   };
 
   it('changes prices, budget and words with a reason, and previews the spoken price', async () => {
-    api.updateCatalogSettings.mockResolvedValue({ data: { ...current, currency: 'AED', changed: ['currency'], agents: agents() } });
+    api.updateCatalogSettings.mockResolvedValue({ data: { ...current, currency: 'AED', changed: ['currency'] } });
     const sheet = await open(USERS.tenant_admin);
     expect(await sheet.findByRole('note', { name: 'Spoken price' })).toHaveTextContent('A price of 1,250,000 will be spoken as “12.5 lakh”.');
     fireEvent.change(sheet.getByLabelText('Currency'), { target: { value: 'AED' } });
@@ -378,7 +354,7 @@ describe('Catalog settings', () => {
       currency: 'AED', budget_tolerance_up: 0.2, demo_label: { hi: 'नमूना' },
       words: { product: { en: 'fabric', hi: 'कपड़ा' } }, reason: 'Dubai showroom' }, undefined));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Save catalog settings' })).not.toBeInTheDocument());
-    expect(screen.getByRole('status', { name: 'Catalog change', hidden: true })).toHaveTextContent('Your agents will update');
+    expect(screen.queryByRole('status', { name: 'Catalog change', hidden: true })).not.toBeInTheDocument();
   });
 
   it('shows a refused save in the reason dialog', async () => {
@@ -411,16 +387,8 @@ describe('Catalog settings', () => {
     expect(rows[1]).toHaveTextContent('What you sell (one): default → fabric');
   });
 
-  it('lets a Manager look but not change anything', async () => {
-    const sheet = await open(USERS.manager);
-    expect(sheet.getByText('Only a Tenant Admin can change these.')).toBeInTheDocument();
-    expect(sheet.getByLabelText('Currency')).toBeDisabled();
-    expect(sheet.getByLabelText('What you sell (one)')).toBeDisabled();
-    expect(sheet.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
-  });
-
   it('has no tenant picker: a Tenant Admin changes their own settings', async () => {
-    api.updateCatalogSettings.mockResolvedValue({ data: { ...current, agents: agents({ republish_scheduled: false }) } });
+    api.updateCatalogSettings.mockResolvedValue({ data: { ...current } });
     const sheet = await open(USERS.tenant_admin);
     expect(sheet.queryByLabelText('Tenant')).not.toBeInTheDocument();
     fireEvent.change(await sheet.findByLabelText('Currency'), { target: { value: 'USD' } });
@@ -431,11 +399,6 @@ describe('Catalog settings', () => {
     await waitFor(() => expect(api.updateCatalogSettings).toHaveBeenCalledWith({ currency: 'USD', reason: 'US branch' }, undefined));
   });
 
-  it('gives a Sales Rep no settings', async () => {
-    renderWithAuth(<CatalogPage />, { user: USERS.rep });
-    await screen.findByTestId('catalog-row-i-1');
-    expect(screen.queryByRole('button', { name: /Catalog settings/ })).not.toBeInTheDocument();
-  });
 });
 
 describe('Import result', () => {
@@ -456,23 +419,20 @@ describe('Import result', () => {
         { row: 6, column: 'Colour', reason: "'Whitee' added; similar to 'white'", kind: 'similar_choice', field: 'colour',
           value: 'whitee', similar_to: 'white' },
         { row: 3, column: 'Price', reason: "'on request' is not a price; left empty" },
-      ],
-      agents: agents({ drafts: ['Zed', 'Riya'] }) });
+      ] });
     const typos = within(result).getByLabelText('Possible typos');
     expect(typos).toHaveTextContent('Possible typos (1)');
     expect(typos).toHaveTextContent('Row 6, Colour: “whitee” was added; it looks like “white”.');
     expect(typos).not.toHaveTextContent('on request');
     expect(result).toHaveTextContent('Left empty (1): these cells did not fit their column.');
     expect(result).toHaveTextContent("Row 3, Price: 'on request' is not a price; left empty");
-    expect(result).toHaveTextContent('Your agents will update in about 30 seconds.');
-    expect(result).toHaveTextContent('Not updated because they have unpublished changes: Zed, Riya.');
+    expect(result).not.toHaveTextContent(/agents will update|unpublished/);
     fireEvent.click(within(typos).getByRole('button', { name: 'Open Colour settings' }));
     expect(await screen.findByRole('dialog', { name: 'Field settings: Colour' })).toBeInTheDocument();
   });
 
   it('says nothing about agents when nothing they use changed', async () => {
-    const result = await upload({ imported: 1, updated: 0, deactivated: 0, rejected: 0, errors: [], warnings: [], columns: [],
-      agents: agents({ republish_scheduled: false }) });
+    const result = await upload({ imported: 1, updated: 0, deactivated: 0, rejected: 0, errors: [], warnings: [], columns: [] });
     expect(result).not.toHaveTextContent('agents');
     expect(within(result).queryByLabelText('Possible typos')).not.toBeInTheDocument();
   });

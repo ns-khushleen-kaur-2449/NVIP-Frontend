@@ -15,7 +15,7 @@ export function VoiceCard({ className = '', style }) {
         <PhoneCall className="h-4 w-4 text-white/40" />
       </div>
       <p className="mt-4 text-sm font-semibold">Qualifying · John</p>
-      <p className="mt-4 text-sm ">Hi! I am ROCKET 🚀 your SmartSDR</p>
+      <p className="mt-4 text-sm ">Hi! I am ROCKET 🚀 your NVIP</p>
       {/* <p className="text-xs text-white/50">Interest: 3 BHK, Mansarovar</p> */}
       <div className="mt-4 flex h-12 items-end gap-1">
         {Array.from({ length: 28 }).map((_, i) => (

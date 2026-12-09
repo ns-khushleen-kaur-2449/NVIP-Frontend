@@ -3,11 +3,10 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, RotateCw } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
-  appointmentAction, getAppointment, getAppointments, getAssistants, getProspects, getVoiceCampaigns, relinkAppointment,
+  appointmentAction, getAppointment, getAppointments, getProspects, getVoiceCampaigns, relinkAppointment,
   resendAppointmentEmail,
 } from '@/lib/api';
 import { useAuth } from '@/lib/AuthContext';
-import { canViewAssistants } from '@/lib/rbac';
 import usePolling from '@/hooks/usePolling';
 import useApiAction, { errorMessage } from '@/hooks/useApiAction';
 import useDisplayZone from '@/hooks/useDisplayZone';
@@ -43,7 +42,7 @@ export const ACTION_META = {
 const leadName = (a) => a.prospect?.name || a.attendee?.name || a.attendee?.email || '—';
 const sourceText = (a) => a.campaign?.name || (a.source_vapi_call_id ? 'Agent call' : '—');
 
-function Filters({ filters, onChange, assistants, campaigns }) {
+function Filters({ filters, onChange, campaigns }) {
   const set = (key) => (e) => onChange({ ...filters, [key]: e.target.value });
   const field = 'h-9 w-full rounded-lg border border-border bg-card px-3 text-sm';
   // Every filter is one width: a long agent or campaign name no longer stretches its box, and on a phone they stack full width.
@@ -54,15 +53,6 @@ function Filters({ filters, onChange, assistants, campaigns }) {
         Search
         <input type="search" value={filters.q} onChange={set('q')} placeholder="Lead, email or phone" className={field} />
       </label>
-      {assistants && (
-        <label className={box}>
-          Agent
-          <select value={filters.agent} onChange={set('agent')} className={field}>
-            <option value="">All agents</option>
-            {assistants.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-        </label>
-      )}
       <label className={box}>
         Campaign
         <select value={filters.campaign} onChange={set('campaign')} className={field}>
@@ -335,13 +325,11 @@ export default function AppointmentsPage({ agentType = '' }) {
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [assistants, setAssistants] = useState(null);
   const [campaigns, setCampaigns] = useState([]);
 
   // Typing in the search waits 300 ms before it asks the server.
   useEffect(() => { const t = setTimeout(() => { setQuery(filters); setPage(1); }, 300); return () => clearTimeout(t); }, [filters]);
   useEffect(() => {
-    if (canViewAssistants(user)) getAssistants().then((r) => setAssistants(r.data)).catch(() => setAssistants(null));
     getVoiceCampaigns().then((r) => setCampaigns(r.data.campaigns)).catch(() => setCampaigns([]));
   }, [user]);
 
@@ -400,7 +388,7 @@ export default function AppointmentsPage({ agentType = '' }) {
         ))}
       </div>
 
-      <Filters filters={filters} onChange={setFilters} assistants={agentType ? null : assistants} campaigns={campaigns} />
+      <Filters filters={filters} onChange={setFilters} campaigns={campaigns} />
 
       {error && <ErrorState message={error} onRetry={load} />}
       {!error && !data && <SkeletonRows rows={6} label="Loading appointments" />}

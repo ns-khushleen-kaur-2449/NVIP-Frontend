@@ -25,6 +25,7 @@ jest.mock('@/lib/api', () => ({
   setAgentVoices: jest.fn(),
   listAvailableAgents: jest.fn(),
   getAgentHealth: jest.fn(),
+  getBillingSubscription: jest.fn(() => Promise.resolve({ data: {} })),
 }));
 
 const HEALTH = {
@@ -33,7 +34,7 @@ const HEALTH = {
 };
 
 const AGENTS = [
-  { id: 'a-1', key: 'sdr', name: 'SmartSDR', industry: 'Sales', description: 'Outbound sales calls', status: 'active', access_scope: 'all' },
+  { id: 'a-1', key: 'sdr', name: 'NVIP', industry: 'Sales', description: 'Outbound sales calls', status: 'active', access_scope: 'all' },
   { id: 'a-2', key: 'hiring', name: 'Hiring', industry: 'HR', description: null, status: 'draft', access_scope: 'selected' },
 ];
 
@@ -263,7 +264,7 @@ describe('Agent catalog admin (Super Admin)', () => {
     api.listAgentAssistants.mockResolvedValue({ data: [LIVE, REPLACED] });
     const user = userEvent.setup();
     const dialog = await openAssistants(user);
-    expect(within(dialog).getByText('Shared assistant of SmartSDR')).toBeInTheDocument();
+    expect(within(dialog).getByText('Shared assistant of NVIP')).toBeInTheDocument();
     const live = await within(dialog).findByTestId('live-assistant');
     expect(within(live).getByText('Outbound SDR shared')).toBeInTheDocument();
     expect(within(live).getByText('vapi-live')).toBeInTheDocument();
@@ -279,7 +280,7 @@ describe('Agent catalog admin (Super Admin)', () => {
     const user = userEvent.setup();
     const dialog = await openAssistants(user);
     await user.click(await within(dialog).findByRole('button', { name: 'Replace assistant' }));
-    const confirm = await screen.findByRole('dialog', { name: /replace the shared assistant of smartsdr/i });
+    const confirm = await screen.findByRole('dialog', { name: /replace the shared assistant of nvip/i });
     expect(confirm).toHaveTextContent('Every organisation on this agent switches to the new assistant');
     const button = within(confirm).getByRole('button', { name: 'Replace assistant' });
     await user.type(within(confirm).getByLabelText(/new vapi assistant id/i), 'vapi-new');

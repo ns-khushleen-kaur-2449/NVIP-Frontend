@@ -6,8 +6,8 @@ import { AgentTile, ButtonLink, Panel } from '../../components/primitives';
 import { cn } from '../../lib/utils';
 
 /**
- * Pricing page (doc §13, FR-PRICE-01). Every amount, allowance, overage rate,
- * setup fee and feature list comes from config/agents.js.
+ * Pricing page (doc §13, FR-PRICE-01). Every amount, allowance, overage rate
+ * and feature list comes from config/agents.js.
  */
 export default function Pricing() {
   // Links like /pricing#inbound-voice-sdr (landing page) land on that agent's tiers.
@@ -73,7 +73,7 @@ function TierCard({ agent, tier }) {
       </div>
 
       <dl className="mt-5 divide-y divide-[var(--nv-line)] text-sm">
-        {[['Included', tier.included], ['Overage', tier.overage], ['Setup fee', tier.setupFee]].map(([label, value]) => (
+        {[['Included', tier.included], ['Overage', tier.overage]].map(([label, value]) => (
           <div key={label} className="flex items-baseline justify-between gap-4 py-2">
             <dt className="text-[var(--nv-muted)]">{label}</dt>
             <dd className="text-right font-semibold tabular-nums">{value}</dd>

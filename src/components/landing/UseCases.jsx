@@ -7,7 +7,7 @@ const BENEFITS = [
   {
     icon: DatabaseZap,
     title: 'Your records stay yours',
-    body: 'Agents look up and update your CRM, ATS or property system. It stays the system of record.',
+    body: 'Agents look up and update your CRM. It stays the system of record.',
   },
   {
     icon: UserRoundCheck,

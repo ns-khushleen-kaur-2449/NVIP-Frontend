@@ -25,7 +25,7 @@ test('several agents can be picked and are sent together, in catalog order', asy
   open();
   expect(screen.getByTestId('wave')).toBeInTheDocument(); // the sign-in page's background
   fill();
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Hiring / Recruitment' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Hiring' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Outbound Lead Gen' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Real Estate Agent' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Real Estate Agent' })); // and untick again

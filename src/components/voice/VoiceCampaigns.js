@@ -114,7 +114,7 @@ export default function VoiceCampaigns() {
   });
   const filters = useMemo(() => statusFilters(campaigns), [campaigns]);
   const shown = useMemo(() => (campaigns || []).filter((c) => status === 'all' || chipOf(c) === status), [campaigns, status]);
-  // Sales Reps and Super Admins delete nothing; the backend decides the rest (a Manager: own or team's).
+  // Only a Tenant Admin deletes (any campaign of their tenant); the backend decides.
   const canDelete = canDeleteCampaigns(user);
   const canCreate = canCreateCampaigns(user);
 

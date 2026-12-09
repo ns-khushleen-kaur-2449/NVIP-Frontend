@@ -3,7 +3,7 @@
   "generatedAt": "2026-11-18T00:00:00Z",
   "title": "Design System: NVIP public site",
   "extensions": {
-    "scope": "Public site only (.nv-public): /, /marketplace/:slug, /pricing, /how-it-works, /request-demo, /request-quote. The signed-in workspace keeps its own pre-existing :root --nv-* cream/charcoal tokens and SmartSDR styles, not governed here.",
+    "scope": "Public site only (.nv-public): /, /marketplace/:slug, /pricing, /how-it-works, /request-demo, /request-quote. The signed-in workspace keeps its own pre-existing :root --nv-* cream/charcoal tokens and NVIP styles, not governed here.",
     "colorMeta": {
       "white-ground": { "role": "neutral", "displayName": "White Ground", "canonical": "#FFFFFF", "cssVar": "--nv-bg / --nv-surface" },
       "quiet-surface": { "role": "neutral", "displayName": "Quiet Surface", "canonical": "#F5F6F8", "cssVar": "--nv-surface-2" },

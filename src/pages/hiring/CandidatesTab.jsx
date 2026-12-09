@@ -57,7 +57,7 @@ function ResumeCell({ candidate, onOpen }) {
 
 /**
  * The organisation's candidates: their job, details, uploaded resume and its score, and their consent to be called.
- * Tenant Admins and Managers add candidates (by uploading resumes, or by typing details), edit them and upload resumes;
+ * Tenant Admins add candidates (by uploading resumes, or by typing details), edit them and upload resumes;
  * everyone else reads. A resume is read and scored in the background, so the list refreshes by itself meanwhile.
  */
 export default function CandidatesTab() {

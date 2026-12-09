@@ -185,7 +185,7 @@ function JobRow({ job, canManage, toggling, expanded, onExpand, onQuestions, onS
 
 /**
  * Jobs, their description, resume weights, intake questions and audio-screening questions.  Tenant Admins and
- * Managers change them; everyone else reads.  The status filter asks the backend; the search narrows the loaded list.
+ * Tenant Admins change them.  The status filter asks the backend; the search narrows the loaded list.
  */
 export default function JobsTab() {
   const { can } = useAuth();

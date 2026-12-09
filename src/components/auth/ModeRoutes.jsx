@@ -3,8 +3,7 @@
 
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
-import { featureOn, isSharedMode } from '@/lib/rbac';
-import VoiceAgentPage from '@/pages/VoiceAgent';
+import { featureOn } from '@/lib/rbac';
 
 /** `to` with the current query string (and hash) kept; params already in `to` win. */
 export function keepQuery(to, location) {
@@ -30,24 +29,19 @@ export function OldCampaignRouteRedirect() {
 }
 
 /**
- * /voice_agent in NEW MODE: its tabs moved to their own pages, except what still has no other home. The Assistant
- * builder stays here while shared assistants are off (it still drives calls) and Assistant requests stay for
- * everyone who could use them. The query (apart from `tab`) is kept.
+ * /voice_agent: the old Voice Agent page is gone (shared assistants are the only mode).  Each of its tabs has a page
+ * of its own; anything else goes to the campaign builder.  The query (apart from `tab`) is kept.
  */
 export function VoiceAgentModeRedirect() {
-  const { user } = useAuth();
   const location = useLocation();
   const [params] = useSearchParams();
-  if (!featureOn(user, 'agent_instances')) return <VoiceAgentPage />;
   const tab = params.get('tab');
   const rest = { ...location, search: (() => { const p = new URLSearchParams(location.search); p.delete('tab'); p.delete('view'); return p.toString() ? `?${p}` : ''; })() };
   const go = (to) => <Navigate to={keepQuery(to, rest)} replace />;
   if (tab === 'logs' || params.get('view') === 'logs') return go('/call-logs');
-  if (tab === 'builder' || tab === 'csv' || !tab) return go('/voice-campaigns/new');
   if (tab === 'campaigns') return go('/voice-campaigns');
   if (tab === 'single') return go('/single-call');
-  if (tab === 'kb') return go('/agents'); // the Knowledge Base is hidden in NEW MODE
-  if (tab === 'create') return isSharedMode(user) ? go('/agents/sdr_outbound') : <VoiceAgentPage />;
-  return <VoiceAgentPage />; // requests, and any tab without a new home
+  if (tab === 'kb') return go('/agents');
+  if (tab === 'create') return go('/agents/sdr_outbound');
+  return go('/voice-campaigns/new');  // builder, csv, requests, none
 }
-

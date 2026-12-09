@@ -58,13 +58,8 @@ it('has the brochure requests for Tenant Admins and Managers, opened from a foll
   expect(screen.getByRole('tab', { name: 'Brochure requests' })).toHaveAttribute('aria-selected', 'true');
 });
 
-it('opens the requests from the link, and gives a Sales Rep no requests tab', async () => {
+it('opens the requests from the link', async () => {
   api.listBrochureRequests.mockResolvedValue({ data: [] });
-  const { unmount } = renderInbox(USERS.tenant_admin, '/inbox?view=requests');
+  renderInbox(USERS.tenant_admin, '/inbox?view=requests');
   expect(await screen.findByText('No brochure requests yet.')).toBeInTheDocument();
-  unmount();
-  renderInbox(USERS.rep, '/inbox?view=requests');
-  await screen.findByTestId('lead-email-e-1');
-  expect(screen.queryByRole('tab', { name: 'Brochure requests' })).not.toBeInTheDocument();
-  expect(api.listBrochureRequests).toHaveBeenCalledTimes(1);
 });

@@ -5,7 +5,6 @@ import OperationsPage from './Operations';
 import UsagePage from './Usage';
 import PeriodPicker, { periodRange } from '@/components/admin/PeriodPicker';
 import AdminOverviewPage from './Overview';
-import HierarchyPage from './Hierarchy';
 import TenantSettingsDialog from '@/components/admin/TenantSettingsDialog';
 
 jest.mock('@/lib/api');
@@ -63,24 +62,23 @@ test('operations show codes and retry only what can be retried', async () => {
 test('usage shows seats and opens the limits of that tenant', async () => {
   api.getAdminUsage.mockResolvedValue({ data: { totals: { calls: 0, minutes: 0, cost: null, calls_with_unknown_cost: 0 }, tenants: [
     { tenant_id: 't-1', name: 'Apex', calls: 0, minutes: 0, cost: null, calls_with_unknown_cost: 0, monthly_minutes_limit: null, limit_warning: null,
-      monthly_calls: { used: 80, limit: 100, full: false }, manager_seats: { used: 2, limit: 2, full: true }, rep_seats: { used: 4, limit: null, full: false } }] } });
-  const limits = { monthly_minutes: null, monthly_calls: 100, concurrent_calls: null, manager_seats: 2, rep_seats: null };
+      monthly_calls: { used: 80, limit: 100, full: false }, admin_seats: { used: 2, limit: 2, full: true } }] } });
+  const limits = { monthly_minutes: null, monthly_calls: 100, concurrent_calls: null, admin_seats: 2 };
   api.getTenantSettings.mockResolvedValue({ data: { status: 'active', dialing_paused: false, limits, features: [], tenant_admins: [] } });
-  api.setTenantLimits.mockResolvedValue({ data: { status: 'active', dialing_paused: false, limits: { ...limits, rep_seats: 10 }, features: [], tenant_admins: [] } });
+  api.setTenantLimits.mockResolvedValue({ data: { status: 'active', dialing_paused: false, limits: { ...limits, admin_seats: 10 }, features: [], tenant_admins: [] } });
   render(<UsagePage />);
   const row = await screen.findByTestId('usage-row-t-1');
   expect(row).toHaveTextContent('2 / 2');
   expect(row).toHaveTextContent('80 / 100');
-  expect(row).toHaveTextContent('4 / No limit');
   fireEvent.click(within(row).getByRole('button', { name: 'Edit limits' }));
-  fireEvent.change(await screen.findByLabelText('Sales rep seats (enforced)'), { target: { value: '10' } });
+  fireEvent.change(await screen.findByLabelText('Tenant Admin seats (enforced)'), { target: { value: '10' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save limits' }));
   const dialogs = await screen.findAllByRole('dialog');
   const reason = dialogs[dialogs.length - 1];
   fireEvent.change(within(reason).getByRole('textbox'), { target: { value: 'New contract' } });
   fireEvent.click(within(reason).getByRole('button', { name: 'Save limits' }));
   await waitFor(() => expect(api.setTenantLimits).toHaveBeenCalledWith('t-1',
-    { monthly_minutes: null, monthly_calls: 100, concurrent_calls: null, manager_seats: 2, rep_seats: 10, reason: 'New contract' }));
+    { monthly_minutes: null, monthly_calls: 100, concurrent_calls: null, admin_seats: 10, reason: 'New contract' }));
 });
 
 test('usage shows unknown cost and limit warnings', async () => {
@@ -141,30 +139,6 @@ test('an orphaned record needs a tenant, its typed id and a reason before it can
   expect(api.reassignOrphan).not.toHaveBeenCalled();
 });
 
-test('the hierarchy shows totals, then each tenant opens to its people by name and email', async () => {
-  const rep = (id, name, status = 'active') => ({ id, name, email: `${name.toLowerCase()}@apex.example`, status });
-  api.getUserHierarchy.mockResolvedValue({ data: {
-    totals: { users: 9, tenants: 1, tenant_admins: 1, managers: 2, sales_reps: 3, platform_admins: 1, active: 9, inactive: 0 },
-    tenants: [{ tenant_id: 't-1', name: 'Apex', status: 'active', user_count: 6, manager_count: 2, sales_rep_count: 3,
-      tenant_admins: [rep(1, 'Owner')],
-      managers: [{ ...rep(7, 'Mona'), sales_reps: [rep(11, 'Asha'), rep(12, 'Bina', 'inactive')] }, { ...rep(8, 'Zed'), sales_reps: [] }],
-      sales_reps_without_team: [rep(13, 'Solo')] }],
-  } });
-  render(<HierarchyPage />);
-  expect(await screen.findByTestId('total-users')).toHaveTextContent('9');
-  const tenant = screen.getByTestId('hierarchy-t-1');
-  expect(tenant).toHaveTextContent('6 users');
-  expect(tenant).not.toHaveTextContent('owner@apex.example');
-  fireEvent.click(within(tenant).getByRole('button'));
-  expect(screen.getByTestId('person-1')).toHaveTextContent('owner@apex.example');
-  expect(screen.getByTestId('person-7')).toHaveTextContent('Mona');
-  expect(screen.getByTestId('person-11')).toHaveTextContent('asha@apex.example');
-  expect(screen.getByTestId('person-12')).toHaveTextContent('inactive');
-  expect(tenant).toHaveTextContent('No sales reps');
-  expect(tenant).toHaveTextContent('No manager');
-  expect(screen.getByTestId('person-13')).toHaveTextContent('Solo');
-});
-
 const PERIOD = { key: 'last_month', label: 'Last month', start: '2026-10-01T00:00:00Z', end: '2026-11-01T00:00:00Z' };
 
 it('shows the dates of the period and splits attempts from connected calls', async () => {
@@ -207,8 +181,8 @@ it('shows the real failure total when only the newest are listed', async () => {
 });
 
 it('shows the seat override already in place', async () => {
-  api.getTenantSettings.mockResolvedValue({ data: { status: 'active', dialing_paused: false, limits: { manager_seats: 2 },
-    seat_overrides: { manager: 1, rep: 0 }, features: [], tenant_admins: [] } });
+  api.getTenantSettings.mockResolvedValue({ data: { status: 'active', dialing_paused: false, limits: { admin_seats: 2 },
+    seat_override: 1, features: [], tenant_admins: [] } });
   render(<TenantSettingsDialog tenant={{ tenant_id: 't-1', name: 'Acme' }} onOpenChange={() => {}} />);
-  expect(await screen.findByTestId('seat-overrides')).toHaveTextContent('Manager +1 · Sales rep +0');
+  expect(await screen.findByTestId('seat-overrides')).toHaveTextContent('Tenant Admin +1');
 });

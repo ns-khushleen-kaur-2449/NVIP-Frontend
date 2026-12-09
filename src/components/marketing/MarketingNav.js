@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import BrandLockup from '@/components/shared/BrandLockup';
 
 const PLATFORM = [
-  { icon: LayoutGrid, label: 'What is SmartSDR?', desc: 'The complete platform overview', to: '/#what' },
+  { icon: LayoutGrid, label: 'What is NVIP?', desc: 'The complete platform overview', to: '/#what' },
   { icon: Sparkles, label: 'Features', desc: 'Every tool for AI real-estate sales', to: '/#platform' },
   { icon: PhoneCall, label: 'Voice Agent', desc: 'Autonomous AI that calls & qualifies leads', to: '/#voice-agent' },
   { icon: Calendar, label: 'Scheduling', desc: 'Auto-book site visits & callbacks', to: '/#scheduling' },
@@ -52,7 +52,7 @@ export default function MarketingNav({ overHero = false, showBrand = true }) {
             centred. The landing page hides the brand (its hero carries the big lockup). */}
         <div className="flex-1">
           {showBrand && (
-            <Link to="/" aria-label="SmartSDR by Netsmartz — home"
+            <Link to="/" aria-label="NVIP by Netsmartz — home"
               className={cn('inline-flex items-center transition-colors duration-500', textLight ? 'text-white' : 'text-[var(--ink)]')}>
               <BrandLockup size="md" tone={textLight ? 'onDark' : 'auto'} className="hidden sm:inline-flex" />
               <BrandLockup size="sm" tone={textLight ? 'onDark' : 'auto'} className="sm:hidden" />
@@ -74,7 +74,7 @@ export default function MarketingNav({ overHero = false, showBrand = true }) {
             onClick={() => setMenu((v) => (v === 'why' ? null : 'why'))}
             className={cn('flex items-center gap-1 transition-colors hover:text-[var(--pine)]', menu === 'why' && 'text-[var(--pine)]')}
           >
-            Why SmartSDR <ChevronDown className={cn('h-4 w-4 transition-transform', menu === 'why' && 'rotate-180')} />
+            Why NVIP <ChevronDown className={cn('h-4 w-4 transition-transform', menu === 'why' && 'rotate-180')} />
           </button>
           <Link to="/#pricing" onMouseEnter={() => setMenu(null)}
             className="mk-underline transition-colors hover:text-[var(--pine)]">
@@ -131,7 +131,7 @@ export default function MarketingNav({ overHero = false, showBrand = true }) {
                 <div className="mx-auto max-w-lg rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-6 text-center shadow-2xl">
                   <div className="flex items-center justify-center gap-2 text-[var(--pine)]">
                     <Sparkles className="h-4 w-4" />
-                    <span className="mk-eyebrow">Why SmartSDR</span>
+                    <span className="mk-eyebrow">Why NVIP</span>
                   </div>
                   <p className="mt-3 text-[0.95rem] leading-relaxed text-[var(--ink)]/85">
                     Netsmartz SDR acts as your intelligent AI Sales Development Representative, working 24/7 to
@@ -140,7 +140,7 @@ export default function MarketingNav({ overHero = false, showBrand = true }) {
                   </p>
                   <Link to="/#how" onClick={() => setMenu(null)}
                     className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--pine)] hover:text-[var(--pine-2)]">
-                    See why teams choose SmartSDR <ChevronDown className="h-4 w-4 -rotate-90" />
+                    See why teams choose NVIP <ChevronDown className="h-4 w-4 -rotate-90" />
                   </Link>
                 </div>
               )}
@@ -160,7 +160,7 @@ export default function MarketingNav({ overHero = false, showBrand = true }) {
               </Link>
             ))}
             <div className="my-2 h-px bg-[var(--line)]" />
-            <Link to="/#how" onClick={() => setOpen(false)} className="py-2 text-lg text-[var(--ink)]">Why SmartSDR</Link>
+            <Link to="/#how" onClick={() => setOpen(false)} className="py-2 text-lg text-[var(--ink)]">Why NVIP</Link>
             <Link to="/#pricing" onClick={() => setOpen(false)} className="py-2 text-lg text-[var(--ink)]">Pricing</Link>
           </div>
           <div className="flex flex-col gap-3 border-t border-[var(--line)] pt-4">

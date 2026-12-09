@@ -363,7 +363,7 @@ function ExecutiveDialog({ open, onOpenChange, executive, meetingTypes, candidat
   );
 }
 
-/** Tenant Admin (Managers view): meeting types and executives behind the appointment tools. */
+/** Tenant Admin: meeting types and executives behind the appointment tools. */
 export default function SchedulingSetup({ canEdit }) {
   const [meetingTypes, setMeetingTypes] = useState([]);
   const [executives, setExecutives] = useState([]);

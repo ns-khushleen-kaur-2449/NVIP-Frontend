@@ -10,7 +10,7 @@ import {
 } from '@/lib/campaignSelection';
 
 jest.mock('@/lib/api', () => ({
-  getProspectsPage: jest.fn(), getProspectSources: jest.fn(), getAssistants: jest.fn(), getCatalogItems: jest.fn(),
+  getProspectsPage: jest.fn(), getProspectSources: jest.fn(), getCatalogItems: jest.fn(),
   checkCampaignSchedule: jest.fn(), previewCampaignOffer: jest.fn(), previewCampaign: jest.fn(), createVoiceCampaign: jest.fn(),
   getAgentInstance: jest.fn(), getAgentInstanceVersion: jest.fn(), getTimezones: jest.fn(), importProspects: jest.fn(),
   previewProspectImport: jest.fn(),
@@ -35,7 +35,6 @@ beforeEach(() => {
   jest.clearAllMocks();
   serve();
   api.getProspectSources.mockResolvedValue({ data: { sources: [{ value: 'website', label: 'Website', count: TOTAL }] } });
-  api.getAssistants.mockResolvedValue({ data: [] });
   api.getCatalogItems.mockResolvedValue({ data: { items: [] } });
 });
 

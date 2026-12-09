@@ -62,28 +62,6 @@ export function matchingNote(before, after) {
   return null;
 }
 
-/** What a catalog change means for the agents (`agents` in every mutating response), or null for nothing to say. */
-export function republishMessage(agents) {
-  if (!agents) return null;
-  const parts = [];
-  if (agents.republish_scheduled) {
-    const seconds = Math.max(1, Math.round(agents.delay_seconds || 30));
-    parts.push(`Your agents will update in about ${seconds} second${seconds === 1 ? '' : 's'}.`);
-  }
-  if (agents.drafts?.length) {
-    parts.push(`Not updated because ${agents.drafts.length === 1 ? 'it has' : 'they have'} unpublished changes: `
-      + `${agents.drafts.join(', ')}. Publish ${agents.drafts.length === 1 ? 'it' : 'them'} to give `
-      + `${agents.drafts.length === 1 ? 'it' : 'them'} this change.`);
-  }
-  for (const agent of agents.missing_words || []) {
-    // The agent speaks a language whose pack needs these catalog words in that language; this change left it without.
-    const words = (agent.words || []).map((w) => (w.startsWith('field:') ? `the ${w.slice(6)} field's name` : w.replace(/_/g, ' ')));
-    parts.push(`${agent.name} was not updated: it says or reads ${words.join(', ')}, which now ${words.length === 1 ? 'has' : 'have'} `
-      + 'no text in its language. Add them in Catalog settings (words, demo label) or the field settings, then publish it.');
-  }
-  return parts.length ? parts.join(' ') : null;
-}
-
 const sameList = (a = [], b = []) => a.length === b.length && a.every((v, i) => v === b[i]);
 const sameObject = (a = {}, b = {}) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 

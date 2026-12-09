@@ -129,10 +129,10 @@ describe('Editing a lead', () => {
   });
 });
 
-describe('Archiving and deleting a lead (Managers archive, Tenant Admins also delete)', () => {
+describe('Archiving and deleting a lead (Tenant Admins)', () => {
   const openLead = (user) => renderWithAuth(<LeadsPage />, { user, path: '/leads?prospect=p1' });
 
-  it.each([['rep', false, false], ['manager', true, false], ['tenant_admin', true, true]])(
+  it.each([['tenant_admin', true, true]])(
     'a %s sees Archive: %s, Delete: %s on an open lead', async (role, archive, remove) => {
       openLead(USERS[role]);
       await screen.findByRole('button', { name: 'Close the lead' });
@@ -184,18 +184,6 @@ describe('Archiving and deleting a lead (Managers archive, Tenant Admins also de
     await waitFor(() => expect(screen.queryByTestId('lead-row-p1')).not.toBeInTheDocument());
   });
 
-  it('a Manager restores but cannot delete, and a Sales Rep only looks', async () => {
-    await openArchived('manager');
-    expect(await screen.findByRole('button', { name: 'Restore Aditi Attri' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Delete Aditi Attri' })).not.toBeInTheDocument();
-  });
-
-  it('a Sales Rep sees archived leads without actions or a detail panel', async () => {
-    const user = await openArchived('rep');
-    expect(screen.queryByRole('button', { name: /Restore|Delete/ })).not.toBeInTheDocument();
-    await user.click(screen.getByText('Aditi Attri'));
-    expect(screen.queryByRole('button', { name: 'Close the lead' })).not.toBeInTheDocument();
-  });
 });
 
 describe('Adding a lead', () => {

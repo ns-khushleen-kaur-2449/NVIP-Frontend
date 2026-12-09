@@ -3,12 +3,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthContext } from '@/lib/AuthContext';
 import { creatableRoles, hasPermission } from '@/lib/rbac';
 
-/** Test users, one per role, in tenant t-1 (the manager leads team 3). */
+/** Test users, including compatibility keys used by older focused tests. */
 export const USERS = {
-  super_admin: { id: 1, name: 'Sam Super', email: 'sam@x.co', role: 'super_admin', tenant_id: null, manager_user_id: null },
-  tenant_admin: { id: 2, name: 'Tara Admin', email: 'tara@x.co', role: 'tenant_admin', tenant_id: 't-1', manager_user_id: null },
-  manager: { id: 3, name: 'Manu Manager', email: 'manu@x.co', role: 'manager', tenant_id: 't-1', manager_user_id: null },
-  rep: { id: 4, name: 'Rita Rep', email: 'rita@x.co', role: 'rep', tenant_id: 't-1', manager_user_id: 3 },
+  super_admin: { id: 1, name: 'Sam Super', email: 'sam@x.co', role: 'super_admin', tenant_id: null },
+  tenant_admin: { id: 2, name: 'Tara Admin', email: 'tara@x.co', role: 'tenant_admin', tenant_id: 't-1' },
+  manager: { id: 3, name: 'Manu Admin', email: 'manu@x.co', role: 'tenant_admin', tenant_id: 't-1' },
+  rep: { id: 4, name: 'Rita Admin', email: 'rita@x.co', role: 'tenant_admin', tenant_id: 't-1' },
 };
 
 export function authValue(user, overrides = {}) {

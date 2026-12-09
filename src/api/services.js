@@ -9,7 +9,7 @@
 import { http, call } from './client';
 import { AGENTS, TIERS } from '../config/agents';
 import {
-  mockTenant, mockMyAgents, mockDashboard, mockOrders, mockUsage, mockTeam, mockIntegrations,
+  mockTenant, mockMyAgents, mockDashboard, mockOrders, mockUsage, mockIntegrations,
 } from './mocks';
 import { ROLES } from '../config/roles';
 
@@ -36,7 +36,7 @@ export const authApi = {
     call(() => http.post('/auth/login', { email, password }), () => ({
       token: 'mock-token',
       user: { id: 'u_1', name: email.split('@')[0] || 'Demo user', email, role: role || ROLES.TENANT_ADMIN },
-      tenant: role === ROLES.PLATFORM_ADMIN ? { id: 'tnt_netsmartz', name: 'Netsmartz', parent: null } : mockTenant,
+      tenant: role === ROLES.SUPER_ADMIN ? { id: 'tnt_netsmartz', name: 'Netsmartz', parent: null } : mockTenant,
     })),
 };
 
@@ -50,6 +50,5 @@ export const workspaceApi = {
   transition: (id, to) => call(() => http.post(`/agents/${id}/lifecycle`, { to }), () => ({ id, lifecycle: to })),
   orders: () => call(() => http.get('/orders'), mockOrders),
   usage: () => call(() => http.get('/usage'), mockUsage),
-  team: () => call(() => http.get('/team'), mockTeam),
   integrations: () => call(() => http.get('/integrations'), mockIntegrations),
 };

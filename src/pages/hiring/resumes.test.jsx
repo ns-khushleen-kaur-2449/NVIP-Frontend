@@ -152,14 +152,6 @@ describe('Hiring: the candidate list with resumes', () => {
     }
   });
 
-  test('a rep sees the list and scores but no way to upload or edit', async () => {
-    open('rep');
-    const row = await screen.findByTestId('candidate-row-c-1');
-    expect(screen.queryByRole('button', { name: /upload resumes/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /new candidate/i })).not.toBeInTheDocument();
-    expect(within(row).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(within(row).getByRole('button', { name: 'Scores' })).toBeInTheDocument();
-  });
 });
 
 describe('Hiring: uploading resumes', () => {
@@ -409,16 +401,6 @@ describe('Hiring: scores', () => {
     const form = await openScores(user);
     expect(await form.findByText(/no resume has been uploaded/i)).toBeInTheDocument();
     expect(form.getByRole('button', { name: 'Upload resume' })).toBeInTheDocument();
-  });
-
-  test('a rep reads scores but cannot retry or replace', async () => {
-    api.listHiringScores.mockResolvedValue({ data: [{ ...SCORED, status: 'failed', score: null, categories: [], bullets: [],
-      failure_message: 'The AI could not score this resume just now. Try again in a moment.' }] });
-    const user = userEvent.setup();
-    const form = await openScores(user, 'rep');
-    expect(await form.findByRole('alert')).toBeInTheDocument();
-    expect(form.queryByRole('button', { name: 'Score again' })).not.toBeInTheDocument();
-    expect(form.queryByRole('button', { name: /replace resume|upload resume/i })).not.toBeInTheDocument();
   });
 
   test('replacing from the scores opens the upload for that candidate', async () => {

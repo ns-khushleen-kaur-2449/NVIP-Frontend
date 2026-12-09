@@ -15,7 +15,6 @@ const handoff = {
 
 beforeEach(() => {
   jest.resetAllMocks();
-  api.getAssistants.mockResolvedValue({ data: [] });
   api.getScheduledCalls.mockResolvedValue({ data: { scheduled_calls: [] } });
   api.getCallbackHandoffCount.mockResolvedValue({ data: { open: 1 } });
   api.getCallbackHandoffs.mockResolvedValue({ data: { handoffs: [handoff] } });

@@ -26,7 +26,7 @@ test('four agents, all Available (Inbound SDR included), no Receptionist', async
     const card = (await screen.findByRole('heading', { name })).closest('a');
     return within(card).getByText(/^(Available|Coming soon)$/).textContent;
   };
-  const available = await Promise.all(['Outbound Lead Gen', 'Inbound Voice SDR', 'Hiring / Recruitment', 'Real Estate Agent'].map(status));
+  const available = await Promise.all(['Outbound Lead Gen', 'Inbound Voice SDR', 'Hiring', 'Real Estate Agent'].map(status));
   expect(available).toEqual(['Available', 'Available', 'Available', 'Available']);
   expect(screen.queryByRole('heading', { name: 'AI Receptionist' })).not.toBeInTheDocument();
   expect((await screen.findByRole('heading', { name: 'Outbound Lead Gen' })).closest('a')).toHaveAttribute('href', '/marketplace/outbound-lead-gen');

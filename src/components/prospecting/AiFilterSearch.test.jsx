@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createSavedFilter, getFilterFields, getShareTargets, parseFilterText, searchProspectsByFilter, shareProspects } from '@/lib/api';
+import { createSavedFilter, getFilterFields, parseFilterText, searchProspectsByFilter } from '@/lib/api';
 import AiFilterSearch from './AiFilterSearch';
 
 jest.mock('@/lib/api', () => ({
@@ -9,8 +9,6 @@ jest.mock('@/lib/api', () => ({
   searchProspectsByFilter: jest.fn(),
   createSavedFilter: jest.fn(),
   updateSavedFilter: jest.fn(),
-  getShareTargets: jest.fn(),
-  shareProspects: jest.fn(),
 }));
 
 const CONDITION = { field: 'job_title', op: 'contains', value: 'CTO' };
@@ -98,32 +96,6 @@ it('offers no selection without onUseSelected', async () => {
   expect(screen.queryByRole('button', { name: /add to lead-to-campaign builder/i })).not.toBeInTheDocument();
 });
 
-describe('sharing ticked prospects with the team', () => {
-  it('shares them with exactly the people ticked', async () => {
-    const user = userEvent.setup();
-    searchProspectsByFilter.mockResolvedValue(results([{ ...prospect('a', 'Asha Rao'), phone: '+919800000001' }]));
-    getShareTargets.mockResolvedValue({ data: { users: [
-      { user_id: 7, name: 'Rep One', role: 'rep' }, { user_id: 8, name: 'Rep Two', role: 'rep' },
-    ] } });
-    shareProspects.mockResolvedValue({ data: { shared: 1, already_shared: 0 } });
-    render(<AiFilterSearch canShareProspects />);
-
-    await user.click(await screen.findByRole('checkbox', { name: 'Select Asha Rao' }));
-    await user.click(screen.getByRole('button', { name: /share with team/i }));
-    const dialog = await screen.findByRole('dialog');
-    await user.click(await within(dialog).findByLabelText(/Rep Two/));
-    await user.click(within(dialog).getByRole('button', { name: 'Share with 1' }));
-    expect(shareProspects).toHaveBeenCalledWith(['a'], [8]);
-  });
-
-  it('is not offered to people who cannot share', async () => {
-    searchProspectsByFilter.mockResolvedValue(results([{ ...prospect('a', 'Asha Rao'), phone: '+919800000001' }]));
-    render(<AiFilterSearch onUseSelected={jest.fn()} />);
-    await screen.findByText('Asha Rao');
-    expect(screen.queryByRole('button', { name: /share with team/i })).not.toBeInTheDocument();
-  });
-});
-
 it('keeps working by hand when the AI service is down', async () => {
   const user = userEvent.setup();
   parseFilterText.mockRejectedValue({ response: { status: 503, data: { detail: 'The AI service is not available right now.' } } });
@@ -158,7 +130,7 @@ describe('saving a filter', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save filter' }));
   };
 
-  it('a Manager can share it with the organisation', async () => {
+  it('a Tenant Admin can share it with the organisation', async () => {
     const user = userEvent.setup();
     const onSaved = jest.fn();
     render(<AiFilterSearch canShare onSaved={onSaved} />);
@@ -171,7 +143,7 @@ describe('saving a filter', () => {
     expect(onSaved).toHaveBeenCalled();
   });
 
-  it('a Sales Rep is not offered sharing', async () => {
+  it('does not offer sharing when disabled', async () => {
     const user = userEvent.setup();
     render(<AiFilterSearch canShare={false} />);
     await save(user, { share: false });

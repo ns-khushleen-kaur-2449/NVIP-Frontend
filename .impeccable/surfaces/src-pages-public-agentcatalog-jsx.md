@@ -9,13 +9,13 @@ related_targets: ["src/layouts/PublicLayout.jsx"]
 
 Scope: `/` (src/pages/public/AgentCatalog.jsx) inside the public layout (src/layouts/PublicLayout.jsx). Visitor mode: Persuade.
 
-Audience and job: business buyers (sales, recruitment, support, real estate, MSPs) choosing a voice agent. Action: Book a demo (primary), Get a quote (secondary). Proof: Netsmartz company facts only (since 1999, 2000+ clients, 1500+ people); a sample transcript labelled as a sample. Constraints: agent data from marketplaceApi.listAgents(); one heading per agent name (route test); integrations limited to shipped ones (Zoho CRM, Google Calendar and Outlook via Nylas, Twilio, Vapi, ElevenLabs).
+Audience and job: business buyers (sales, recruitment, support, real estate, MSPs) choosing a voice agent. Action: Book a demo (primary), Get a quote (secondary). Proof: Netsmartz company facts only (since 1999, 2000+ clients, 1500+ people); a sample transcript labelled as a sample. Constraints: agent data from marketplaceApi.listAgents(); one heading per agent name (route test); integrations limited to shipped ones (Zoho CRM, Google Calendar and Outlook via Nylas, Twilio, Vapi).
 
 ## Direction contract
 
 THESIS: The page shows the voice agent as an object you can picture: a dark glass orb wearing headphones on a lit stand, surrounded by what it does. The catalog follows as the decision.
 
-OWN-WORLD: The user's approved mockup (2026-11-19). Warm cream ground with a peach wash; white cards and chips; Netsmartz orange #FE7725 with navy labels; pill buttons; Inter bold and tight; warm brown-tinted soft shadows. Dark theme follows the SmartSDR site (near-black, orange light, faint grid).
+OWN-WORLD: The user's approved mockup (2026-11-19). Warm cream ground with a peach wash; white cards and chips; Netsmartz orange #FE7725 with navy labels; pill buttons; Inter bold and tight; warm brown-tinted soft shadows. Dark theme follows the NVIP site (near-black, orange light, faint grid).
 
 STORY: Meet NVIP, see what it connects to, pick an agent, watch one handle a call, learn your system of record stays yours, see three steps to live, check price and FAQ, book a demo.
 

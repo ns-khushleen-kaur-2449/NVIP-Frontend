@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import ReasonDialog from '@/components/ops/ReasonDialog';
 import { errorText } from '@/components/admin/userBits';
 import {
-  enableAdminAgent, getAdminControls, listTenants, pauseAllDialing, pauseTenantDialing, resumeAllDialing, resumeTenantDialing,
+  getAdminControls, listTenants, pauseAllDialing, pauseTenantDialing, resumeAllDialing, resumeTenantDialing,
 } from '@/lib/api';
 
 const when = (value) => (value ? new Date(value).toLocaleString() : '');
@@ -110,7 +110,6 @@ export default function ControlsPage() {
               {state.disabled_agents.map((row) => (
                 <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 text-sm">
                   <span><b>{row.name}</b> · {row.tenant_name || 'Unassigned'}</span>
-                  <Button variant="outline" size="sm" onClick={() => setAction({ title: `Enable ${row.name}?`, label: 'Enable', done: `${row.name} enabled`, run: (reason) => enableAdminAgent(row.id, reason) })}>Enable</Button>
                 </li>
               ))}
             </ul>

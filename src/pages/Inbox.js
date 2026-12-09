@@ -15,9 +15,9 @@ export const FILTERS = [
   { value: 'brochure', label: 'Brochures' },
   { value: 'meeting', label: 'Meeting emails' },
 ];
-// The brochure requests from calls (approve, reject, confirm and send, resend): Tenant Admins and Managers.
+// The brochure requests from calls (approve, reject, confirm and send, resend): Tenant Admins.
 export const REQUESTS = 'requests';
-const REQUEST_ROLES = ['tenant_admin', 'manager'];
+const REQUEST_ROLES = ['tenant_admin'];
 const STATUS_TONES = {
   sent: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/25',
   pending: 'bg-blue-500/10 text-blue-700 border-blue-500/25',

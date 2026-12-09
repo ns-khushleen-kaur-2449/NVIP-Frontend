@@ -12,7 +12,7 @@ export const REFUSALS = Object.freeze({
     title: "Your agent isn't ready",
     fix: (user) => (canConfigureAgents(user)
       ? { label: 'Open agent configuration', to: agentConfigRoute('sdr_outbound') }
-      : { label: 'Ask a Manager or Tenant Admin to finish the agent setup' }),
+      : { label: 'Ask a Tenant Admin to finish the agent setup' }),
   },
   no_caller_id: {
     title: 'No caller ID number is set for this account',
@@ -92,7 +92,7 @@ export function accountReadiness({ sharedMode, outboundUsable, published, number
   if (sharedMode && outboundUsable) {
     if (published === false) {
       add('not_published', 'Publish your Outbound SDR agent to start calling',
-        canConfigureAgents(user) ? { label: 'Open agent setup', to: agentConfigRoute('sdr_outbound') } : { label: 'Ask a Manager or Tenant Admin to publish it' });
+        canConfigureAgents(user) ? { label: 'Open agent setup', to: agentConfigRoute('sdr_outbound') } : { label: 'Ask a Tenant Admin to publish it' });
     }
     if (Array.isArray(numbers) && numbers.length === 0 && !platformCallerId) {
       add('no_caller_id', REFUSALS.no_caller_id.title, REFUSALS.no_caller_id.fix(user));

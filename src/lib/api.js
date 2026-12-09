@@ -90,7 +90,7 @@ _addAuthInterceptor(http);
 
 // ── Auth ──
 export const authLogin = (data) => authApi.post('/api/auth/login', data);
-export const authRegister = (data) => authApi.post('/api/auth/register', data);
+export const authRegister = (data) => authApi.post('/api/auth/register', withoutRole(data));
 // The logged-in user: role, tenant, team, permissions, creatable_roles, must_change_password.
 export const getMe = () => authApi.get('/api/auth/me');
 export const changePassword = (currentPassword, newPassword) =>
@@ -124,13 +124,12 @@ export const revokeSession = (sessionId, reason) => api.post(`/api/admin/securit
   reason ? { reason } : {});
 export const resetUserMfa = (userId, reason) => api.post(`/api/admin/users/${userId}/mfa/reset`, { reason });
 
-// ── Admin: users, teams, tenants, role dashboard ──
+// ── Admin: users and tenants ──
 export const listAdminUsers = (params) => api.get('/api/users', { params });
-export const updateAdminUser = (id, data) => api.patch(`/api/users/${id}`, data);
+const withoutRole = ({ role: _role, ...data }) => data;
+export const updateAdminUser = (id, data) => api.patch(`/api/users/${id}`, withoutRole(data));
 export const deactivateUser = (id) => api.post(`/api/users/${id}/deactivate`);
 export const reactivateUser = (id) => api.post(`/api/users/${id}/reactivate`);
-export const moveUserToTeam = (id, managerUserId) => api.put(`/api/users/${id}/team`, { manager_user_id: managerUserId });
-export const listTeams = () => api.get('/api/teams');
 export const listTenants = () => api.get('/api/admin/tenants/all');
 export const listAdminTenants = (params) => api.get('/api/admin/tenants', { params });
 export const createTenantWithAdmin = (data) => api.post('/api/admin/tenants/with-admin', data);
@@ -143,11 +142,11 @@ export const getTenantReadiness = (id) => api.get(`/api/admin/tenants/${id}/read
 export const getTenantsReadiness = (ids) => api.get('/api/admin/tenants/readiness',
   { params: new URLSearchParams(ids.map((id) => ['tenant_id', id])) });
 // Invite links (no email: the link is shown once to copy and share by hand).
-export const createInvitation = (data) => api.post('/api/v1/invitations', data);
+export const createInvitation = (data) => api.post('/api/v1/invitations', withoutRole(data));
 export const listInvitations = () => api.get('/api/v1/invitations');
 export const resendInvitation = (id) => api.post(`/api/v1/invitations/${id}/resend`);
 export const revokeInvitation = (id) => api.post(`/api/v1/invitations/${id}/revoke`);
-export const createTenantInvitation = (tenantId, data) => api.post(`/api/admin/tenants/${tenantId}/invitations`, data);
+export const createTenantInvitation = (tenantId, data) => api.post(`/api/admin/tenants/${tenantId}/invitations`, withoutRole(data));
 export const listTenantInvitations = (tenantId) => api.get(`/api/admin/tenants/${tenantId}/invitations`);
 export const resendTenantInvitation = (tenantId, id) => api.post(`/api/admin/tenants/${tenantId}/invitations/${id}/resend`);
 export const revokeTenantInvitation = (tenantId, id) => api.post(`/api/admin/tenants/${tenantId}/invitations/${id}/revoke`);
@@ -159,8 +158,6 @@ export const suspendTenant = (id, reason) => api.post(`/api/admin/tenants/${id}/
 export const activateTenant = (id, reason) => api.post(`/api/admin/tenants/${id}/activate`, { reason });
 export const initiateTenantOffboarding = (id, reason) => api.post(`/api/admin/tenants/${id}/offboarding`, { reason });
 export const cancelTenantOffboarding = (id, reason) => api.post(`/api/admin/tenants/${id}/offboarding/cancel`, { reason });
-// Grant (true) or revoke (false) a tenant's Apollo Preview access → the tenant, with apollo_access_enabled.
-export const setTenantApolloAccess = (id, enabled, reason) => api.put(`/api/admin/tenants/${id}/apollo-access`, { enabled, reason });
 // Super Admin: the tenant's default timezone (IANA id), with a reason (step-up, audited). 400 for an unknown name.
 export const setTenantTimezone = (id, defaultTimezone, reason) => api.put(`/api/admin/tenants/${id}/timezone`, { default_timezone: defaultTimezone, reason });
 // Super Admin only: the Vapi phone numbers a tenant may attach to its assistants (nothing is sent to Vapi).
@@ -182,7 +179,7 @@ export const listAvailableAgents = () => api.get('/api/v1/agents/available');
 export const listAvailableAgentTypes = () => api.get('/api/v1/agents/available', { params: { include: 'agent_types' } });
 // Every published agent with `usable` for the caller's tenant ("Not in plan" cards). Tenant users only.
 export const getAgentCatalog = () => api.get('/api/v1/agents/catalog');
-// The tenant's business profile: Tenant Admins and Managers read, Tenant Admins replace it (PUT, every field).
+// The tenant's business profile: Tenant Admins read, Tenant Admins replace it (PUT, every field).
 export const getBusinessProfile = () => api.get('/api/v1/business-profile');
 export const updateBusinessProfile = (profile) => api.put('/api/v1/business-profile', profile);
 // Tenant Admin: their own tenant's default timezone (audited). New campaigns default to it; existing ones keep theirs.
@@ -226,7 +223,7 @@ export const getAgentBuilderVoices = () => api.get('/api/v1/agents/voices/builde
 export const getAgentHealth = (id) => api.get(`/api/v1/agents/${id}/health`);
 
 // ── Agent instances: the tenant's configured agent per agent type, with versions ──
-// Backend app/api/v1/endpoints/agent_instances.py. Tenant Admins and Managers; behind the `agent_instances` feature
+// Backend app/api/v1/endpoints/agent_instances.py. Tenant Admins; behind the `agent_instances` feature
 // (403 while it is off). The tenant is always the signed-in user's; `agentType` accepts `sdr` for `sdr_outbound`.
 const INSTANCES = '/api/v1/agent-instances';
 const instancePath = (agentType) => `${INSTANCES}/${encodeURIComponent(agentType)}`;
@@ -408,16 +405,13 @@ export const pauseAllDialing = (reason) => api.post('/api/admin/controls/pause',
 export const resumeAllDialing = (reason) => api.post('/api/admin/controls/resume', { reason });
 export const pauseTenantDialing = (id, reason) => api.post(`/api/admin/tenants/${id}/pause`, { reason });
 export const resumeTenantDialing = (id, reason) => api.post(`/api/admin/tenants/${id}/resume`, { reason });
-export const disableAdminAgent = (id, reason) => api.post(`/api/admin/agents/${id}/disable`, { reason });
-export const enableAdminAgent = (id, reason) => api.post(`/api/admin/agents/${id}/enable`, { reason });
 export const getTenantSettings = (id) => api.get(`/api/admin/tenants/${id}/settings`);
 export const setTenantLimits = (id, data) => api.put(`/api/admin/tenants/${id}/limits`, data);
 export const setTenantFeature = (id, key, enabled, reason) => api.put(`/api/admin/tenants/${id}/features`, { key, enabled, reason });
 export const getAdminOperations = () => api.get('/api/admin/operations');
 export const retryOperation = (kind, id, reason) => api.post(`/api/admin/operations/${kind}/${id}/retry`, { reason });
 export const getAdminUsage = (params) => api.get('/api/admin/usage', { params });
-export const getUserHierarchy = (params) => api.get('/api/admin/hierarchy', { params });
-export const grantSeatOverride = (id, role, extraSeats, reason) => api.post(`/api/admin/tenants/${id}/seat-override`, { role, extra_seats: extraSeats, reason });
+export const grantSeatOverride = (id, extraSeats, reason) => api.post(`/api/admin/tenants/${id}/seat-override`, { extra_seats: extraSeats, reason });
 export const getOrphans = () => api.get('/api/admin/orphans');
 export const reassignOrphan = (type, id, data) => api.post(`/api/admin/orphans/${type}/${id}/reassign`, data);
 export const getUserSeats = () => api.get('/api/users/seats');
@@ -428,19 +422,6 @@ export const getAdminAuditLogs = (params) => api.get('/api/admin/audit-logs', { 
 export const listPlatformUsers = (params) => api.get('/api/admin/users', { params });
 export const createPlatformUser = (data) => api.post('/api/admin/users', data);
 export const updatePlatformUserStatus = (id, status, reason) => api.patch(`/api/admin/users/${id}/status`, { status, reason });
-// Agent Fetch: a safe preview by Vapi id or this platform's numeric id; assign ties it to one tenant (reason required).
-export const lookupAgent = (ref) => api.post('/api/admin/agents/lookup',
-  /^\d+$/.test(ref) ? { assistant_id: Number(ref) } : { vapi_assistant_id: ref });
-export const fetchAdminAgent = (vapiAssistantId) => api.post('/api/admin/agents/fetch', { vapi_assistant_id: vapiAssistantId });
-export const importAdminAgent = (vapiAssistantId, reason) => api.post('/api/admin/agents/import', { vapi_assistant_id: vapiAssistantId, reason });
-export const listAdminAgents = (params) => api.get('/api/admin/agents', { params });
-export const getAdminAgent = (id) => api.get(`/api/admin/agents/${id}`);
-export const refreshAdminAgent = (id, reason) => api.post(`/api/admin/agents/${id}/refresh`, { reason });
-export const assignAdminAgent = (id, tenantId, reason) => api.post(`/api/admin/agents/${id}/assign`, { tenant_id: tenantId, reason });
-export const previewAdminAgentTools = (id, selectedTools) => api.post(`/api/admin/agents/${id}/tools/preview`, { selected_tools: selectedTools });
-export const applyAdminAgentTools = (id, selectedTools, reason) => api.post(`/api/admin/agents/${id}/tools/apply`, { selected_tools: selectedTools, reason });
-export const assignAgent = (ref, tenantId, reason) =>
-  api.post(`/api/admin/agents/${encodeURIComponent(ref)}/assign`, { tenant_id: tenantId, reason });
 
 // ── Prospects (the only person record; "leads" are prospects with leads_only=true) ──
 export const getProspects = (params) => api.get('/api/v1/prospects', { params });
@@ -461,7 +442,7 @@ export const getProspect = (id) => api.get(`/api/v1/prospects/${id}`);
 export const createProspect = (data, params) => api.post('/api/v1/prospects', data, { params });
 export const updateProspect = (id, data) => api.patch(`/api/v1/prospects/${id}`, data);
 export const deleteProspect = (id) => api.delete(`/api/v1/prospects/${id}`);
-// Managers and Tenant Admins: hide a lead from the Leads list (not scored or called) and bring it back.
+// Tenant Admins: hide a lead from the Leads list (not scored or called) and bring it back.
 export const archiveProspect = (id) => api.post(`/api/v1/prospects/${id}/archive`);
 export const restoreProspect = (id) => api.post(`/api/v1/prospects/${id}/restore`);
 // Import leads from a CSV (features/prospects/csv_import.py): read first, then import with { column: use }.
@@ -484,12 +465,6 @@ export const calculateLeadScore = (id) => api.post(`/api/lead-scores/${id}`);
 export const changeProspectStage = (id, stage, reason) =>
   api.post(`/api/v1/prospects/${id}/stage`, { stage: String(stage).toUpperCase(), reason });
 export const getProspectStageEvents = (id) => api.get(`/api/v1/prospects/${id}/stage-events`);
-// Sharing prospects with people on your team (Tenant Admin: Managers and Sales Reps; Manager: own team).
-export const getShareTargets = () => api.get('/api/v1/prospects/share-targets');
-export const shareProspects = (prospectIds, userIds) =>
-  api.post('/api/v1/prospects/shares', { prospect_ids: prospectIds, user_ids: userIds });
-export const getProspectShares = (id) => api.get(`/api/v1/prospects/${id}/shares`);
-export const revokeProspectShare = (id, userId) => api.delete(`/api/v1/prospects/${id}/shares/${userId}`);
 export const createLeadEvent = (data) => api.post('/api/lead-events', data);
 
 // ── Properties ──
@@ -525,12 +500,6 @@ export const getExecReport = (id) => api.get(`/api/exec-reports/${id}`);
 export const getSettings = () => api.get('/api/settings');
 export const updateSettings = (data) => api.put('/api/settings', data);
 
-// ── Prospecting (Apollo) ──
-export const searchProspects = (query, perPage = 20) => api.post('/api/prospecting/search', { query, per_page: perPage });
-export const importProspects = (prospects) => api.post('/api/prospecting/import', { prospects });
-export const getMyLeads = () => api.get('/api/prospecting/my-leads');
-export const deleteMyLead = (id) => api.delete(`/api/prospecting/my-leads/${id}`);
-
 // ── AI Filtering: search prospects already in the database (/api/ai/filter) ──
 // A filter is { version: 1, match: 'all' | 'any', conditions: [{ field, op, value }] }.
 // Results are limited by the backend to the caller's tenant and role; deleted,
@@ -554,7 +523,7 @@ export const countProspectsByFilter = (filter, { tenantId } = {}) =>
 
 // Saved filters. A saved filter is { filter_id, name, description, filter, is_shared,
 // is_owner, can_edit, created_by_name, created_at, updated_at }; created_by_name is set for shared
-// filters only. Sharing needs a Manager or Tenant Admin
+// filters only. Sharing needs a Tenant Admin
 // (403 otherwise); a Super Admin cannot use saved filters (403).
 // → { items: [saved filter] } — the caller's own filters plus those shared with their tenant
 export const listSavedFilters = () => api.get('/api/ai/filter/saved');
@@ -568,27 +537,6 @@ export const deleteSavedFilter = (filterId) => api.delete(`/api/ai/filter/saved/
 // Runs a saved filter with the caller's own access; same response as searchProspectsByFilter.
 export const runSavedFilter = (filterId, { page = 1, pageSize = 25, sort = 'score_desc' } = {}) =>
   api.post(`/api/ai/filter/saved/${filterId}/search`, { page, page_size: pageSize, sort });
-
-// ── Apollo Preview: a temporary, live look at Apollo's free search (/api/apollo) ──
-// Demo only. Results are masked and are never saved or imported. The backend decides
-// who may use it: Tenant Admins, Managers and Sales Reps of tenants a Super Admin has granted
-// access in Platform Admin → Tenants.
-// → { enabled, access_granted, service_ready, reason }. access_granted: the tenant's grant and the role allow
-//   it (decides whether Apollo Preview is offered); service_ready: an API key is configured (null without
-//   access); enabled: both. reason is null when enabled, otherwise role_not_allowed | tenant_not_allowed |
-//   access_check_failed (no access) or not_configured (access granted, service not set up).
-export const getApolloStatus = () => api.get('/api/apollo/status');
-// filter: the same { version, match, conditions } format as AI Filtering.
-// pageSize 1-25, page 1-20.
-// → { items: [{ apollo_person_id, first_name, last_name_masked, job_title, company_name,
-//               has_email, has_phone, has_location }],
-//     total, page, page_size, total_pages, requests_left_today,
-//     not_translated: [{ condition, field, op, reason }],   conditions Apollo was not given
-//     approximate:    [{ condition, field, op, reason }] }  conditions Apollo matches loosely
-// 400 detail: { message, issues } for an invalid filter, or { message, not_translated } when
-// Apollo can use none of it. 429 detail: { message, retry_after }. 403 and 503: a message.
-export const searchApolloPreview = (filter, { page = 1, pageSize = 10 } = {}) =>
-  api.post('/api/apollo/search', { filter, page, page_size: pageSize });
 
 // ── AI Strategist ──
 export const getStrategistHistory = () => api.get('/api/strategist/history');
@@ -649,7 +597,7 @@ export const closeVoiceCampaign = (id, reason) => api.post(`/api/campaigns/${id}
 export const getVoiceCampaignEvents = (id) => api.get(`/api/campaigns/${id}/events`);
 // { warnings, calling_window, effective_window, starts_at, retry_defaults } before saving a campaign.
 export const checkCampaignSchedule = (data) => api.post('/api/campaigns/schedule-check', data);
-// Manual actions on one contact (Tenant Admin / Manager; every body carries a reason).
+// Manual actions on one contact (Tenant Admin; every body carries a reason).
 // action: requeue {phone_number?} | dial-now | next-attempt {next_attempt_at} | attempts {reset, max_attempts} | remove
 export const campaignContactAction = (campaignId, contactId, action, body) =>
   api.post(`/api/campaigns/${campaignId}/contacts/${contactId}/${action}`, body);
@@ -669,7 +617,7 @@ export const deleteVoiceCampaign = (id) => api.delete(`/api/campaigns/${id}`);
 // timezone, scheduled_at and contacts only while draft or scheduled.
 export const updateVoiceCampaign = (id, data) => api.patch(`/api/campaigns/${id}`, data);
 // One immediate outbound call (Single Call tab).  A number the contact rules hold back is a 409
-// { code, allowed_at, message }; allow_recent + reason calls it anyway (Tenant Admin / Manager only).
+// { code, allowed_at, message }; allow_recent + reason calls it anyway (Tenant Admin only).
 // code "opted_out" (do-not-call) can never be overridden.
 export const initiateSmartsdrCall = ({ phone_number, user_name, assistant_id, prospect_id, allow_recent, reason, campaign_id, purpose }) => {
   const body = new URLSearchParams();
@@ -694,19 +642,6 @@ export const initiateSmartsdrCall = ({ phone_number, user_name, assistant_id, pr
 };
 export const scheduleVoiceCall = (data) => api.post('/api/voice/schedule', data);
 
-// The endpoint reads form fields only (title, content, file), so text-only notes go as form data too;
-// a JSON body would arrive empty ("Provide content text or a file").
-export const createKnowledgeBase = (payload, file) => {
-  const formData = new FormData();
-  Object.entries(payload || {}).forEach(([key, value]) => {
-    if (value !== undefined && value !== null) formData.append(key, value);
-  });
-  if (file) formData.append('file', file);
-  return api.post('/api/knowledge-base', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
-};
-
 export const getCallLogs = (params) => api.get('/api/call-logs', { params });
 export const getCallLogDetail = (id) => api.get(`/api/call-logs/${id}`);
 // { agent_type, search }: one row per caller number from the call logs, newest first (features/call_logs/callers.py).
@@ -718,52 +653,16 @@ export const getVoiceCallStats = () => api.get('/api/call-logs/stats');
 export const getCallStatsByAssistant = () => api.get('/api/call-logs/stats/by-assistant');
 // Every Voice Agent dashboard number for [from, to): { from, to, tz, agent_id? }.
 export const getVoiceDashboardSummary = (params) => api.get('/api/v1/voice/dashboard/summary', { params });
-export const pauseAssistant = (assistantId) => api.post(`/api/v1/assistants/${assistantId}/pause`);
-export const resumeAssistant = (assistantId) => api.post(`/api/v1/assistants/${assistantId}/resume`);
 export const getCampaigns = () => api.get('/api/call-logs/campaigns');
-
-// ── VAPI Assistant Workshop ──
-export const getAssistants = () => api.get('/api/v1/assistants');
-export const createAssistant = (data) => api.post('/api/v1/assistants', data);
-export const saveAssistantDraft = (data) => api.post('/api/v1/assistants/draft', data);
-export const importAssistants = (vapiAssistantIds) =>
-  api.post('/api/v1/assistants/import', { vapi_assistant_ids: vapiAssistantIds });
-export const deleteAssistant = (id) => api.delete(`/api/v1/assistants/${id}`);
-export const getAssistant = (id) => api.get(`/api/v1/assistants/${id}`);
-
-// ── Assistant change requests (a Sales Rep proposes; their Manager or a Tenant Admin reviews) ──
-// changes: assistant fields by API name, as in PATCH /api/v1/assistants/{id}; reason required.
-export const submitAssistantChangeRequest = (assistantId, changes, reason) =>
-  api.post(`/api/v1/assistants/${assistantId}/change-requests`, { changes, reason });
-// params: { status: pending | applied | rejected | withdrawn, assistant_id }
-export const listAssistantChangeRequests = (params = {}) => api.get('/api/v1/assistant-change-requests', { params });
-export const getAssistantChangeRequest = (id) => api.get(`/api/v1/assistant-change-requests/${id}`);
-export const approveAssistantChangeRequest = (id, feedback) =>
-  api.post(`/api/v1/assistant-change-requests/${id}/approve`, { feedback: feedback || null });
-export const rejectAssistantChangeRequest = (id, feedback) =>
-  api.post(`/api/v1/assistant-change-requests/${id}/reject`, { feedback });
-export const withdrawAssistantChangeRequest = (id) => api.post(`/api/v1/assistant-change-requests/${id}/withdraw`);
-export const uploadKnowledgeFile = (assistantId, file) => {
-  const fd = new FormData();
-  fd.append('file', file);
-  if (assistantId) fd.append('assistant_id', assistantId);
-  return api.post('/api/v1/assistants/knowledge-base', fd, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
-};
-export const getKnowledgeFiles = () => api.get('/api/v1/assistants/knowledge-base/files');
-// Refused (409, naming the agents) while an agent still uses the file.
-export const deleteKnowledgeFile = (fileId) =>
-  api.delete(`/api/v1/assistants/knowledge-base/files/${encodeURIComponent(fileId)}`);
 
 // ── Assistant Builder (guided, versioned configs published to Vapi) ──
 export const getCatalogItems = () => api.get('/api/v1/catalog/items');
 // The Catalog page: columns (fixed, matching, the tenant's own fields) and every product; Tenant Admins
-// and Managers edit. A CSV's extra columns become fields; products added here survive a re-import.
+// edit. A CSV's extra columns become fields; products added here survive a re-import.
 export const getCatalogTable = (params) => api.get('/api/v1/catalog/table', { params });
-// The tenant's catalog settings as they apply (currency, words, preset, ...); Tenant Admins and Managers.
+// The tenant's catalog settings as they apply (currency, words, preset, ...); Tenant Admins.
 // A Super Admin passes { tenant_id }. Changes need a reason; every mutating catalog response carries
-// `agents` ({ republish_scheduled, delay_seconds, drafts, missing_words? }).
+// `agents` ({ drafts, missing_words? }).
 export const getCatalogSettings = (params) => api.get('/api/v1/catalog/settings', { params });
 export const updateCatalogSettings = (data, params) => api.patch('/api/v1/catalog/settings', data, { params });
 export const getCatalogSettingsHistory = (params) => api.get('/api/v1/catalog/settings/history', { params });
@@ -797,19 +696,6 @@ export const orderCatalogFields = (data) => api.put('/api/v1/catalog/fields/orde
 export const deleteCatalogField = (key) => api.delete(`/api/v1/catalog/fields/${key}`);
 // key: a custom field's key, 'price' or 'stock'.
 export const setCatalogVisibility = (key, agentVisible) => api.patch('/api/v1/catalog/visibility', { key, agent_visible: agentVisible });
-export const previewBuilderConfig = (data) => api.post('/api/v1/assistant-builder/preview', data);
-export const listBuilderConfigs = () => api.get('/api/v1/assistant-builder/configs');
-export const getBuilderConfig = (id) => api.get(`/api/v1/assistant-builder/configs/${id}`);
-export const createBuilderConfig = (data) => api.post('/api/v1/assistant-builder/configs', data);
-export const updateBuilderConfig = (id, data) => api.put(`/api/v1/assistant-builder/configs/${id}`, data);
-export const deleteBuilderConfig = (id) => api.delete(`/api/v1/assistant-builder/configs/${id}`);
-export const publishBuilderConfig = (id, version) =>
-  api.post(`/api/v1/assistant-builder/configs/${id}/publish`, null, { params: version ? { version } : {} });
-export const rollbackBuilderConfig = (id, version) =>
-  api.post(`/api/v1/assistant-builder/configs/${id}/rollback/${version}`);
-export const retryBuilderConfig = (id, version) =>
-  api.post(`/api/v1/assistant-builder/configs/${id}/retry/${version}`);
-
 // ── Tools (Super Admin: platform Vapi tools) ──
 export const listToolTypes = () => api.get('/api/admin/tools/types');
 export const listTools = () => api.get('/api/admin/tools');
@@ -829,17 +715,10 @@ export const setToolTenants = (id, tenantIds, reason) => api.put(`/api/admin/too
 export const setManyToolsTenants = (toolIds, tenantIds, grant, reason) => api.post('/api/admin/tools/tenant-access',
   { tool_ids: toolIds, tenant_ids: tenantIds, grant, reason });
 // Tools on one assistant (tools granted to its tenant; Tenant Admin attaches/detaches).
-export const listAssistantTools = (assistantId) => api.get(`/api/v1/assistants/${assistantId}/tools`);
-// Tools an Assistant Builder agent can be given (granted to the tenant), each with the tool types it needs.
-export const listBuilderTools = () => api.get('/api/v1/assistant-builder/tools');
-// The lead fields an agent may know: standard Prospect fields plus this tenant's custom.<key> fields.
-export const getLeadFieldRegistry = () => api.get('/api/v1/assistant-builder/lead-fields');
 // The languages an agent may speak (approved packs; drafts for test tenants), each with its voice readiness.
 export const getAgentLanguages = () => api.get('/api/v1/agent-instances/languages');
-export const attachAssistantTool = (assistantId, toolId) => api.post(`/api/v1/assistants/${assistantId}/tools/${toolId}`);
-export const detachAssistantTool = (assistantId, toolId) => api.delete(`/api/v1/assistants/${assistantId}/tools/${toolId}`);
 
-// ── Scheduling (Tenant Admin edits; Managers view): meeting types and executives for the appointment tools ──
+// ── Scheduling (Tenant Admin views and edits): meeting types and executives for the appointment tools ──
 export const listMeetingTypes = (includeInactive = false) =>
   api.get('/api/v1/scheduling/meeting-types', { params: { include_inactive: includeInactive } });
 export const createMeetingType = (data) => api.post('/api/v1/scheduling/meeting-types', data);
@@ -926,7 +805,7 @@ export const getCallCallbackFollowUp = (callId) => api.get(`/api/call-logs/${enc
 // Human handoffs of one call: status (requested, transfer_started, refused, callback_created), target, reason, summary.
 export const getCallHandoffs = (callId) => api.get(`/api/call-logs/${encodeURIComponent(callId)}/handoffs`);
 
-// ── Hand-offs: callbacks a person must make (Tenant Admin / Manager) ──
+// ── Hand-offs: callbacks a person must make (Tenant Admin) ──
 // params: { status: open | done | cancelled }
 export const getCallbackHandoffs = (params) => api.get('/api/v1/callback-handoffs', { params });
 // { agent_type } (an agent workspace): only hand-offs made on that agent's calls.
@@ -935,14 +814,14 @@ export const getCallbackHandoffEvents = (id) => api.get(`/api/v1/callback-handof
 // action: done | cancel | schedule-call {scheduled_time, assistant_id?}; every body carries a reason.
 export const callbackHandoffAction = (id, action, body) => api.post(`/api/v1/callback-handoffs/${id}/${action}`, body);
 
-// ── Scheduled calls and callbacks (Tenant Admin / Manager) ──
+// ── Scheduled calls and callbacks (Tenant Admin) ──
 export const getScheduledCalls = (params) => api.get('/api/v1/scheduled-calls', { params });
 export const getScheduledCallEvents = (id) => api.get(`/api/v1/scheduled-calls/${id}/events`);
 // action: requeue | dial-now | next-attempt | attempts | reschedule {scheduled_time} | reassign {assistant_id}
 //         | cancel | handled; every body carries a reason.
 export const scheduledCallAction = (id, action, body) => api.post(`/api/v1/scheduled-calls/${id}/${action}`, body);
 
-// ── Do-not-call (Tenant Admin / Manager; a Super Admin passes tenant_id) ──
+// ── Do-not-call (Tenant Admin; a Super Admin passes tenant_id) ──
 export const getDoNotCallEntries = (params) => api.get('/api/v1/do-not-call', { params });
 export const getDoNotCallHistory = (params) => api.get('/api/v1/do-not-call/history', { params });
 export const addDoNotCall = (phoneNumber, reason) => api.post('/api/v1/do-not-call', { phone_number: phoneNumber, reason });
@@ -951,7 +830,7 @@ export const confirmDoNotCall = (id, reason) => api.post(`/api/v1/do-not-call/${
 // "Not an opt-out": { reverted, prospect_id, restored_stage, requeued_contact_ids, requeued_scheduled_call_ids }
 export const revertDoNotCall = (id, reason) => api.post(`/api/v1/do-not-call/${id}/revert`, { reason });
 
-// ── Intent review (Tenant Admin / Manager; a Super Admin passes tenant_id) ──
+// ── Intent review (Tenant Admin; a Super Admin passes tenant_id) ──
 // params: { status: pending | approved | rejected, page, page_size, tenant_id }
 export const getIntentReviewQueue = (params) => api.get('/api/intent-assessment/review-queue', { params });
 export const getIntentAssessment = (id, params) => api.get(`/api/intent-assessment/${id}`, { params });
@@ -984,7 +863,7 @@ export const rejectConversionDecision = (decisionId, data) =>
 export const reassessConversion = (prospectId, data) =>
   api.post(`/api/ai/conversion/prospects/${prospectId}/reassess`, data);
 
-// ── Lead scoring parameters (Tenant Admin / Super Admin edit with a reason; Manager views; Super Admin passes tenant_id) ──
+// ── Lead scoring parameters (Tenant Admin / Super Admin edit with a reason; Super Admin passes tenant_id) ──
 // update body: { disabled: [parameter], reason, expected_config_hash } — 409 when the hash is out of date.
 export const getLeadScoringConfig = (params) => api.get('/api/lead-scoring/config', { params });
 export const updateLeadScoringConfig = (data, params) => api.put('/api/lead-scoring/config', data, { params });
@@ -994,7 +873,7 @@ export const getLeadScoringOverview = (params) => api.get('/api/lead-scoring/ove
 // One pass of the score refresh for the tenant (Tenant Admin / Super Admin): { scored, fresh, no_fit_data, missing, failed }.
 export const rescoreLeadScores = (params) => api.post('/api/lead-scores/rescore', null, { params });
 
-// ── Tenant rules (Tenant Admin edits with a reason; Manager views; Super Admin passes tenant_id) ──
+// ── Tenant rules (Tenant Admin edits with a reason; Super Admin passes tenant_id) ──
 export const getContactRules = (params) => api.get('/api/v1/contact-rules', { params });
 export const updateContactRules = (data, params) => api.put('/api/v1/contact-rules', data, { params });
 export const getContactRulesHistory = (params) => api.get('/api/v1/contact-rules/history', { params });
@@ -1014,9 +893,6 @@ export const appointmentAction = (id, action, body) => api.post(`/api/v1/appoint
 export const resendAppointmentEmail = (id, body) => api.post(`/api/v1/appointments/${id}/resend-email`, body);
 export const relinkAppointment = (id, body) => api.patch(`/api/v1/appointments/${id}/link`, body);
 export const getProspectTimeline = (id) => api.get(`/api/v1/prospects/${id}/timeline`);
-
-// Can this assistant place calls? { status: ready | ready_with_warnings | not_ready, blocking[], warnings[] }
-export const getAssistantReadiness = (id) => api.get(`/api/v1/assistants/${id}/readiness`);
 
 // ── Agent Run Logs ──
 export const getAgentRuns = (params) => api.get('/api/agent-runs', { params });
@@ -1097,7 +973,6 @@ export const getManagerDashboard = (date) =>
 export const clearAllCallAnalysis = () => reportApi.delete('/call-analysis/clear-all');
 export const deleteCallAnalysis = (audioId) => reportApi.delete(`/call-analysis/${audioId}`);
 export const syncSheetColumns = () => reportApi.post('/call-analysis/sync-sheet-columns');
-
 
 export const getCallAudio = (audioId) =>
   reportApi.get(`/audio/file/${audioId}`, { responseType: 'blob' });

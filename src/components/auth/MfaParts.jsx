@@ -45,10 +45,10 @@ export function RecoveryCodes({ codes, onDone, doneLabel = "I've saved these cod
     } catch { /* clipboard unavailable: the codes are on screen */ }
   };
   const download = () => {
-    const url = URL.createObjectURL(new Blob([`SmartSDR recovery codes\n\n${text}\n`], { type: 'text/plain' }));
+    const url = URL.createObjectURL(new Blob([`NVIP recovery codes\n\n${text}\n`], { type: 'text/plain' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'smartsdr-recovery-codes.txt';
+    a.download = 'nvip-recovery-codes.txt';
     a.click();
     URL.revokeObjectURL(url);
   };

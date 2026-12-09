@@ -12,11 +12,11 @@ import CallbacksPage from './Callbacks';
 import DoNotCallPage from './DoNotCall';
 import IntentReviewPage from './IntentReview';
 
-// Tenant Admins, Managers and (view only) Super Admins (lib/rbac.js canViewOperations; the backend enforces it).
-export const OPERATIONS_VIEWERS = ['tenant_admin', 'manager'];
+// Tenant Admins and (view only) Super Admins (lib/rbac.js canViewOperations; the backend enforces it).
+export const OPERATIONS_VIEWERS = ['tenant_admin'];
 
 // One page, one tab per screen; the tab is the path (/operations/<id>), each screen keeps its own ?tab=.
-// `roles` limits a tab (others get 403); Appointments is for everyone (a Sales Rep sees their own meetings).
+// `roles` limits a tab (others get 403); Appointments is for every Tenant Admin.
 export const OPERATIONS_TABS = [
   { id: 'appointments', label: 'Appointments', roles: null, feature: 'appointment_booking' },
   { id: 'callbacks', label: 'Callbacks', roles: OPERATIONS_VIEWERS },

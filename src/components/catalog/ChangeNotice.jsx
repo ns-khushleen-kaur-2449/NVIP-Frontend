@@ -1,9 +1,9 @@
 import { Info, X } from 'lucide-react';
-import { republishMessage } from '@/lib/catalogFields';
 
-/** What the last catalog change did: notes about the change itself, then what it means for the agents. */
-export default function ChangeNotice({ notes = [], agents, onDismiss }) {
-  const lines = [...notes.filter(Boolean), republishMessage(agents)].filter(Boolean);
+/** What the last catalog change did (notes about the change itself).  The agents read the catalog at call time,
+ * so there is nothing to republish. */
+export default function ChangeNotice({ notes = [], onDismiss }) {
+  const lines = notes.filter(Boolean);
   if (!lines.length) return null;
   return (
     <div role="status" aria-label="Catalog change"

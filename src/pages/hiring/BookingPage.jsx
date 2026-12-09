@@ -63,7 +63,7 @@ function NextQuestionsPanel({ job }) {
 
 /**
  * One booking: its intake calls (newest first) with results, transcripts and recordings, and "Call candidate" for
- * Tenant Admins and Managers. Refreshes every 5 s while a call runs or its summary is awaited, otherwise every 30 s.
+ * Tenant Admins. Refreshes every 5 s while a call runs or its summary is awaited, otherwise every 30 s.
  */
 export default function BookingPage() {
   const { bookingId } = useParams();

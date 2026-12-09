@@ -1,11 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { getAgentMetrics, getVoiceDashboardSummary, pauseAssistant } from '@/lib/api';
+import { getAgentMetrics, getVoiceDashboardSummary } from '@/lib/api';
 import VoiceDashboard, { REFRESH_MS } from './VoiceDashboard';
 
 jest.mock('@/lib/api', () => ({
   getAgentMetrics: jest.fn(),
   getVoiceDashboardSummary: jest.fn(),
-  pauseAssistant: jest.fn(),
   resumeAssistant: jest.fn(),
 }));
 
@@ -155,14 +154,6 @@ test('the range control asks for that window', async () => {
   const { from, to } = getVoiceDashboardSummary.mock.calls[1][0];
   expect((new Date(to) - new Date(from)) / 86400000).toBeCloseTo(7, 0);
   expect(screen.getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true');
-});
-
-test('pausing an agent calls the API and reloads', async () => {
-  pauseAssistant.mockResolvedValue({ data: {} });
-  render(<VoiceDashboard onNavigate={jest.fn()} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Pause Riya-AISDR-1' }));
-  await waitFor(() => expect(pauseAssistant).toHaveBeenCalledWith(11));
-  await waitFor(() => expect(getVoiceDashboardSummary).toHaveBeenCalledTimes(2));
 });
 
 test('polls every 30 s and stops while the tab is hidden', async () => {

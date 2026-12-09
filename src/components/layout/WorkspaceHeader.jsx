@@ -32,7 +32,7 @@ const VOICE_TABS = [
 
 // LEGACY MODE only: secondary surfaces, grouped under "Pipeline".
 const PIPELINE_NAV = [
-  // Operations: appointments for everyone; callbacks, do-not-call and intent review only for Tenant Admins and Managers.
+  // Operations: appointments when booking is on; callbacks, do-not-call and intent review for Tenant Admins.
   { path: '/operations', label: 'Operations', icon: ClipboardCheck,
     requires: (user) => canViewOperations(user) || featureEnabled(user, 'appointment_booking') },
   { path: '/prospecting', label: 'Prospecting', icon: Users },
@@ -43,10 +43,7 @@ const PIPELINE_NAV = [
   { path: '/reports', label: 'Reports & Analytics', icon: BarChart3 },
 ];
 
-const ROLE_LABELS = {
-  tenant_admin: 'Tenant Admin', super_admin: 'Super Admin', admin: 'Admin', manager: 'Manager',
-  agent: 'Sales Rep', sales_rep: 'Sales Rep',
-};
+const ROLE_LABELS = { tenant_admin: 'Tenant Admin', super_admin: 'Super Admin' };
 
 const allowed = (user) => (item) => !item.requires || item.requires(user);
 const pathActive = (pathname, path) => pathname === path || pathname.startsWith(`${path}/`);

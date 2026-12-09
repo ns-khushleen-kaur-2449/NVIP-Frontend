@@ -518,7 +518,7 @@ export default function LeadCampaignBuilder({
       
       <CardFooter className="pt-1.5 pb-2.5 flex-col gap-1">
         {!canCreateCampaigns && (
-          <p className="text-xs text-muted-foreground">Campaigns are created by Tenant Admins, Managers and Sales Reps.</p>
+          <p className="text-xs text-muted-foreground">Campaigns are created by Tenant Admins.</p>
         )}
         <Button
           className="w-full h-10 gap-2 bg-[#F87217] hover:bg-[#C2560E] text-white rounded-xl text-xs font-semibold transition-all duration-200 shadow-lg shadow-blue-900/10 active:scale-[0.98]"

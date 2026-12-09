@@ -53,7 +53,7 @@ it('disables importing and launching for a role that may not create campaigns', 
   expect(screen.getByRole('button', { name: /import from ai filtering/i })).toBeDisabled();
   fireEvent.click(screen.getAllByRole('checkbox')[1]);
   expect(screen.getByRole('button', { name: /launch campaign for 1 lead/i })).toBeDisabled();
-  expect(screen.getByText('Campaigns are created by Tenant Admins, Managers and Sales Reps.')).toBeInTheDocument();
+  expect(screen.getByText('Campaigns are created by Tenant Admins.')).toBeInTheDocument();
 });
 
 it('still launches the leads ticked in the table when nothing is imported', async () => {

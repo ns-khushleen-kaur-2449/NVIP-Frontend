@@ -45,22 +45,15 @@ it('opens the tab named in the link, and the calendar tab for /settings/calendar
   expect(screen.getByText('calendar-connections')).toBeInTheDocument();
 });
 
-it('gives a Sales Rep only General and Calendar; an unknown tab falls back to General', () => {
-  renderWithAuth(<SettingsPage />, { user: USERS.rep, path: '/settings?tab=tools' });
-  expect(tabNames()).toEqual(['General', 'Calendar']);
-  expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true');
-});
-
 it.each([
-  ['tenant_admin', ['Users', 'Teams']],
-  ['manager', ['Users']],
+  ['tenant_admin', ['Users']],
 ])('lists the admin pages a %s may open under General', (role, expected) => {
   renderWithAuth(<SettingsPage />, { user: USERS[role], path: '/settings' });
   const card = screen.getByTestId('settings-admin');
   expect(within(card).getAllByRole('link').map((l) => l.textContent)).toEqual(expected);
 });
 
-it.each(['rep', 'super_admin'])('gives a %s no Administration card (a Super Admin uses /admin)', (role) => {
+it.each(['super_admin'])('gives a %s no Administration card (a Super Admin uses /admin)', (role) => {
   renderWithAuth(<SettingsPage />, { user: USERS[role], path: '/settings' });
   expect(screen.queryByTestId('settings-admin')).not.toBeInTheDocument();
 });

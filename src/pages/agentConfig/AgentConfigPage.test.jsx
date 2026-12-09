@@ -156,15 +156,6 @@ describe('publishing a stale draft', () => {
     expect(await screen.findByText('Live on your next calls.')).toBeInTheDocument();
   });
 
-  test('a Manager may rebase but is not offered Publish anyway', async () => {
-    api.publishAgentInstanceVersion.mockRejectedValueOnce(STALE);
-    renderEditor(manager);
-    await userEvent.click(await screen.findByRole('button', { name: 'Publish' }));
-    const dialog = await screen.findByTestId('stale-draft-dialog');
-    expect(within(dialog).getByRole('button', { name: 'Rebase' })).toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: 'Publish anyway' })).not.toBeInTheDocument();
-  });
-
   test('Cancel closes the dialog and publishes nothing', async () => {
     api.publishAgentInstanceVersion.mockRejectedValueOnce(STALE);
     renderEditor(admin);
@@ -219,12 +210,6 @@ describe('feature gating', () => {
     route({ ...USERS.tenant_admin, features: { agent_instances: false } });
     expect(screen.getByText("Agent configuration isn't enabled for your account")).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open the Assistant builder' })).toHaveAttribute('href', '/voice_agent?tab=create');
-    expect(api.getAgentInstance).not.toHaveBeenCalled();
-  });
-
-  test('a Sales Rep is told who sets up agents', () => {
-    route({ ...USERS.rep, ...ON });
-    expect(screen.getByText('Managers and Tenant Admins set up agents')).toBeInTheDocument();
     expect(api.getAgentInstance).not.toHaveBeenCalled();
   });
 
@@ -328,12 +313,6 @@ describe('business details (step 1)', () => {
     await waitFor(() => expect(api.updateBusinessProfile).toHaveBeenCalledWith(expect.objectContaining({ company_name: 'Apex Motors' })));
   });
 
-  test('a Manager reads it; numbers not synced from Vapi say so', async () => {
-    await openBusiness(manager);
-    expect(await screen.findByText('Your Tenant Admin edits these details.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save business details' })).not.toBeInTheDocument();
-    expect(await screen.findByTestId('own-numbers')).toHaveTextContent('number not synced yet');
-  });
 });
 
 describe('layout', () => {

@@ -5,7 +5,7 @@ import OpsButton from './OpsButton';
 /**
  * Why a single call was refused (the 409 detail: { code, allowed_at, message }) and what can be done.
  * do-not-call ("opted_out") is never overridable; cooldowns and the daily cap are, for Tenant
- * Admins and Managers, with a reason.
+ * Admins, with a reason.
  */
 export default function SingleCallBlock({ block, canOverride, onOverride }) {
   const optedOut = block.code === 'opted_out';

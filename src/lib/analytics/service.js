@@ -81,7 +81,7 @@ export async function exportReportsCsv({ role, filters, sections }) {
     return data;
   }
   const { from, to } = dateRange(filters);
-  const blocks = [`SmartSDR report,${from || ''} to ${to || ''}`];
+  const blocks = [`NVIP report,${from || ''} to ${to || ''}`];
   for (const [key, title] of sections) {
     if (ENDPOINTS[key].source === 'unavailable') { blocks.push(`${title}\nData not available yet\n`); continue; }
     // eslint-disable-next-line no-await-in-loop

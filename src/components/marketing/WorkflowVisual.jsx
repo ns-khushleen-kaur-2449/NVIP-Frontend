@@ -6,7 +6,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { cn } from '@/lib/utils';
 
 /**
- * Hero visual: the SmartSDR workflow as three solid 3D icons —
+ * Hero visual: the NVIP workflow as three solid 3D icons —
  * AI calls (phone) → understands conversations (waveform) → books meetings (calendar).
  *
  * Each icon is a small three.js scene: real geometry (an extruded, bevelled
@@ -270,7 +270,7 @@ export default function WorkflowVisual({ className }) {
   // Colour classes avoid "text-white"/"bg-white"/"border-white": the light-mode
   // .mk-band rules in index.css match those by substring.
   return (
-    <div role="img" aria-label="SmartSDR workflow: AI calls your leads, understands conversations, books meetings"
+    <div role="img" aria-label="NVIP workflow: AI calls your leads, understands conversations, books meetings"
       className={cn('grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-0.5 gap-y-3 sm:gap-x-1.5', className)}>
       {STEPS.map((step, i) => (
         <Fragment key={step.type}>

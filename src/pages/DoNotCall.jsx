@@ -98,7 +98,7 @@ function ReviewCard({ entry, operator, canLift, onDone }) {
 export default function DoNotCallPage({ agentType = '' }) {
   const { user } = useAuth();
   const operator = canOperate(user);
-  // Managers add and confirm; lifting a block applies to every team, so it is a Tenant Admin's.
+  // Tenant Admins add, confirm and lift blocks.
   const canLift = canLiftDoNotCall(user);
   const [params, setParams] = useSearchParams();
   const tab = DNC_TABS.find((t) => t.id === params.get('tab')) || DNC_TABS[0];

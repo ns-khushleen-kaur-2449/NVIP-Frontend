@@ -88,8 +88,7 @@ describe('role gating of contact row actions', () => {
       expect(items[0]).toMatchObject({ enabled: false, reason: 'On do-not-call list — revert the opt-out first' });
     }
   });
-  it('gives Sales Reps and Super Admins (view only) no menu', () => {
-    expect(contactMenuItems(row, USERS.rep)).toEqual([]);
+  it('gives a Super Admin (view only) no menu', () => {
     expect(contactMenuItems(row, USERS.super_admin)).toEqual([]);
   });
 });

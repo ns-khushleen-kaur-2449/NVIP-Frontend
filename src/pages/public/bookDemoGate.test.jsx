@@ -37,8 +37,8 @@ test('a signed-in Tenant Admin goes straight to Book a Demo', () => {
   expect(pendingIntent()).toBeNull();
 });
 
-test.each(['manager', 'rep'])('a signed-in %s is told their admin books demos', (role) => {
-  openGate(USERS[role]);
+test('a signed-in Super Admin, who has no workspace of their own, is told the workspace admin books demos', () => {
+  openGate(USERS.super_admin);
   expect(screen.getByTestId('book-demo-admin-only')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Go to your workspace' })).toBeInTheDocument();
 });

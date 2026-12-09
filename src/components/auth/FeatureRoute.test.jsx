@@ -34,9 +34,8 @@ it('needs both switches for campaign screens, and none for call logs', () => {
 
 it('drops the Appointments tab when booking is off and keeps the rest', () => {
   const ids = (user) => tabsFor(user).map((tab) => tab.id);
-  expect(ids(off(USERS.manager, 'appointment_booking'))).toEqual(['callbacks', 'do-not-call', 'intent-review']);
-  expect(ids(off(USERS.rep, 'appointment_booking'))).toEqual([]);
-  expect(ids(USERS.rep)).toEqual(['appointments']);
+  expect(ids(off(USERS.tenant_admin, 'appointment_booking'))).toEqual(['callbacks', 'do-not-call', 'intent-review']);
+  expect(ids(USERS.tenant_admin)).toContain('appointments');
 });
 
 it('hides the settings tabs of switched-off features', () => {

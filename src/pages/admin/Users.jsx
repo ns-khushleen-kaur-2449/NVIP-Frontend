@@ -18,18 +18,17 @@ import { errorText } from '@/components/admin/userBits';
 import Can from '@/components/auth/Can';
 import { deactivateUser, listAdminUsers, listTenants, reactivateUser } from '@/lib/api';
 import { useAuth } from '@/lib/AuthContext';
-import { PERMISSIONS, ROLES, creatableRoles, roleLabel } from '@/lib/rbac';
+import { PERMISSIONS, ROLES, roleLabel } from '@/lib/rbac';
 import { InvitationsList, InviteDialog } from '@/components/admin/Invitations';
 
 const PAGE_SIZE = 20;
 const ALL = 'all';
 const ROLE_FILTERS = {
-  super_admin: ['super_admin', 'tenant_admin', 'manager', 'rep'],
-  tenant_admin: ['tenant_admin', 'manager', 'rep'],
-  manager: ['manager', 'rep'],
+  super_admin: ['super_admin', 'tenant_admin'],
+  tenant_admin: ['tenant_admin'],
 };
 
-/** Users the current user may see (tenant admins: their tenant; managers: their team). */
+/** Users the current user may see (tenant admins: their tenant; Super Admins: all tenants). */
 export default function UsersPage() {
   const { user: actor } = useAuth();
   const [searchParams] = useSearchParams();
@@ -50,7 +49,6 @@ export default function UsersPage() {
   // Invite links are for a tenant's own users (a Super Admin invites a tenant's admin from Tenants).
   const [inviting, setInviting] = useState(false);
   const [invitesKey, setInvitesKey] = useState(0);
-  const inviteRoles = creatableRoles(actor).filter((r) => r !== ROLES.SUPER_ADMIN && r !== ROLES.TENANT_ADMIN);
 
   useEffect(() => {
     const timer = setTimeout(() => { setSearch(query.trim()); setPage(1); }, 300);
@@ -89,7 +87,13 @@ export default function UsersPage() {
       toast.success(active ? `${row.name} deactivated` : `${row.name} reactivated`);
       await load();
     } catch (e) {
-      toast.error(errorText(e, 'Could not change the user'));
+      const statusCode = e?.response?.status;
+      const fallback = statusCode === 403
+        ? 'You cannot deactivate yourself.'
+        : statusCode === 409
+          ? 'This tenant must keep at least one active Tenant Admin.'
+          : 'Could not change the user';
+      toast.error(errorText(e, fallback));
     } finally {
       setBusyId(null);
       setConfirming(null);
@@ -106,17 +110,15 @@ export default function UsersPage() {
         <div>
           <h1 className="font-display text-2xl font-semibold flex items-center gap-2"><UsersIcon className="w-6 h-6 text-primary" /> Users</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            {actor?.role === ROLES.MANAGER ? 'You and the Sales Reps in your team.' : isSuperAdmin ? 'Users across all tenants.' : 'Everyone in your organisation.'}
+            {isSuperAdmin ? 'Users across all tenants.' : 'Everyone in your organisation.'}
           </p>
         </div>
         <Can perm={PERMISSIONS.USERS_CREATE}>
           <div className="flex gap-2">
-            {!isSuperAdmin && inviteRoles.length > 0 && (
-              <Button onClick={() => setInviting(true)} className="bg-primary text-primary-foreground"><Plus className="w-4 h-4 mr-1" /> Invite</Button>
-            )}
-            <Button variant={!isSuperAdmin && inviteRoles.length > 0 ? 'outline' : 'default'} onClick={() => setAdding(true)}
-              className={!isSuperAdmin && inviteRoles.length > 0 ? '' : 'bg-primary text-primary-foreground'}>
-              {!isSuperAdmin && inviteRoles.length > 0 ? 'Add user (temporary password)' : <><Plus className="w-4 h-4 mr-1" /> Add user</>}
+            {!isSuperAdmin && <Button onClick={() => setInviting(true)} className="bg-primary text-primary-foreground"><Plus className="w-4 h-4 mr-1" /> Invite</Button>}
+            <Button variant={!isSuperAdmin ? 'outline' : 'default'} onClick={() => setAdding(true)}
+              className={!isSuperAdmin ? '' : 'bg-primary text-primary-foreground'}>
+              {!isSuperAdmin ? 'Add user (temporary password)' : <><Plus className="w-4 h-4 mr-1" /> Add user</>}
             </Button>
           </div>
         </Can>
@@ -180,13 +182,13 @@ export default function UsersPage() {
       </Card>
 
       <AddUserDialog open={adding} onOpenChange={setAdding} onCreated={load} />
-      {!isSuperAdmin && inviteRoles.length > 0 && (
+      {!isSuperAdmin && (
         <>
           <section className="space-y-2">
             <h2 className="text-sm font-semibold">Invites</h2>
             <InvitationsList refreshKey={invitesKey} />
           </section>
-          <InviteDialog open={inviting} onOpenChange={setInviting} roles={inviteRoles}
+          <InviteDialog open={inviting} onOpenChange={setInviting}
             onInvited={() => setInvitesKey((k) => k + 1)} />
         </>
       )}

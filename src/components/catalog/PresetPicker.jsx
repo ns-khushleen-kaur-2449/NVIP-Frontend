@@ -26,7 +26,7 @@ function Kept() {
 }
 
 /**
- * Start from a preset (GET /api/v1/catalog/presets). Tenant Admins apply one (POST .../apply); Managers only look.
+ * Start from a preset (GET /api/v1/catalog/presets). Tenant Admins apply one (POST .../apply).
  * Nothing the tenant already has is changed: missing fields are added and unset words filled in.
  */
 export default function PresetPicker({ open, onOpenChange, columns, canApply, onApplied }) {

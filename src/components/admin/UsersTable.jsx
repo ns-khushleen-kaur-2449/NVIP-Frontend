@@ -5,8 +5,7 @@ import { canManageUser } from '@/lib/rbac';
 import { RoleBadge, StatusBadge, UserIdentity } from '@/components/admin/userBits';
 
 /**
- * Users with their role, team and status.  Edit / Deactivate / Reactivate appear only on rows
- * the actor may manage (canManageUser: role + tenant + team); the backend enforces the same rule.
+ * Users with their role and status. Actions remain subject to the backend's tenant rules.
  */
 export default function UsersTable({ users, actor, showTenant = false, onEdit, onToggleActive, busyId = null }) {
   if (!users.length) {
@@ -20,7 +19,6 @@ export default function UsersTable({ users, actor, showTenant = false, onEdit, o
             <TableHead>User</TableHead>
             <TableHead>Role</TableHead>
             {showTenant && <TableHead>Tenant</TableHead>}
-            <TableHead>Team</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
@@ -34,9 +32,6 @@ export default function UsersTable({ users, actor, showTenant = false, onEdit, o
                 <TableCell><UserIdentity user={row} /></TableCell>
                 <TableCell><RoleBadge role={row.role} /></TableCell>
                 {showTenant && <TableCell className="text-sm">{row.tenant_name || '—'}</TableCell>}
-                <TableCell className="text-sm">
-                  {row.role === 'manager' ? 'Leads a team' : row.manager_name || <span className="text-muted-foreground">—</span>}
-                </TableCell>
                 <TableCell><StatusBadge user={row} /></TableCell>
                 <TableCell className="text-right">
                   {manageable && (

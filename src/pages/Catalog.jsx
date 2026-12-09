@@ -243,7 +243,7 @@ export default function CatalogPage() {
   const { user } = useAuth();
   const editable = canEditCatalog(user);
   const settingsViewer = editable;
-  // Brochures follow the /api/v1/scheduling rules: Tenant Admins upload, Managers view, Sales Reps don't see them.
+  // Brochures follow the /api/v1/scheduling rules: Tenant Admins upload them.
   const showBrochures = editable;
   const brochureAdmin = user?.role === 'tenant_admin';
   const [brochureVersion, setBrochureVersion] = useState(0);
@@ -257,7 +257,7 @@ export default function CatalogPage() {
   const [importing, setImporting] = useState(false);
   const [adding, setAdding] = useState(false);
   const [fieldDialog, setFieldDialog] = useState({ open: false, field: null });
-  // What the last field or settings change did (notes, and `agents` from the response).
+  // What the last field or settings change did (its notes).
   const [change, setChange] = useState(null);
   const [settingsKey, setSettingsKey] = useState(null);
   const settingsColumn = data.columns.find((c) => c.key === settingsKey) || null;
@@ -320,9 +320,9 @@ export default function CatalogPage() {
     }
   };
 
-  /** After a change: show its notes and what it means for the agents, then reload the table. */
+  /** After a change: show its notes, then reload the table. */
   const changed = async (data, notes = []) => {
-    setChange(data?.agents || notes.some(Boolean) ? { notes, agents: data?.agents } : null);
+    setChange(notes.some(Boolean) ? { notes } : null);
     await load();
   };
 
@@ -409,7 +409,7 @@ export default function CatalogPage() {
             </Button>
         {editable && (
           <>
-            {/* Tenant Admins apply a preset; Managers see what one holds. */}
+            {/* Tenant Admins apply a preset. */}
             <Button variant="outline" size="sm" onClick={() => setPresetsOpen(true)}>
               <LayoutTemplate className="w-4 h-4 mr-1" /> Presets
             </Button>
@@ -441,7 +441,7 @@ export default function CatalogPage() {
         onImport={importMapped}
       />
 
-      {change && <ChangeNotice notes={change.notes} agents={change.agents} onDismiss={() => setChange(null)} />}
+      {change && <ChangeNotice notes={change.notes} onDismiss={() => setChange(null)} />}
 
       {showBrochures && <CompanyBrochure canEdit={brochureAdmin} />}
 
@@ -468,7 +468,7 @@ export default function CatalogPage() {
         <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>
       ) : data.rows.length === 0 ? (
         <div className="border border-dashed border-border rounded-lg p-12 text-center text-sm text-muted-foreground">
-          No products yet. {editable ? 'Import a CSV or add a product.' : 'Ask a Tenant Admin or Manager to add them.'}
+          No products yet. {editable ? 'Import a CSV or add a product.' : 'Ask a Tenant Admin to add them.'}
         </div>
       ) : (
         <p className="text-xs text-muted-foreground flex items-center gap-1.5">

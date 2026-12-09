@@ -133,13 +133,6 @@ describe('Booking page: who may open it', () => {
 });
 
 describe('Booking page: calling the candidate', () => {
-  test('a rep sees the calls but has no way to call', async () => {
-    api.getHiringBooking.mockResolvedValue(withCalls([call({ has_transcript: true })], { status: 'scheduled' }));
-    open('rep');
-    expect(await screen.findByRole('article', { name: 'Call 1' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Show transcript' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Call candidate/ })).not.toBeInTheDocument();
-  });
 
   test('a double click places one call, and the page then shows it running', async () => {
     let answer;

@@ -4,7 +4,9 @@ import { Toaster as Sonner, toast } from "sonner"
 const Toaster = ({
   ...props
 }) => {
-  const { theme = "system" } = useTheme()
+  // The theme on screen: a forced one (the public pages, see ForceThemeContext) wins over the saved one.
+  const { theme: savedTheme = "system", forcedTheme } = useTheme()
+  const theme = forcedTheme ?? savedTheme
 
   return (
     <Sonner

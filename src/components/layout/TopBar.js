@@ -13,28 +13,24 @@ import NotificationBell from '@/components/ops/NotificationBell';
 
 // ── Nav definitions (same as old sidebars) ──────────────────────
 const MAIN_NAV = [
-  { path: '/dashboard',    label: 'Home',         icon: LayoutDashboard, roles: ['agent', 'manager', 'admin'] },
-  { path: '/settings',     label: 'Settings',     icon: Settings,        roles: ['agent', 'manager', 'admin'] },
+  { path: '/dashboard',    label: 'Home',         icon: LayoutDashboard, roles: ['super_admin', 'tenant_admin'] },
+  { path: '/settings',     label: 'Settings',     icon: Settings,        roles: ['tenant_admin'] },
 ];
 
 const EXEC_NAV = [
-  { path: '/manager-dashboard', label: 'Team Overview',   icon: LayoutDashboard, roles: ['agent', 'manager', 'admin'] },
-  { path: '/call-quality',      label: 'Call Quality',    icon: BarChart2,       roles: ['agent', 'manager', 'admin'] },
-  { path: '/weight-config',     label: 'Scoring Criteria',icon: Sliders,         roles: ['admin'] },
-  { path: '/audio-upload',      label: 'Audio Upload',    icon: Mic,             roles: ['agent', 'manager', 'admin'] },
-  { path: '/sheets-sync',       label: 'Sheets Sync',     icon: Table2,          roles: ['manager', 'admin'] },
-  { path: '/knowledge-base',    label: 'Knowledge Base',  icon: Bot,             roles: ['admin'] },
-  // { path: '/agent-performance', label: 'Match Executive', icon: Users,        roles: ['manager', 'admin'] },
+  { path: '/call-quality',      label: 'Call Quality',    icon: BarChart2,       roles: ['tenant_admin'] },
+  { path: '/weight-config',     label: 'Scoring Criteria',icon: Sliders,         roles: ['tenant_admin'] },
+  { path: '/audio-upload',      label: 'Audio Upload',    icon: Mic,             roles: ['tenant_admin'] },
+  { path: '/sheets-sync',       label: 'Sheets Sync',     icon: Table2,          roles: ['tenant_admin'] },
+  { path: '/knowledge-base',    label: 'Knowledge Base',  icon: Bot,             roles: ['tenant_admin'] },
 ];
 
 const VOICE_NAV = [
-  { path: '/voice_agent', label: 'Voice Agent', icon: PhoneCall,     roles: ['agent', 'manager', 'admin'] },
-  { path: '/voice_agent?view=logs', label: 'Calls', icon: Phone, roles: ['agent', 'manager', 'admin'] },
-  { path: '/prospecting',  label: 'Prospecting',  icon: Users,           roles: ['agent', 'manager', 'admin'] },
-  // Hidden from the menu for now; the /strategist page and route still work.
-  // { path: '/strategist',   label: 'AI Strategist', icon: Sparkles,       roles: ['agent', 'manager', 'admin'] },
-  { path: '/inbox',        label: 'Inbox',        icon: InboxIcon,       roles: ['agent', 'manager', 'admin'] },
-  { path: '/meetings',     label: 'Meetings',     icon: CalendarClock,   roles: ['agent', 'manager', 'admin'] },
+  { path: '/voice_agent', label: 'Voice Agent', icon: PhoneCall,     roles: ['tenant_admin'] },
+  { path: '/voice_agent?view=logs', label: 'Calls', icon: Phone, roles: ['tenant_admin'] },
+  { path: '/prospecting',  label: 'Prospecting',  icon: Users,           roles: ['tenant_admin'] },
+  { path: '/inbox',        label: 'Inbox',        icon: InboxIcon,       roles: ['tenant_admin'] },
+  { path: '/meetings',     label: 'Meetings',     icon: CalendarClock,   roles: ['tenant_admin'] },
 ];
 
 // Exec paths & voice paths used to detect active section
@@ -133,18 +129,6 @@ export const TopBar = () => {
           {/* Right side */}
           <div className="flex items-center gap-2.5">
 
-            {/* Admin — hidden for now. Restore this block plus the ShieldCheck
-                import and hasRole from useAuth() to bring it back.
-            {hasRole('admin', 'manager') && (
-              <Link
-                to="/admin"
-                data-testid="open-admin-dashboard"
-                className="hidden sm:flex items-center px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[var(--stone)] hover:bg-[var(--pine)]/15 text-[var(--pine)] transition-colors"
-              >
-                <ShieldCheck className="w-4 h-4 mr-1" /> Admin
-              </Link>
-            )}
-            */}
 
             {user && <NotificationBell />}
 

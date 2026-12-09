@@ -161,15 +161,6 @@ describe('Approval desk', () => {
     expect(await screen.findByText('Approve conversion decision')).toBeInTheDocument();
   });
 
-  it('never offers Approve or Reject to someone who may not review', async () => {
-    api.getConversionWorkspace.mockResolvedValue(workspace([MAYA, PENDING], { awaiting_approvals: 1 }));
-    renderPage(USERS.manager);
-    const desk = within(await openDesk());
-    expect(desk.getByText('Pia Rao')).toBeInTheDocument();
-    expect(desk.getByText(/read-only access/)).toBeInTheDocument();
-    expect(desk.queryByRole('button', { name: /Approve|Reject/ })).not.toBeInTheDocument();
-  });
-
   const REVIEW = prospect('p-5', 'Rhea Sen', 'CONTACTED', {
     review_decision_id: 'd-5',
     review_reason_codes: ['INTENT_MISSING', 'LEAD_SCORE_GATE_SKIPPED_RECALCULATION_DUE',
@@ -204,14 +195,6 @@ describe('Approval desk', () => {
       idempotency_key: expect.any(String) })));
     fireEvent.click(within(screen.getByTestId('review-p-5')).getByRole('button', { name: 'Dismiss' }));
     expect(await screen.findByText('Dismiss review')).toBeInTheDocument();
-  });
-
-  it('offers no review actions to someone who may not review', async () => {
-    api.getConversionWorkspace.mockResolvedValue(workspace([MAYA, REVIEW], { needs_review: 1 }));
-    renderPage(USERS.manager);
-    const card = within(within(await openDesk()).getByTestId('review-p-5'));
-    expect(card.queryByRole('button', { name: /Reassess|Dismiss|Recalculate/ })).not.toBeInTheDocument();
-    expect(card.getByRole('button', { name: 'View prospect' })).toBeInTheDocument();
   });
 
   it('warns on a pending approval whose score is no longer usable, and still offers approval', async () => {

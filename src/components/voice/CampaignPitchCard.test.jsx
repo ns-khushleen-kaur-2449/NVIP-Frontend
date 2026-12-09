@@ -5,8 +5,9 @@ import { updateVoiceCampaign } from '@/lib/api';
 jest.mock('@/lib/api', () => ({ updateVoiceCampaign: jest.fn(), previewCampaignOffer: jest.fn().mockResolvedValue({ data: null }) }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
-const rep = { id: 1, role: 'rep' };
-const manager = { id: 2, role: 'manager' };
+// Every tenant user is a Tenant Admin; a Super Admin never edits a tenant's campaign.
+const rep = { id: 1, role: 'tenant_admin' };
+const manager = { id: 2, role: 'tenant_admin' };
 const admin = { id: 3, role: 'tenant_admin' };
 const superAdmin = { id: 4, role: 'super_admin' };
 const campaign = (status, extra = {}) => ({ id: 'cmp-1', status, pitch: { call_reason: "I'm calling about the Nexon EV." }, ...extra });
@@ -14,18 +15,11 @@ const campaign = (status, extra = {}) => ({ id: 'cmp-1', status, pitch: { call_r
 it('gates editing like the calling rules', () => {
   expect(pitchEditState(campaign('draft'), rep)).toEqual({ canEdit: true, needsReason: false, note: null });
   expect(pitchEditState(campaign('scheduled'), manager).canEdit).toBe(true);
-  expect(pitchEditState(campaign('processing'), rep)).toMatchObject({ canEdit: false, note: expect.stringMatching(/Tenant Admin or Manager/) });
+  expect(pitchEditState(campaign('processing'), superAdmin)).toMatchObject({ canEdit: false });
   expect(pitchEditState(campaign('paused'), manager)).toEqual({ canEdit: true, needsReason: true, note: null });
   expect(pitchEditState(campaign('processing'), admin).needsReason).toBe(true);
   expect(pitchEditState(campaign('completed'), admin).canEdit).toBe(false);
   expect(pitchEditState(campaign('draft'), superAdmin).canEdit).toBe(false);  // reads only
-});
-
-it('hides the editor from a Sales Rep while the campaign runs', () => {
-  render(<CampaignPitchCard campaign={campaign('processing')} user={rep} />);
-  expect(screen.getByText("I'm calling about the Nexon EV.")).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /pitch/i })).not.toBeInTheDocument();
-  expect(screen.getByText(/Only a Tenant Admin or Manager/)).toBeInTheDocument();
 });
 
 it('asks a Manager for a reason while the campaign runs, then sends it with the pitch', async () => {
@@ -66,7 +60,7 @@ describe('the campaign offer on the campaign page', () => {
     ...extra });
 
   it('shows the toggle state and last valid day to everyone, read-only for roles that cannot edit', () => {
-    render(<CampaignPitchCard campaign={withOffer('processing')} user={rep} />);
+    render(<CampaignPitchCard campaign={withOffer('processing')} user={superAdmin} />);
     const offer = screen.getByLabelText('Campaign offer');
     expect(offer).toHaveTextContent('Tell leads about this campaignOn');
     expect(offer).toHaveTextContent(/Offer valid until.*31/);

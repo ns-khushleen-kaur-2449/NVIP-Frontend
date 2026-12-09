@@ -200,7 +200,7 @@ function AssessmentDetails({ state, onRetry }) {
 
 /**
  * Intent review: AI assessments of calls that need a person to approve or reject them.
- * Details load only when a row is opened. Tenant Admins and Managers decide (with a
+ * Details load only when a row is opened. Tenant Admins decide (with a
  * reason); a Super Admin picks a tenant and views. `onReviewed` runs after each decision.
  */
 /** `agentType` (an agent workspace): only reviews of that agent's calls. */

@@ -114,7 +114,7 @@ const selectClass = 'block h-9 w-full rounded-md border border-border bg-backgro
 
 /**
  * Catalog settings (GET/PATCH /api/v1/catalog/settings, history from /settings/history). Tenant Admins (and a
- * change them with a reason; Managers only look.
+ * change them with a reason.
  */
 export default function CatalogSettingsSheet({ open, onOpenChange, user, onSaved }) {
   const editable = user?.role === 'tenant_admin';

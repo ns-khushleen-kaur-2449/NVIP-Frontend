@@ -99,7 +99,7 @@ function ScoreCell({ lead }) {
 /** `agentType` (an agent workspace): an agent that answers calls lists only the prospects who called it. */
 export default function LeadsPage({ agentType = '' }) {
   const { hasRole } = useAuth();
-  const canArchive = hasRole('tenant_admin', 'manager');
+  const canArchive = hasRole('tenant_admin');
   const canDelete = hasRole('tenant_admin');
   // 'active': the Leads list; 'archived': archived leads only, to restore or delete.
   const [view, setView] = useState('active');

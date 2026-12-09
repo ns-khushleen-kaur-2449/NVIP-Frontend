@@ -33,7 +33,7 @@ const LIMITS = { benefits: 5, proof_points: 5, discovery_questions: 3, highlight
 
 /**
  * Who may change the pitch now. Like the calling rules: anyone who edits campaigns until it starts;
- * while it runs (or is paused), only a Tenant Admin or Manager, with a reason; never once it is final.
+ * while it runs (or is paused), only a Tenant Admin, with a reason; never once it is final.
  */
 export function pitchEditState(campaign, user) {
   if (!campaign || !canManageCampaigns(user)) return { canEdit: false, needsReason: false, note: null };
@@ -43,7 +43,7 @@ export function pitchEditState(campaign, user) {
   if (LIVE.includes(campaign.status)) {
     return canOperate(user)
       ? { canEdit: true, needsReason: true, note: null }
-      : { canEdit: false, needsReason: false, note: 'Only a Tenant Admin or Manager can change the pitch while the campaign runs.' };
+      : { canEdit: false, needsReason: false, note: 'Only a Tenant Admin can change the pitch while the campaign runs.' };
   }
   return { canEdit: true, needsReason: false, note: null };
 }

@@ -15,7 +15,7 @@ jest.mock('@/lib/api', () => ({
   listOwnPhoneNumbers: jest.fn(),
 }));
 
-const SDR = { id: 'a-1', key: 'sdr', name: 'SmartSDR', industry: 'Sales', description: 'Outbound sales calls' };
+const SDR = { id: 'a-1', key: 'sdr', name: 'NVIP', industry: 'Sales', description: 'Outbound sales calls' };
 const HIRING = { id: 'a-2', key: 'hiring', name: 'Hiring', industry: 'HR', description: 'Screens candidates' };
 const ON = { features: { agent_instances: true } };
 
@@ -47,14 +47,6 @@ test('agent_instances off: the cards open the agents\' screens as before, nothin
   expect(screen.queryByTestId('agent-card-sdr_inbound')).not.toBeInTheDocument();
 });
 
-test('a Sales Rep sees the new agent cards without configuration controls', async () => {
-  renderWithAuth(<AgentsPage />, { user: { ...USERS.rep, ...ON } });
-  expect(await screen.findByTestId('agent-card-sdr_outbound')).toBeInTheDocument();
-  expect(screen.getByTestId('agent-state-sdr_outbound')).toHaveTextContent('Managed by your admin');
-  expect(screen.queryByRole('link', { name: 'Set up agent' })).not.toBeInTheDocument();
-  expect(api.listAgentInstances).not.toHaveBeenCalled();
-});
-
 test('agent_instances on: a state per agent type; Hiring unchanged', async () => {
   renderWithAuth(<AgentsPage />, { user: { ...USERS.manager, ...ON } });
   expect(await screen.findByTestId('agent-state-sdr_outbound')).toHaveTextContent('Active');
@@ -74,6 +66,60 @@ test('agent_instances on: a state per agent type; Hiring unchanged', async () =>
   const hiring = screen.getByTestId('agent-card-hiring');
   expect(within(hiring).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/hiring_agent');
   expect(api.getAgentInstanceVersion).toHaveBeenCalledWith('sdr_outbound', 3);
+});
+
+test('Hiring Screening runs on Hiring\'s screens: no card of its own (Inbound SDR keeps its card)', async () => {
+  api.listAvailableAgentTypes.mockResolvedValue({ data: [
+    { ...SDR, agent_type: 'sdr_outbound', usable: true, follows: null, has_screen: true },
+    { id: 'a-3', key: 'sdr_inbound', name: 'Inbound SDR', agent_type: 'sdr_inbound', usable: true, follows: 'sdr', has_screen: false },
+    { ...HIRING, agent_type: 'hiring', usable: true, follows: null, has_screen: true },
+    { id: 'a-5', key: 'hiring_screening', name: 'Hiring Screening', agent_type: 'hiring_screening', usable: true, follows: 'hiring', has_screen: false },
+  ] });
+  renderWithAuth(<AgentsPage />, { user: { ...USERS.manager, ...ON } });
+  expect(await screen.findByTestId('agent-card-hiring')).toBeInTheDocument();
+  expect(screen.getByTestId('agent-card-sdr_inbound')).toBeInTheDocument();
+  expect(screen.queryByTestId('agent-card-hiring_screening')).not.toBeInTheDocument();
+  expect(screen.queryByText('Hiring Screening')).not.toBeInTheDocument();
+});
+
+test('every agent set up and nothing left to add: one "all ready" badge instead of the counters', async () => {
+  api.listAgentInstances.mockResolvedValue({ data: [
+    { id: 'i-1', agent_type: 'sdr_outbound', published_version: 3, draft_version: null },
+    { id: 'i-2', agent_type: 'sdr_inbound', published_version: 1, draft_version: null },
+  ] });
+  api.getAgentCatalog.mockResolvedValue({ data: [
+    { ...SDR, agent_type: 'sdr_outbound', usable: true }, { ...HIRING, agent_type: 'hiring', usable: true },
+  ] });
+  renderWithAuth(<AgentsPage />, { user: { ...USERS.tenant_admin, ...ON } });
+  expect(await screen.findByTestId('agents-all-ready')).toHaveTextContent('All 3 agents ready');
+  expect(screen.queryByTestId('agents-summary')).not.toBeInTheDocument();
+  expect(screen.getByText(/Every agent in your plan is set up/)).toBeInTheDocument();
+});
+
+test('an agent still to set up keeps the Ready / Need setup / Can add counters', async () => {
+  renderWithAuth(<AgentsPage />, { user: { ...USERS.tenant_admin, ...ON } });
+  expect(await screen.findByTestId('agents-summary')).toHaveTextContent('Need setup');
+  expect(screen.queryByTestId('agents-all-ready')).not.toBeInTheDocument();
+});
+
+test('a brand-new company (no agent types, everything only in the catalog): four Purchase cards, no Hiring Screening', async () => {
+  api.listAvailableAgents.mockResolvedValue({ data: [] });
+  api.listAgentInstances.mockResolvedValue({ data: [] });
+  api.listAvailableAgentTypes.mockResolvedValue({ data: [] });
+  api.getAgentCatalog.mockResolvedValue({ data: [
+    { ...HIRING, agent_type: 'hiring', usable: false, follows: null, has_screen: true },
+    { id: 'a-5', key: 'hiring_screening', name: 'Hiring Screening', agent_type: 'hiring_screening', usable: false, follows: 'hiring', has_screen: false },
+    { id: 'a-3', key: 'sdr_inbound', name: 'Inbound SDR', agent_type: 'sdr_inbound', usable: false, follows: 'sdr', has_screen: false },
+    { ...SDR, agent_type: 'sdr_outbound', usable: false, follows: null, has_screen: true },
+    { id: 'a-9', key: 'real_estate', name: 'Real Estate', agent_type: 'real_estate', usable: false, follows: null, has_screen: true },
+  ] });
+  renderWithAuth(<AgentsPage />, { user: { ...USERS.tenant_admin, ...ON } });
+  await screen.findByTestId('agent-card-sdr_outbound');
+  expect(screen.getAllByTestId(/^agent-card-/).map((c) => c.dataset.testid)).toEqual(
+    ['agent-card-sdr_outbound', 'agent-card-sdr_inbound', 'agent-card-hiring', 'agent-card-real_estate']);
+  expect(screen.getAllByRole('link', { name: /purchase/i }).map((a) => a.getAttribute('href'))).toEqual(
+    ['/billing?agent=outbound', '/billing?agent=inbound_sdr', '/billing?agent=hiring', '/billing?agent=real_estate']);
+  expect(screen.queryByText('Hiring Screening')).not.toBeInTheDocument();
 });
 
 test('a draft only: Continue setup', async () => {
@@ -98,12 +144,45 @@ test('Not in plan: an unusable Inbound SDR and catalog agents the tenant cannot 
     { id: 'a-3', key: 'sdr_inbound', name: 'Inbound SDR', agent_type: 'sdr_inbound', usable: false, follows: null, has_screen: false },
   ] });
   renderWithAuth(<AgentsPage />, { user: { ...USERS.tenant_admin, ...ON } });
-  expect(await screen.findByTestId('agent-card-sdr_inbound')).toHaveTextContent('Not in your plan');
-  // Each catalog agent not bought gets its own card with a Purchase button.
+  // Each agent not bought, Inbound SDR included, gets its own card with a Purchase button.
+  const inbound = await screen.findByTestId('agent-card-sdr_inbound');
+  expect(inbound).toHaveTextContent('Not in your plan');
+  expect(within(inbound).getByRole('link', { name: /purchase/i })).toHaveAttribute('href', '/billing?agent=inbound_sdr');
   const realEstate = screen.getByTestId('agent-card-real_estate');
   expect(realEstate).toHaveTextContent('Not in your plan');
   expect(within(realEstate).getByRole('link', { name: /purchase/i })).toHaveAttribute('href', '/billing?agent=real_estate');
-  expect(screen.getAllByRole('link', { name: 'See plans' })[0]).toHaveAttribute('href', '/billing');
+  expect(screen.getByRole('link', { name: /compare plans/i })).toHaveAttribute('href', '/billing');
+});
+
+test('nothing bought: every agent card offers Purchase, and nothing claims to be ready', async () => {
+  api.listAvailableAgents.mockResolvedValue({ data: [] });
+  api.listAgentInstances.mockResolvedValue({ data: [] });
+  api.listAvailableAgentTypes.mockResolvedValue({ data: [
+    { ...SDR, agent_type: 'sdr_outbound', usable: false, follows: null, has_screen: true },
+    { id: 'a-3', key: 'sdr_inbound', name: 'Inbound SDR', agent_type: 'sdr_inbound', usable: false, follows: 'sdr', has_screen: false },
+    { ...HIRING, agent_type: 'hiring', usable: false, follows: null, has_screen: true },
+  ] });
+  api.getAgentCatalog.mockResolvedValue({ data: [
+    { ...SDR, agent_type: 'sdr_outbound', usable: false }, { ...HIRING, agent_type: 'hiring', usable: false },
+    { id: 'a-9', key: 'real_estate', name: 'Real estate', agent_type: null, usable: false, has_screen: true },
+  ] });
+  renderWithAuth(<AgentsPage />, { user: { ...USERS.tenant_admin, ...ON } });
+  const expected = { sdr_outbound: 'outbound', sdr_inbound: 'inbound_sdr', hiring: 'hiring', real_estate: 'real_estate' };
+  for (const [key, billing] of Object.entries(expected)) {
+    // eslint-disable-next-line no-await-in-loop
+    const card = await screen.findByTestId(`agent-card-${key}`);
+    expect(card).toHaveTextContent('Not in your plan');
+    expect(within(card).getByRole('link', { name: /purchase/i })).toHaveAttribute('href', `/billing?agent=${billing}`);
+  }
+  expect(screen.queryByRole('link', { name: 'Open' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /set up agent/i })).not.toBeInTheDocument();
+  expect(screen.queryByTestId('agents-all-ready')).not.toBeInTheDocument();
+  expect(screen.getByTestId('agents-summary')).toHaveTextContent('Can add4');
+  expect(screen.getByText(/No agents in your plan yet/)).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: /Choose your agents/ })).toBeInTheDocument();
+  // Listed in the lineup's order: Outbound SDR first.
+  expect(screen.getAllByTestId(/^agent-card-/).map((c) => c.dataset.testid)).toEqual(
+    ['agent-card-sdr_outbound', 'agent-card-sdr_inbound', 'agent-card-hiring', 'agent-card-real_estate']);
 });
 
 test('legacy view: agents in the plan open, the rest of the catalog offers Purchase', async () => {
@@ -118,15 +197,6 @@ test('legacy view: agents in the plan open, the rest of the catalog offers Purch
   expect(within(hiring).getByRole('link', { name: /purchase/i })).toHaveAttribute('href', '/billing?agent=hiring');
   expect(within(screen.getByTestId('agent-card-sdr')).queryByRole('link', { name: /purchase/i })).not.toBeInTheDocument();
   expect(screen.queryByTestId('agent-card-sdr_inbound')).not.toBeInTheDocument();
-});
-
-test('legacy view: a user who cannot manage billing is told to ask their Tenant Admin', async () => {
-  api.listAvailableAgents.mockResolvedValue({ data: [{ ...SDR }] });
-  api.getAgentCatalog.mockResolvedValue({ data: [{ id: 'a-4', key: 'hiring', name: 'Hiring', usable: false, has_screen: true }] });
-  renderWithAuth(<AgentsPage />, { user: { ...USERS.rep, features: {} } });
-  const hiring = await screen.findByTestId('agent-card-hiring');
-  expect(hiring).toHaveTextContent('Ask your Tenant Admin to purchase');
-  expect(within(hiring).queryByRole('link', { name: /purchase/i })).not.toBeInTheDocument();
 });
 
 describe('a click anywhere on a card opens the agent', () => {

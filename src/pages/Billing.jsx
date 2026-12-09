@@ -24,7 +24,7 @@ const CONFIRM_ATTEMPTS = 12;
 // The agents sold through billing, in the pricing pages' order.
 const BILLED = AGENTS.filter((agent) => agent.billingKey);
 
-/** The agent a backend plan key belongs to ("hiring_growth" -> HireSmartz). */
+/** The agent a backend plan key belongs to ("hiring_growth" -> Hiring). */
 const agentOfPlan = (planKey) => BILLED.find((agent) => planKey?.startsWith(`${agent.billingKey}_`));
 const bought = (entry) => Boolean(entry?.plan);
 

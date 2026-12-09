@@ -28,16 +28,11 @@ describe('Dashboard page', () => {
     expect(screen.getAllByRole('heading', { name: 'Dashboard' })).toHaveLength(1);
   });
 
-  test.each(['tenant_admin', 'manager'])('%s gets no Book a Demo or New campaign buttons in the header', async (role) => {
+  test.each(['tenant_admin'])('%s gets no Book a Demo or New campaign buttons in the header', async (role) => {
     renderWithAuth(<RoleDashboard />, { user: USERS[role], path: '/dashboard' });
     await waitFor(() => expect(api.getRoleDashboard).toHaveBeenCalled());
     expect(screen.queryByRole('link', { name: /Book a Demo/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /New campaign|Voice Agent/ })).not.toBeInTheDocument();
   });
 
-  test('a Sales Rep, who cannot view assistants, does not get the voice section', async () => {
-    renderWithAuth(<RoleDashboard />, { user: USERS.rep, path: '/dashboard' });
-    await waitFor(() => expect(api.getRoleDashboard).toHaveBeenCalled());
-    expect(screen.queryByTestId('voice-dashboard')).not.toBeInTheDocument();
-  });
 });

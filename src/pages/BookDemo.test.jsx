@@ -438,7 +438,7 @@ describe('Book a Demo in the account menu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
     expect(screen.getByRole('link', { name: /Book a Demo/ })).toHaveAttribute('href', '/book-demo');
     unmount();
-    renderWithAuth(<WorkspaceHeader />, { user: USERS.manager, path: '/dashboard' });
+    renderWithAuth(<WorkspaceHeader />, { user: USERS.super_admin, path: '/dashboard' });
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
     expect(screen.queryByRole('link', { name: /Book a Demo/ })).not.toBeInTheDocument();
   });

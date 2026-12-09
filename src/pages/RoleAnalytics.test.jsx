@@ -19,8 +19,6 @@ const reports = (role) => renderWithAuth(<ReportsPage />, { user: USERS[role], p
 const section = (name) => within(screen.getByRole('region', { name }));
 
 it.each([
-  ['rep', 'Needs you', 'Priority prospects'],
-  ['manager', 'Needs your approval', 'Team leaderboard'],
   ['tenant_admin', 'Integration health', 'Compliance alerts'],
 ])('shows a %s only their own Dashboard, without Reports content', async (role, first, second) => {
   dashboard(role);
@@ -31,20 +29,12 @@ it.each([
   expect(screen.queryByRole('button', { name: /Export CSV/ })).not.toBeInTheDocument();
 });
 
-it('links the funnel card to the full analysis on /reports', async () => {
-  dashboard('rep');
-  const link = await section('My funnel').findByRole('link', { name: /See full analysis/ });
-  expect(link).toHaveAttribute('href', '/reports');
-});
-
 it('keeps the voice stats below the dashboard for roles that may view assistants', async () => {
   dashboard('manager');
   expect(screen.getByText('Voice stats')).toBeInTheDocument();
 });
 
 it.each([
-  ['rep', 'Lead response time and SLA'],
-  ['manager', 'Rep performance'],
   ['tenant_admin', 'Compliance and audit'],
 ])('shows a %s their own Reports page with date, campaign and channel filters', (role, heading) => {
   reports(role);
@@ -63,7 +53,7 @@ it('says "Data not available yet" where the data is not recorded', async () => {
 it('sends the filters as query parameters and reloads the section when one changes', async () => {
   ENDPOINTS.reportFunnel.source = 'live';
   const get = jest.spyOn(http, 'get').mockResolvedValue({ data: [{ stage: 'Contacted', count: 10 }, { stage: 'Responded', count: 5 }] });
-  reports('rep');
+  reports('tenant_admin');
   // The funnel's own request: other sections load at the same time, so the last request overall may be theirs.
   const lastFunnel = () => get.mock.calls.filter(([url]) => url === '/api/v1/reports/funnel').at(-1)[1].params;
   await waitFor(() => expect(get).toHaveBeenCalledWith('/api/v1/reports/funnel', expect.anything()));
@@ -74,30 +64,26 @@ it('sends the filters as query parameters and reloads the section when one chang
   await waitFor(() => expect(lastFunnel()).toEqual(expect.objectContaining({ channel: 'email' })));
 });
 
-it('shows the loading, empty, error and stale states', async () => {
+it('shows the loading, error and stale states', async () => {
   ENDPOINTS.reportFunnel.source = 'live';
-  ENDPOINTS.lateItems.source = 'live';
   let fail = false;
-  jest.spyOn(http, 'get').mockImplementation((path) => {
-    if (path === '/api/v1/reports/late-items') return Promise.resolve({ data: [] });
-    if (fail) return Promise.reject(new Error('Network Error'));
-    return Promise.resolve({ data: [{ stage: 'Contacted', count: 10 }, { stage: 'Responded', count: 5 }] });
-  });
-  reports('rep');
-  expect(screen.getByLabelText('Loading Prospects at each stage')).toBeInTheDocument();
-  expect(await section('Late items').findByText('Nothing is late')).toBeInTheDocument();
-  await section('Prospects at each stage').findByRole('button', { name: 'Show data' });
+  jest.spyOn(http, 'get').mockImplementation(() => (fail ? Promise.reject(new Error('Network Error'))
+    : Promise.resolve({ data: [{ stage: 'Contacted', count: 10 }, { stage: 'Responded', count: 5 }] })));
+  reports('tenant_admin');
+  expect(screen.getByLabelText('Loading Tenant funnel drop-off')).toBeInTheDocument();
+  await section('Tenant funnel drop-off').findByRole('button', { name: 'Show data' });
 
   fail = true;
   fireEvent.change(screen.getByLabelText('Campaign'), { target: { value: 'saas-mid-market' } });
-  expect(await section('Prospects at each stage').findByText(/Could not refresh/, {}, { timeout: 3000 })).toBeInTheDocument();
+  expect(await section('Tenant funnel drop-off').findByText(/Could not refresh/, {}, { timeout: 3000 })).toBeInTheDocument();
 });
 
 it('shows an error with a retry when a section never loaded', async () => {
-  ENDPOINTS.scoreBands.source = 'live';
-  const get = jest.spyOn(http, 'get').mockRejectedValueOnce(new Error('Server error')).mockResolvedValue({ data: [{ band: '80+', rate: 30 }] });
-  reports('rep');
-  const card = section('Actual conversion by score band');
+  ENDPOINTS.reportFunnel.source = 'live';
+  const get = jest.spyOn(http, 'get').mockRejectedValueOnce(new Error('Server error'))
+    .mockResolvedValue({ data: [{ stage: 'Contacted', count: 10 }, { stage: 'Responded', count: 5 }] });
+  reports('tenant_admin');
+  const card = section('Tenant funnel drop-off');
   expect(await card.findByText('This could not be loaded.')).toBeInTheDocument();
   fireEvent.click(card.getByRole('button', { name: /Try again/ }));
   expect(await card.findByRole('button', { name: 'Show data' })).toBeInTheDocument();

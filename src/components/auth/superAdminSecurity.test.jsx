@@ -108,7 +108,7 @@ describe('two-factor setup', () => {
 
   it('scans or types the key, verifies a code, and shows the recovery codes once', async () => {
     jest.spyOn(api, 'startMfaEnrollment').mockResolvedValue({ data: {
-      secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', qr_svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>', issuer: 'SmartSDR' } });
+      secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', qr_svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>', issuer: 'NVIP' } });
     const completeMfaEnrollment = jest.fn().mockResolvedValue({ recovery_codes: ['aaaaa-bbbbb', 'ccccc-ddddd'] });
     const refreshMe = jest.fn();
     renderWithAuth(<MfaSetupPage />, { user: USERS.super_admin, auth: { completeMfaEnrollment, refreshMe } });
@@ -127,7 +127,7 @@ describe('two-factor setup', () => {
   });
 
   it('keeps the setup screen with an error for a wrong code', async () => {
-    jest.spyOn(api, 'startMfaEnrollment').mockResolvedValue({ data: { secret: 'JBSWY3DP', qr_svg: '<svg/>', issuer: 'SmartSDR' } });
+    jest.spyOn(api, 'startMfaEnrollment').mockResolvedValue({ data: { secret: 'JBSWY3DP', qr_svg: '<svg/>', issuer: 'NVIP' } });
     const completeMfaEnrollment = jest.fn().mockRejectedValue({ response: { status: 400, data: { detail: "That code didn't work." } } });
     renderWithAuth(<MfaSetupPage />, { user: USERS.super_admin, auth: { completeMfaEnrollment } });
     fireEvent.change(await screen.findByLabelText('Authentication code'), { target: { value: '000000' } });
