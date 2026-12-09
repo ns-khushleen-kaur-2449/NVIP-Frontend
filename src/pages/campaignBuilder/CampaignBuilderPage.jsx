@@ -253,6 +253,19 @@ function ConfigureStep({ form, setForm, settings, setSettings, catalog, defaults
         </div>
       </section>
 
+      <AdvancedCard title="Qualification questions" subtitle={null} testId="section-qualification" errors={errors} paths={['qualification']}
+        badge={defaults.payload && !custom ? <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-600" data-testid="using-defaults">Using agent defaults</span> : null}
+        summary={defaults.payload ? `${custom ? 'Custom' : 'From agent defaults'} · ${plural(questions.filter((q) => (q || '').trim()).length, 'question')}`
+          : questions.length ? plural(questions.length, 'question') : "The agent's own questions"}>
+        <ListField label="Questions the agent asks" path="qualification" reorder max={BRIEF_LIMITS.questions}
+          addLabel="Add a question" maxLength={BRIEF_LIMITS.question} values={questions} onChange={setQuestions}
+          markers={form.qualification.map((row) => (row.inherited == null ? 'Added' : isOverridden(row) ? 'Edited' : null))}
+          hint={defaults.payload ? "Any change makes this list the campaign's own." : "Leave empty to use the agent's own questions."} />
+        {defaults.payload && custom && (
+          <button type="button" className="text-sm font-semibold text-primary hover:underline" onClick={resetQuestions}>Reset to agent defaults</button>
+        )}
+      </AdvancedCard>
+
       <AdvancedCard title="Pitch details" subtitle={null} testId="section-pitch" errors={errors}
         paths={['offerText', 'spokenName', 'valueProposition', 'keyPoints', 'objections', 'mustNotSay']}
         summary={`${plural(filledKeyPoints, 'key point')} · ${plural(filledObjections, 'objection')} · offer ${form.offer.enabled ? 'on' : 'off'}`}>
@@ -311,19 +324,6 @@ function ConfigureStep({ form, setForm, settings, setSettings, catalog, defaults
             </div>
           ) : form.offer.text ? <p className="text-sm text-muted-foreground">Kept for later: “{form.offer.text}”.</p> : null}
         </div>
-      </AdvancedCard>
-
-      <AdvancedCard title="Qualification questions" subtitle={null} testId="section-qualification" errors={errors} paths={['qualification']}
-        badge={defaults.payload && !custom ? <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-600" data-testid="using-defaults">Using agent defaults</span> : null}
-        summary={defaults.payload ? `${custom ? 'Custom' : 'From agent defaults'} · ${plural(questions.filter((q) => (q || '').trim()).length, 'question')}`
-          : questions.length ? plural(questions.length, 'question') : "The agent's own questions"}>
-        <ListField label="Questions the agent asks" path="qualification" reorder max={BRIEF_LIMITS.questions}
-          addLabel="Add a question" maxLength={BRIEF_LIMITS.question} values={questions} onChange={setQuestions}
-          markers={form.qualification.map((row) => (row.inherited == null ? 'Added' : isOverridden(row) ? 'Edited' : null))}
-          hint={defaults.payload ? "Any change makes this list the campaign's own." : "Leave empty to use the agent's own questions."} />
-        {defaults.payload && custom && (
-          <button type="button" className="text-sm font-semibold text-primary hover:underline" onClick={resetQuestions}>Reset to agent defaults</button>
-        )}
       </AdvancedCard>
 
       <AdvancedCard title="Schedule & retries" subtitle={null} testId="section-schedule" paths={['config', 'priority', 'timezone']}

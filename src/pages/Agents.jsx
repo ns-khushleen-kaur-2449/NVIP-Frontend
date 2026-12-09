@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, ArrowRight, Bot, Check, Clock, Lock, Megaphone, Mic, PhoneIncoming, ShoppingCart, Sparkles,
+  AlertTriangle, ArrowRight, Bot, Check, CheckCircle2, Clock, Lock, Megaphone, Mic, PhoneIncoming, ShoppingCart, Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { errorText } from '@/components/admin/userBits';
@@ -105,7 +105,7 @@ function LegacyCard({ agent, locked = false, user }) {
             <h2 className="text-[1.2rem] font-bold tracking-[-0.02em]">{agent.name}</h2>
             {agent.industry && (
               <span className="shrink-0 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[var(--nvw-orange-ink)]">
-                {agent.industry}
+                {String(agent.industry).replace(/_/g, ' ')}
               </span>
             )}
           </div>
@@ -434,12 +434,22 @@ export default function AgentsPage() {
     const shown = new Set(instances.types.map((entry) => entry.id));
     const typeOf = (entry) => entry.agent_type || canonicalAgentType(entry.key);
     const locked = [];
+    // A type with no screen of its own that is not set up here (Hiring Screening) runs on its pack's screen: no card,
+    // as in the legacy list. Inbound SDR has no screen either but is set up here, so it keeps its card.
+    const runsInsideAnother = (entry) => entry.has_screen === false && !isConfigurableAgentType(typeOf(entry));
+    // Not bought: a Purchase card each. Outbound / Inbound SDR are keyed by their type, so their card (and its
+    // Purchase link, /billing?agent=outbound | inbound_sdr) keeps the same test id as their set-up card.
+    const addLocked = (entry) => {
+      const type = typeOf(entry);
+      locked.push(isConfigurableAgentType(type)
+        ? { ...entry, key: type, name: agentTypeLabel(type), description: TYPE_DESCRIPTIONS[type] || entry.description }
+        : entry);
+    };
     instances.types.forEach((entry) => {
       const type = typeOf(entry);
+      if (runsInsideAnother(entry)) return;
       if (!entry.usable) {
-        // A type the tenant's pack runs (Inbound SDR) gets its own locked card; others get a Purchase card each.
-        if (isConfigurableAgentType(type)) lockedList.push(<NotInPlanCard key={entry.id} names={[agentTypeLabel(type)]} user={user} testId={`agent-card-${type}`} />);
-        else locked.push(entry);
+        addLocked(entry);
       } else if (!isConfigurableAgentType(type)) {
         if (agentRoute(entry)) stats.ready += 1;
         mineList.push(<LegacyCard key={entry.id} agent={entry} user={user} />);
@@ -453,7 +463,13 @@ export default function AgentsPage() {
         );
       }
     });
-    instances.catalog.filter((entry) => !entry.usable && !shown.has(entry.id)).forEach((entry) => locked.push(entry));
+    instances.catalog.filter((entry) => !entry.usable && !shown.has(entry.id) && !runsInsideAnother(entry)).forEach(addLocked);
+    // Agents to buy in the NVIP lineup's order (Outbound SDR, Inbound SDR, Hiring, Real Estate); unknown ones last.
+    const rank = (entry) => {
+      const i = NVIP_AGENTS.indexOf(getAgentByBackendKey(entry.key));
+      return i === -1 ? NVIP_AGENTS.length : i;
+    };
+    locked.sort((a, b) => rank(a) - rank(b));
     locked.forEach((entry) => lockedList.push(<LegacyCard key={entry.id} agent={entry} locked user={user} />));
     stats.locked = lockedList.length;
     return { mine: mineList, addable: lockedList };
@@ -471,7 +487,8 @@ export default function AgentsPage() {
 
   return (
     <div className="ops max-w-6xl mx-auto space-y-10 pt-2 pb-12" data-testid="agents-page">
-      <AgentsHero user={user} useTypes={useTypes} stats={waiting || instances?.failed || empty ? null : stats} />
+      <AgentsHero user={user} useTypes={useTypes} stats={waiting || instances?.failed || empty ? null : stats}
+        total={mine.length} blocked={readiness.length > 0} />
 
       {useTypes && !instances.failed && readiness.length > 0 && <ReadinessPanel issues={readiness} />}
 
@@ -487,13 +504,15 @@ export default function AgentsPage() {
         <>
           {mine.length > 0 && (
             <AgentSection id="your-agents" title="Your agents" count={mine.length}
-              hint={useTypes ? 'Open an agent to see its activity, or finish setting it up.' : 'Open an agent to start working with it.'}>
+              hint={useTypes && stats.setup > 0 ? 'Open an agent to see its activity, or finish setting it up.'
+                : useTypes ? 'Open an agent to see its activity.' : 'Open an agent to start working with it.'}>
               <div className="grid auto-rows-fr gap-6 sm:grid-cols-2 lg:grid-cols-3">{mine}</div>
             </AgentSection>
           )}
           {addable.length > 0 && (
-            <AgentSection id="add-agents" title="Add to your workspace" count={addable.length}
-              hint="More agents run on the same platform. Add them to your plan when you need them."
+            <AgentSection id="add-agents" title={mine.length ? 'Add to your workspace' : 'Choose your agents'} count={addable.length}
+              hint={mine.length ? 'More agents run on the same platform. Add them to your plan when you need them.'
+                : 'Buy the agents your team needs. Each has its own plan, and you set it up once after buying.'}
               action={canManageBilling(user) ? (
                 <Link to="/billing" className="nvw-link group/link inline-flex items-center gap-1.5 text-sm">
                   Compare plans<ArrowRight className="h-4 w-4 transition-transform group-hover/link:translate-x-0.5" aria-hidden="true" />
@@ -530,10 +549,24 @@ function firstName(user) {
   return source.trim().split(/\s+/)[0] || '';
 }
 
-/** The page's welcome: who is signed in, what the page is for, and how many agents are ready or waiting. */
-function AgentsHero({ user, useTypes, stats }) {
+/**
+ * The page's welcome: who is signed in, what the page is for, and how many agents are ready or waiting. When every
+ * agent in the plan is set up and there is nothing left to add, the counters give way to one "all ready" badge.
+ */
+function AgentsHero({ user, useTypes, stats, total = 0, blocked = false }) {
   const name = firstName(user);
   const org = user?.tenant?.name;
+  const allReady = Boolean(stats) && total > 0 && stats.ready === total && stats.setup === 0 && stats.locked === 0;
+  let line = useTypes
+    ? 'Set an agent up once. Campaigns and phone numbers then use it.'
+    : 'The AI agents available to your organisation, ready when you are.';
+  if (stats && total === 0 && stats.locked > 0) {
+    line = 'No agents in your plan yet. Pick the ones your team needs below to get started.';
+  } else if (allReady) {
+    line = blocked
+      ? 'Every agent in your plan is set up. Sort out the item below and they can start calling.'
+      : 'Every agent in your plan is set up and ready to work. Open one to get started.';
+  }
   return (
     <header className="nvw-agents-hero relative overflow-hidden rounded-[28px] border border-border px-6 py-8 sm:px-10 sm:py-10">
       <div aria-hidden="true" className="nvw-agents-hero-glow" />
@@ -546,13 +579,24 @@ function AgentsHero({ user, useTypes, stats }) {
           <h1 className="nvw-h1">
             {greeting()}{name ? `, ${name}` : ''}
           </h1>
-          <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-            {useTypes
-              ? 'Set an agent up once. Campaigns and phone numbers then use it.'
-              : 'The AI agents available to your organisation, ready when you are.'}
-          </p>
+          <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">{line}</p>
         </div>
-        {stats && (
+        {allReady ? (
+          <div className="flex items-center gap-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.07] px-5 py-4 backdrop-blur-sm sm:min-w-[22rem]"
+            data-testid="agents-all-ready">
+            <span aria-hidden="true"
+              className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-500/30 dark:text-emerald-400">
+              <CheckCircle2 className="h-6 w-6" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-emerald-700 dark:text-emerald-400">All set</p>
+              <p className="text-lg font-bold leading-snug tracking-tight">
+                {total === 1 ? 'Your agent is ready' : `All ${total} agents ready`}
+              </p>
+              <p className="text-xs text-muted-foreground">Everything in your plan is set up.</p>
+            </div>
+          </div>
+        ) : stats && (
           <dl className="grid grid-cols-3 gap-3 sm:min-w-[24rem]" data-testid="agents-summary">
             <Stat label="Ready" value={stats.ready} tone="good" />
             <Stat label="Need setup" value={stats.setup} tone={stats.setup ? 'warn' : 'neutral'} />

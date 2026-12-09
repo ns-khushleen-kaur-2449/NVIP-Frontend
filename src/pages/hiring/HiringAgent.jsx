@@ -50,7 +50,7 @@ export default function HiringAgentPage() {
 
   return (
     <div className="ops mx-auto max-w-7xl space-y-5 px-4 py-4 sm:px-6 sm:py-6" data-testid="hiring-page">
-      <Link to="/agents" className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground">
+      <Link to="/agents" className="nvw-link inline-flex items-center gap-1 text-xs font-medium">
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> All agents
       </Link>
       {/* Page header: the agent's mark in a tinted tile, a large title, and one line on what the page is for. */}

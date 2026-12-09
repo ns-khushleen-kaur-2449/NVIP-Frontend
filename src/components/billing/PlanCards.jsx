@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -33,14 +34,25 @@ export function planAction(plan, subscription, plans, interval) {
  * One tier card. Its content (price, Included / Overage, features, Most popular) comes from TIERS in
  * config/agents.js, the same source as the public pricing page, so every pricing view shows the same plans.
  */
-function TierCard({ agent, tier, plan, plans, subscription, interval, busy, onChoose }) {
+function TierCard({ agent, tier, plan, plans, subscription, interval, busy, onChoose, selected, onSelect }) {
   const enterprise = tier.price == null;
   const action = enterprise ? null : planAction(plan, subscription, plans, interval);
   const current = action?.kind === 'current';
+  // Picking a card only highlights it (a click anywhere on it, or tabbing to its button); buying is still its button.
   return (
-    <article aria-label={`${tier.name} plan`}
-      className={cn('ops-card relative flex flex-col rounded-[1.25rem] p-6',
-        current ? 'ring-2 ring-[var(--ops-good)]' : tier.popular && 'ring-2 ring-[var(--ops-accent)]')}>
+    <article aria-label={`${tier.name} plan`} aria-current={selected ? 'true' : undefined} data-selected={selected ? 'true' : undefined}
+      onClick={onSelect} onFocus={onSelect}
+      className={cn('ops-card relative flex cursor-pointer flex-col rounded-[1.25rem] p-6 transition-[box-shadow,transform] duration-200 motion-reduce:transition-none',
+        current ? 'ring-2 ring-[var(--ops-good)]'
+          : selected ? 'ring-2 ring-[var(--ops-accent)] shadow-[0_22px_44px_-26px_rgba(254,119,37,0.6)] -translate-y-1 motion-reduce:translate-y-0'
+            : 'hover:-translate-y-0.5 hover:ring-1 hover:ring-border motion-reduce:hover:translate-y-0')}>
+      {!current && (
+        <span aria-hidden="true" data-testid={`plan-check-${tier.id}`}
+          className={cn('absolute right-5 top-5 grid h-6 w-6 place-items-center rounded-full border-2 transition-colors',
+            selected ? 'border-[var(--ops-accent)] bg-[var(--ops-accent)] text-white' : 'border-border bg-transparent text-transparent')}>
+          <Check className="h-3.5 w-3.5" strokeWidth={3} />
+        </span>
+      )}
       {current ? (
         <span className="absolute left-1/2 top-0 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--ops-good)] px-3 py-1 shadow-sm text-xs font-bold uppercase tracking-wider text-white dark:text-[#0b1a10]">
           <Check className="h-3 w-3" aria-hidden="true" /> Your current plan
@@ -86,7 +98,7 @@ function TierCard({ agent, tier, plan, plans, subscription, interval, busy, onCh
             Contact sales
           </Link>
         ) : (
-          <OpsButton variant={!action.disabled && tier.popular ? 'primary' : 'outline'} className="h-10 w-full"
+          <OpsButton variant={!action.disabled && selected ? 'primary' : 'outline'} className="h-10 w-full"
             disabled={action.disabled} busy={busy === plan?.key} title={action.hint} onClick={() => onChoose(plan, action.kind)}>
             {current && <Check className="h-4 w-4" aria-hidden="true" />} {action.label}
           </OpsButton>
@@ -99,12 +111,18 @@ function TierCard({ agent, tier, plan, plans, subscription, interval, busy, onCh
 /** The selected agent's Starter / Growth / Enterprise cards and how its usage is metered. */
 export default function PlanCards({ agent, plans, subscription, interval, busyPlan, onChoose }) {
   const agentPlans = plans.filter((plan) => plan.agent === agent.billingKey);
+  const tiers = TIERS[agent.type] || [];
+  // The highlighted card: Most popular to start with, again whenever another agent's plans are shown.
+  const defaultTier = (tiers.find((tier) => tier.popular) || tiers[0])?.id ?? null;
+  const [selectedTier, setSelectedTier] = useState(defaultTier);
+  useEffect(() => { setSelectedTier(defaultTier); }, [agent.type, defaultTier]);
   return (
     <>
       <div className="grid gap-6 pt-3 md:grid-cols-3">
-        {(TIERS[agent.type] || []).map((tier) => (
+        {tiers.map((tier) => (
           <TierCard key={tier.id} agent={agent} tier={tier} plan={agentPlans.find((p) => p.tier === tier.id) || null}
-            plans={agentPlans} subscription={subscription} interval={interval} busy={busyPlan} onChoose={onChoose} />
+            plans={agentPlans} subscription={subscription} interval={interval} busy={busyPlan} onChoose={onChoose}
+            selected={selectedTier === tier.id} onSelect={() => setSelectedTier(tier.id)} />
         ))}
       </div>
       {PRICING_NOTES[agent.type] && (

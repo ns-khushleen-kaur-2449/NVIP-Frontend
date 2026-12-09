@@ -252,3 +252,17 @@ describe('coming back from Stripe Checkout', () => {
     expect(screen.getByRole('heading', { name: 'Hiring — plans & pricing' })).toBeInTheDocument();
   });
 });
+
+it('a plan card can be selected: Most popular to start with, then whichever card is clicked', async () => {
+  renderPage('/billing?agent=outbound');
+  const card = async (name) => screen.findByRole('article', { name: `${name} plan` });
+  expect(await card('Growth')).toHaveAttribute('aria-current', 'true');
+  fireEvent.click(await card('Starter'));
+  expect(await card('Starter')).toHaveAttribute('aria-current', 'true');
+  expect(await card('Growth')).not.toHaveAttribute('aria-current');
+  fireEvent.click(within(await card('Enterprise')).getByRole('heading', { name: 'Enterprise' }));
+  expect(await card('Enterprise')).toHaveAttribute('aria-current', 'true');
+  expect(await card('Starter')).not.toHaveAttribute('aria-current');
+  // Selecting is only a highlight: nothing is bought.
+  expect(api.createCheckoutSession).not.toHaveBeenCalled();
+});
