@@ -98,7 +98,7 @@ What each role can see is defined in `src/lib/rbac.js` (it mirrors the backend's
 
 ## Analytics
 
-PostHog is loaded in `public/index.html`. Session recordings mask all text and element attributes, and
+PostHog is loaded in `index.html`. Session recordings mask all text and element attributes, and
 pages that cannot be masked safely (sign-in, registration, settings, billing, inbox, calls, audio upload,
 call quality) are never recorded. Keep that list in step when adding a page that shows personal data.
 
