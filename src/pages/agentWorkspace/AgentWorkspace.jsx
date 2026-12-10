@@ -5,7 +5,8 @@
 
 import { useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowLeftRight, Search } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/AuthContext';
 import { getAgentInstanceVersion, getVoiceCampaigns, listAgentInstances } from '@/lib/api';
 import { agentTypeLabel, canonicalAgentType } from '@/lib/agents';
@@ -18,6 +19,7 @@ import ProtectedRoute from '@/components/auth/ProtectedRoute';
 import RequirePermission from '@/components/auth/RequirePermission';
 import { Pill } from '@/components/setup/SetupUi';
 import NotificationBell from '@/components/ops/NotificationBell';
+import ThemeToggle from '@/components/shared/ThemeToggle';
 import VoiceCampaigns from '@/components/voice/VoiceCampaigns';
 import VoiceCampaignDetail from '@/components/voice/VoiceCampaignDetail';
 import CallLogsList from '@/components/voice/CallLogsList';
@@ -105,45 +107,60 @@ function useTabCounts(agentType, tabs) {
 
 function WorkspaceSidebar({ agentType, tabs, activeTab, header, otherType, counts }) {
   const name = agentTypeLabel(agentType);
+  // Collapsible to icons only, like the Super Admin sidebar (components/layout/AdminLayout.jsx): collapsed links keep
+  // their name as the accessible label and a hover title.
+  const [collapsed, setCollapsed] = useState(false);
   return (
-    <aside className="mk nvw-sidebar sticky top-0 z-40 flex h-screen w-[260px] shrink-0 flex-col" data-testid="workspace-sidebar">
-      <div className="nvw-divider space-y-3 border-b px-4 py-4">
-        <Link to="/agents" className="nvw-link inline-flex items-center gap-1 text-xs font-medium">
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> All agents
+    <aside className={cn('mk nvw-sidebar sticky top-0 z-40 flex h-screen shrink-0 flex-col transition-[width] duration-200',
+      // On a phone the sidebar is a bar above the page: its links form one swipeable row (as in components/layout/AdminLayout.jsx).
+      'max-md:static max-md:h-auto max-md:w-full max-md:border-b max-md:border-r-0',
+      collapsed ? 'md:w-[76px]' : 'md:w-[260px]')} data-testid="workspace-sidebar" data-collapsed={collapsed ? 'true' : undefined}>
+      <div className={cn('nvw-divider space-y-3 border-b py-4 max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-4 max-md:gap-y-2 max-md:space-y-0 max-md:py-3', collapsed ? 'px-2' : 'px-4')}>
+        <Link to="/agents" aria-label={collapsed ? 'All agents' : undefined} title={collapsed ? 'All agents' : undefined}
+          className={cn('nvw-link inline-flex items-center gap-1 text-xs font-medium', collapsed && 'flex w-full justify-center')}>
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> {!collapsed && 'All agents'}
         </Link>
-        <div className="flex items-start gap-3" data-testid="workspace-agent">
+        <div className={cn('flex items-start gap-3', collapsed && 'justify-center')} data-testid="workspace-agent" title={collapsed ? name : undefined}>
           <span aria-hidden="true" className="nvw-agent-icon grid h-10 w-10 shrink-0 place-items-center text-sm font-bold">
             {name.charAt(0)}
           </span>
-          <div className="min-w-0">
-            <p className="truncate font-semibold text-[var(--nvw-side-ink)]">{name}</p>
-            {header.line && <p className="truncate text-xs text-[var(--nvw-side-muted,inherit)] opacity-80">{header.line}</p>}
-            {header.state && (
-              <Pill tone={STATE_TONES[header.state] || 'neutral'} data-testid="workspace-agent-state">{INSTANCE_STATE_LABELS[header.state]}</Pill>
-            )}
-          </div>
+          {!collapsed && (
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-[var(--nvw-side-ink)]">{name}</p>
+              {header.line && <p className="truncate text-xs text-[var(--nvw-side-muted,inherit)] opacity-80">{header.line}</p>}
+              {header.state && (
+                <Pill tone={STATE_TONES[header.state] || 'neutral'} data-testid="workspace-agent-state">{INSTANCE_STATE_LABELS[header.state]}</Pill>
+              )}
+            </div>
+          )}
         </div>
         {otherType && (
-          <Link to={workspacePath(otherType, 'overview')} className="nvw-link inline-flex items-center gap-1.5 text-xs font-medium">
-            <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" /> Switch to {agentTypeLabel(otherType)}
+          <Link to={workspacePath(otherType, 'overview')} aria-label={`Switch to ${agentTypeLabel(otherType)}`}
+            title={collapsed ? `Switch to ${agentTypeLabel(otherType)}` : undefined}
+            className={cn('nvw-link inline-flex items-center gap-1.5 text-xs font-medium', collapsed && 'flex w-full justify-center')}>
+            <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" /> {!collapsed && `Switch to ${agentTypeLabel(otherType)}`}
           </Link>
         )}
       </div>
-      <nav aria-label={`${name} sections`} className="flex-1 overflow-y-auto px-3 py-3">
-        <ul className="flex flex-col gap-1">
+      <nav aria-label={`${name} sections`} className={cn('flex-1 overflow-y-auto overflow-x-hidden py-3 max-md:overflow-x-auto max-md:overflow-y-hidden max-md:py-2', collapsed ? 'px-2' : 'px-3')}>
+        <ul className="flex flex-col gap-1 max-md:flex-row">
           {tabs.map((tab) => {
             const active = tab.id === activeTab;
             const Icon = tab.icon;
             const count = counts[tab.id];
             return (
-              <li key={tab.id}>
+              <li key={tab.id} className="max-md:shrink-0">
                 <Link to={workspacePath(agentType, tab.id)} aria-current={active ? 'page' : undefined}
                   data-active={active ? 'true' : undefined}
-                  className="nvw-item group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[0.9rem] font-medium">
+                  aria-label={collapsed ? tab.label : undefined} title={collapsed ? tab.label : undefined}
+                  className={cn('nvw-item group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[0.9rem] font-medium whitespace-nowrap',
+                    collapsed && 'justify-center px-2')}>
                   <Icon className="nvw-icon h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                  <span className="flex-1">{tab.label}</span>
+                  {!collapsed && <span className="flex-1">{tab.label}</span>}
                   {count > 0 && (
-                    <span className="rounded-full bg-primary/15 px-2 text-xs font-semibold" data-testid={`workspace-count-${tab.id}`}>
+                    <span className={cn('rounded-full bg-primary/15 px-2 text-xs font-semibold',
+                      collapsed && 'absolute right-0.5 top-0.5 min-w-[18px] px-1 text-center text-[10px] leading-[18px]')}
+                      data-testid={`workspace-count-${tab.id}`}>
                       {count}
                     </span>
                   )}
@@ -153,6 +170,11 @@ function WorkspaceSidebar({ agentType, tabs, activeTab, header, otherType, count
           })}
         </ul>
       </nav>
+      <button type="button" aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
+        aria-expanded={!collapsed} onClick={() => setCollapsed((v) => !v)}
+        className="nvw-divider flex shrink-0 items-center justify-center border-t py-2.5 max-md:hidden text-[var(--nvw-side-muted)] transition-colors hover:bg-[var(--nvw-side-hover)] hover:text-[var(--nvw-side-ink)]">
+        {collapsed ? <ChevronRight className="h-4 w-4" aria-hidden="true" /> : <ChevronLeft className="h-4 w-4" aria-hidden="true" />}
+      </button>
     </aside>
   );
 }
@@ -168,15 +190,17 @@ function WorkspaceTopBar({ agentType }) {
     navigate(`${workspacePath(agentType, 'call-logs')}${text ? `?search=${encodeURIComponent(text)}` : ''}`);
   };
   return (
-    <div className="flex flex-wrap items-center justify-end gap-3 border-b border-border px-6 py-3" data-testid="workspace-topbar">
-      <div className="flex items-center gap-3">
-      <form role="search" onSubmit={submit} className="relative">
+    <div className="flex flex-wrap items-center justify-end gap-3 border-b border-border px-4 py-3 sm:px-6" data-testid="workspace-topbar">
+      <div className="flex items-center gap-3 max-sm:w-full">
+      <form role="search" onSubmit={submit} className="relative max-sm:min-w-0 max-sm:flex-1">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label={`Search ${name} calls`}
           placeholder="Search calls by name, number or words"
-          className="w-72 rounded-lg border border-border bg-card py-1.5 pl-8 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
+          className="w-72 max-sm:w-full rounded-lg border border-border bg-card py-1.5 pl-8 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
       </form>
       <NotificationBell />
+      {/* Styled like the bell beside it (and like the signed-in header's toggle). */}
+      <ThemeToggle className="h-9 w-9 rounded-lg border-border bg-card text-foreground hover:bg-[hsl(var(--surface-2))] hover:text-foreground focus-visible:outline focus-visible:outline-2" />
       </div>
     </div>
   );
@@ -253,7 +277,7 @@ export default function AgentWorkspace({ agentType, tabId }) {
   const unavailable = Array.isArray(types) && !types.includes(agentType);
   const otherType = (types || []).find((t) => t !== agentType && slugForType(t));
   return (
-    <div className="app-shell-row bg-background" data-testid="agent-workspace" data-agent={slugForType(agentType)}>
+    <div className="app-shell-row bg-background max-md:flex-col" data-testid="agent-workspace" data-agent={slugForType(agentType)}>
       <WorkspaceSidebar agentType={agentType} tabs={tabs} activeTab={tab.id} header={header} otherType={otherType} counts={counts} />
       <div className="min-w-0 flex-1 overflow-y-auto">
         <WorkspaceTopBar agentType={agentType} />

@@ -84,7 +84,7 @@ export const TopBar = () => {
             {(isExecSection || isVoiceSection) && (
               <button
                 onClick={() => navigate('/dashboard')}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-[var(--pine)] hover:bg-[var(--stone)] border border-[var(--line)] shadow-sm transition-all duration-200"
+                className="max-sm:hidden flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-[var(--pine)] hover:bg-[var(--stone)] border border-[var(--line)] shadow-sm transition-all duration-200"
               >
                 ← Home
               </button>
@@ -92,7 +92,7 @@ export const TopBar = () => {
 
             {/* Logo / Brand */}
             <Link to="/dashboard" aria-label="NVIP by Netsmartz — home" className="flex items-center text-[var(--ink)]">
-              <BrandLockup size="sm" />
+              <BrandLockup size="sm" collapseOnXs />
             </Link>
           </div>
 

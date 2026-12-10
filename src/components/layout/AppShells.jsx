@@ -31,11 +31,11 @@ export function ExecAppShell({ children }) {
   return (
     <div className="app-shell">
       <TopBar />
-      <div className="flex bg-background" style={{ height: 'calc(100vh - 56px)' }}>
-        <div className="p-3 shrink-0">
+      <div className="flex h-[calc(100vh-56px)] flex-col bg-background md:flex-row">
+        <div className="shrink-0 p-3 max-md:pb-0">
           <ExecSidebar />
         </div>
-        <div className="flex-1 overflow-auto">
+        <div className="min-w-0 flex-1 overflow-auto">
           <div className="page-content">
             {children}
           </div>
