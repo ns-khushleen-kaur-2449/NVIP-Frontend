@@ -48,7 +48,9 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3000,
       host: true, // like Create React App: reachable as localhost and as 127.0.0.1
-      proxy: Object.fromEntries(PROXIED.map((p) => [p, { target, changeOrigin: true }])),
+      // A proxy key is a prefix match, so '/audio' also caught the frontend page /audio-upload; the keys are anchored
+      // to a whole path segment (the pattern is a regular expression when it starts with ^).
+      proxy: Object.fromEntries(PROXIED.map((p) => [`^${p}(/|\\?|$)`, { target, changeOrigin: true }])),
     },
     preview: { port: 3000 },
     build: { outDir: 'build', emptyOutDir: true },
