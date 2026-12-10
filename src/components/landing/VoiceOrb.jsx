@@ -455,7 +455,9 @@ export default function VoiceOrb({ className, onUnsupported }) {
     };
 
     /* ---------- loop control: only while visible ---------- */
-    const clock = new THREE.Clock();
+    // Elapsed seconds since start (THREE.Clock is deprecated in three.js).
+    const startedAt = performance.now();
+    const clock = { getElapsedTime: () => (performance.now() - startedAt) / 1000 };
     let raf = 0;
     let running = false;
     let inView = true;

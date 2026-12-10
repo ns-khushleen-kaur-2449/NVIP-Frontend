@@ -105,7 +105,9 @@ export default function HeroWave3D({ className = '' }) {
     ro.observe(mount);
 
     const pos = geo.attributes.position.array;
-    const clock = new THREE.Clock();
+    // Elapsed seconds since start (THREE.Clock is deprecated in three.js).
+    const startedAt = performance.now();
+    const clock = { getElapsedTime: () => (performance.now() - startedAt) / 1000 };
     let raf;
 
     const render = () => {
