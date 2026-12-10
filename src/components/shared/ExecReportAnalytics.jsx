@@ -622,6 +622,7 @@ function ExecutionMetricsSection({ m }) {
             <CardTitle className="text-xs font-semibold uppercase tracking-widest text-slate-700 dark:text-slate-300">Agent Focus Metrics</CardTitle>
           </CardHeader>
           <CardContent className="px-6 pb-6">
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 text-[11px] uppercase tracking-wider font-bold">
@@ -646,6 +647,7 @@ function ExecutionMetricsSection({ m }) {
                 })}
               </tbody>
             </table>
+            </div>
           </CardContent>
         </Card>
 

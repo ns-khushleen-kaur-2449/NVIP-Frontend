@@ -104,7 +104,7 @@ export default function GoogleSheetsSyncPage() {
       </div>
 
       {/* ── Stats row ──────────────────────────────────── */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[
           { icon: Zap,       label: 'Total Pushed',  value: totalPushed, color: 'text-emerald-400' },
           { icon: AlertCircle, label: 'Total Failed', value: totalFailed, color: 'text-red-400'     },
@@ -228,6 +228,7 @@ export default function GoogleSheetsSyncPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-muted-foreground text-xs uppercase tracking-wide bg-muted/20">
@@ -277,6 +278,7 @@ export default function GoogleSheetsSyncPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </CardContent>
         </Card>
       )}

@@ -381,12 +381,12 @@ export default function CallQualityDashboard() {
   return (
     <div className="space-y-6">
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[0.62rem] font-semibold uppercase tracking-[0.22em] text-[#F87217]">Executive Analytics</p>
           <h1 className="mt-1 font-['Outfit'] text-[28px] font-semibold leading-tight tracking-tight text-foreground">Call Quality Dashboard</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {dashView === 'calls' && <>
             <Button size="sm" onClick={load} disabled={loading} className="bg-card text-foreground/80 border border-border hover:bg-muted shadow-sm">
               <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} /> Refresh
@@ -557,8 +557,8 @@ export default function CallQualityDashboard() {
 
       {/* Filter bar — compact top row */}
       <div className="space-y-3">
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[12rem] flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Search by executive name or recording ID…"
@@ -567,7 +567,7 @@ export default function CallQualityDashboard() {
               className="pl-9 bg-[hsl(var(--surface-2))] border-border rounded-lg"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className={`flex items-center gap-1.5 h-9 px-3 rounded-lg border text-sm transition-colors ${
               dateFilter
                 ? 'bg-[#F87217]/10 border-[#F87217]/40 text-[#F87217]'

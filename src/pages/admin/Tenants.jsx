@@ -447,7 +447,7 @@ export default function TenantsPage() {
           <h1 className="font-display text-2xl font-semibold flex items-center gap-2"><Building2 className="w-6 h-6 text-primary" /> Tenants</h1>
           <p className="text-sm text-muted-foreground mt-1">Every organisation on the platform. Suspending one signs its users out at once.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setCreating(true)}>Quick create (temporary password)</Button>
           <Button asChild className="bg-primary text-primary-foreground"><Link to="/admin/tenants/new"><Plus className="w-4 h-4 mr-1" /> New tenant</Link></Button>
         </div>
