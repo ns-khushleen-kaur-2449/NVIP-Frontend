@@ -70,37 +70,44 @@ export default function SettingsPage() {
   if (asked === 'tools' && canUseAdmin(user)) return <Navigate to="/admin/tools" replace />;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between flex-wrap gap-4 mb-2">
-        <div>
-          <BackLink className="mb-3" />
-          <h1 className="font-display text-2xl font-semibold flex items-center gap-2">
-            <SettingsIcon className="w-6 h-6 text-primary" />
-            Settings
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Manage your account configurations and third-party integrations.
-          </p>
+    <div className="mx-auto max-w-5xl space-y-6">
+      <div className="border-b border-border pb-5">
+        <BackLink className="mb-3" />
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+            <SettingsIcon className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <h1 className="font-display text-2xl font-semibold leading-tight">Settings</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Manage your account configurations and third-party integrations.
+            </p>
+          </div>
         </div>
       </div>
 
       <Tabs value={tab} onValueChange={openTab}>
-        <TabsList className="flex-wrap h-auto justify-start">
+        <TabsList className="h-auto flex-wrap justify-start gap-1 rounded-xl border border-border bg-muted/40 p-1">
           {tabs.map((t) => <TabsTrigger key={t.value} value={t.value}>{t.label}</TabsTrigger>)}
         </TabsList>
 
         <TabsContent value="general" className="space-y-6 mt-4">
           {adminItems.length > 0 && (
-            <Card className="card-base p-5 space-y-3" data-testid="settings-admin">
-              <h2 className="text-sm font-semibold">Administration</h2>
-              <div className="divide-y divide-border rounded-lg border border-border">
+            <Card className="card-base p-5 space-y-4" data-testid="settings-admin">
+              <div>
+                <h2 className="text-base font-semibold">Administration</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">Manage the people in your organisation.</p>
+              </div>
+              <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
                 {adminItems.map((item) => {
                   const Icon = item.icon;
                   return (
-                    <Link key={item.path} to={item.path} className="flex items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted/50">
-                      <Icon className="w-4 h-4 text-primary" />
-                      <span className="flex-1">{item.label}</span>
-                      <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                    <Link key={item.path} to={item.path} className="group flex items-center gap-3 px-4 py-3 text-sm transition-colors hover:bg-muted/50">
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <span className="flex-1 font-medium">{item.label}</span>
+                      <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                     </Link>
                   );
                 })}
@@ -113,8 +120,11 @@ export default function SettingsPage() {
 
           {settings && (
             <Card className="card-base p-5 space-y-4">
-              <h2 className="text-sm font-semibold">Lead engagement defaults</h2>
-              <div className="grid grid-cols-2 gap-4">
+              <div>
+                <h2 className="text-base font-semibold">Lead engagement defaults</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">How long leads stay fresh, how long follow-ups run, and the tone used.</p>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
                   <label className="text-xs text-muted-foreground">Stale after (days)</label>
                   <Input type="number" value={settings.stale_lead_days} onChange={(e) => setSettings({ ...settings, stale_lead_days: e.target.value })} className="mt-1 bg-[hsl(var(--surface-2))] border-border" />
@@ -135,9 +145,11 @@ export default function SettingsPage() {
                   </Select>
                 </div>
               </div>
-              <Button onClick={save} disabled={saving} className="bg-primary text-primary-foreground">
-                <Save className="w-4 h-4 mr-1" /> {saving ? 'Saving…' : 'Save settings'}
-              </Button>
+              <div className="flex justify-end border-t border-border pt-4">
+                <Button onClick={save} disabled={saving} className="bg-primary text-primary-foreground">
+                  <Save className="w-4 h-4 mr-1" /> {saving ? 'Saving…' : 'Save settings'}
+                </Button>
+              </div>
             </Card>
           )}
         </TabsContent>
