@@ -4,14 +4,14 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { errorText } from '@/components/admin/userBits';
-import TenantSettingsDialog from '@/components/admin/TenantSettingsDialog';
+import { Link } from 'react-router-dom';
 import PeriodPicker, { DEFAULT_PERIOD, periodRange } from '@/components/admin/PeriodPicker';
 import { getAdminUsage } from '@/lib/api';
 
-const money = (value) => (value === null || value === undefined ? 'Unknown' : `$${value.toFixed(2)}`);
+export const money = (value) => (value === null || value === undefined ? 'Unknown' : `$${value.toFixed(2)}`);
 const WARNINGS = { near: 'Near limit', over: 'Over limit' };
 
-function UsedOf({ seat }) {
+export function UsedOf({ seat }) {
   if (!seat) return '—';
   return <span className={seat.full ? 'text-amber-700 font-medium' : ''}>{seat.used} / {seat.limit ?? 'No limit'}{seat.extra ? ` (+${seat.extra} override)` : ''}</span>;
 }
@@ -20,7 +20,6 @@ function UsedOf({ seat }) {
 export default function UsagePage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [editing, setEditing] = useState(null);
   const [query, setQuery] = useState(DEFAULT_PERIOD);
   const latest = useRef(0);
   const load = useCallback(async () => {
@@ -72,7 +71,7 @@ export default function UsagePage() {
                     <td className="p-2 tabular-nums">{money(row.cost)}</td>
                     <td className="p-2 tabular-nums"><UsedOf seat={row.admin_seats} /></td>
                     <td className="p-2">{row.limit_warning && <Badge variant="outline" className={row.limit_warning === 'over' ? 'text-destructive border-destructive/40' : 'text-amber-700 border-amber-500/40'}>{WARNINGS[row.limit_warning]}</Badge>}</td>
-                    <td className="p-2 text-right"><Button variant="outline" size="sm" onClick={() => setEditing(row)}>Edit limits</Button></td>
+                    <td className="p-2 text-right"><Button asChild variant="outline" size="sm"><Link to={`/admin/tenants/${row.tenant_id}?tab=limits`}>Limits</Link></Button></td>
                   </tr>
                 ))}
               </tbody>
@@ -80,7 +79,6 @@ export default function UsagePage() {
           </Card>
         </>
       )}
-      <TenantSettingsDialog tenant={editing} onOpenChange={(open) => { if (!open) { setEditing(null); load(); } }} />
     </div>
   );
 }

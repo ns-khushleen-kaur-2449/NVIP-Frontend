@@ -1,9 +1,17 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AgentsAdminPage from '@/pages/admin/AgentsAdmin';
 import { parseAssistantJson, toolIdsIn, withToolId } from '@/lib/agents';
 import * as api from '@/lib/api';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
+
+// Each agent row has one Manage button; its panel holds the status, access, assistants and voices buttons.
+async function managed(row, name) {
+  fireEvent.click(within(await row).getByRole('button', { name: /^Manage / }));
+  const panel = await screen.findByTestId(/^agent-manage-/);
+  return within(panel).getByRole('button', { name });
+}
+
 
 jest.mock('@/lib/api', () => ({
   listAgents: jest.fn(),
@@ -55,7 +63,7 @@ beforeEach(() => {
 
 async function openVersions(user) {
   renderWithAuth(<AgentsAdminPage />, { user: USERS.super_admin });
-  await user.click(within(await screen.findByTestId('agent-row-hiring')).getByRole('button', { name: 'Assistants' }));
+  await user.click(await managed(await screen.findByTestId('agent-row-hiring'), 'Assistants'));
   const assistants = await screen.findByTestId('agent-assistants-dialog');
   await user.click(await within(assistants).findByRole('button', { name: 'Versions of Intake' }));
   return screen.findByTestId('assistant-versions-dialog');
@@ -75,7 +83,7 @@ describe('Shared assistant versions (Super Admin)', () => {
   test('the assistant list shows which version is live', async () => {
     const user = userEvent.setup();
     renderWithAuth(<AgentsAdminPage />, { user: USERS.super_admin });
-    await user.click(within(await screen.findByTestId('agent-row-hiring')).getByRole('button', { name: 'Assistants' }));
+    await user.click(await managed(await screen.findByTestId('agent-row-hiring'), 'Assistants'));
     expect(await screen.findByText('Versions (live: 2)')).toBeInTheDocument();
   });
 

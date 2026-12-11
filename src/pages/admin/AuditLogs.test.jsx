@@ -18,8 +18,35 @@ test('lists paginated audit rows and reveals sanitized event details', async () 
   renderWithAuth(<AuditLogsPage />, { user: USERS.super_admin, path: '/admin/audit-logs' });
   expect(await screen.findByText('tenant.suspend')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'View' }));
-  expect(screen.getByText('Requested by billing')).toBeInTheDocument();
-  expect(screen.getByText(/"status": "active"/)).toBeInTheDocument();
+  const panel = await screen.findByTestId('audit-event-panel');
+  expect(within(panel).getByText('Requested by billing')).toBeInTheDocument();
+  // The changed field, before and after, in plain words; the raw JSON stays one click away.
+  const changes = within(panel).getByTestId('audit-changes');
+  expect(changes).toHaveTextContent('status');
+  expect(changes).toHaveTextContent('active');
+  expect(changes).toHaveTextContent('suspended');
+  expect(within(panel).getByText(/"status": "active"/)).toBeInTheDocument();
+});
+
+test('names the person and tenant, and filters by picking them', async () => {
+  api.listPlatformUsers.mockResolvedValue({ data: { users: [{ id: 9, name: 'Sam Super' }] } });
+  api.listTenants.mockResolvedValue({ data: { tenants: [{ tenant_id: 'tenant-1', name: 'Acme' }] } });
+  renderWithAuth(<AuditLogsPage />, { user: USERS.super_admin, path: '/admin/audit-logs' });
+  const row = await screen.findByTestId('audit-row-event-1');
+  await waitFor(() => expect(row).toHaveTextContent('Sam Super'));
+  expect(within(row).getByRole('link', { name: 'Acme' })).toHaveAttribute('href', '/admin/tenants/tenant-1');
+  fireEvent.change(screen.getByLabelText('Person'), { target: { value: '9' } });
+  fireEvent.change(screen.getByLabelText('Tenant'), { target: { value: 'tenant-1' } });
+  fireEvent.change(screen.getByLabelText('When'), { target: { value: '7d' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  await waitFor(() => expect(api.getAdminAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({
+    actor_user_id: '9', tenant_id: 'tenant-1', date_from: expect.any(String) })));
+});
+
+test('opened from a tenant page, it is already filtered to that tenant', async () => {
+  renderWithAuth(<AuditLogsPage />, { user: USERS.super_admin, path: '/admin/audit-logs?tenant_id=tenant-1' });
+  await screen.findByText('tenant.suspend');
+  expect(api.getAdminAuditLogs).toHaveBeenCalledWith(expect.objectContaining({ tenant_id: 'tenant-1' }));
 });
 
 test('applies filters through the paginated endpoint', async () => {

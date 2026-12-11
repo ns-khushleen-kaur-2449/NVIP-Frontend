@@ -1,9 +1,17 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AgentsAdminPage from '@/pages/admin/AgentsAdmin';
 import { cellsFrom, errorsByCell, voicesFrom, withBuilderVoices } from '@/components/admin/AgentVoicesDialog';
 import * as api from '@/lib/api';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
+
+// Each agent row has one Manage button; its panel holds the status, access, assistants and voices buttons.
+async function managed(row, name) {
+  fireEvent.click(within(await row).getByRole('button', { name: /^Manage / }));
+  const panel = await screen.findByTestId(/^agent-manage-/);
+  return within(panel).getByRole('button', { name });
+}
+
 
 jest.mock('@/lib/api', () => ({
   listAgents: jest.fn(),
@@ -42,7 +50,7 @@ beforeEach(() => {
 
 async function openVoices(user) {
   renderWithAuth(<AgentsAdminPage />, { user: USERS.super_admin });
-  await user.click(within(await screen.findByTestId('agent-row-sdr_inbound')).getByRole('button', { name: 'Voices' }));
+  await user.click(await managed(await screen.findByTestId('agent-row-sdr_inbound'), 'Voices'));
   const dialog = await screen.findByRole('dialog');
   await within(dialog).findByTestId('voices-row-en');
   return dialog;

@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { errorText } from '@/components/admin/userBits';
 import SharedAssistantVersionsDialog from '@/components/admin/SharedAssistantVersionsDialog';
 import AgentVoicesDialog from '@/components/admin/AgentVoicesDialog';
@@ -408,6 +409,68 @@ function AssistantsDialog({ agent, onClose, onVersions }) {
   );
 }
 
+function PanelSection({ title, description, children }) {
+  return (
+    <section className="space-y-2 border-t border-border pt-4">
+      <h3 className="text-sm font-semibold">{title}</h3>
+      {description && <p className="text-xs text-muted-foreground">{description}</p>}
+      {children}
+    </section>
+  );
+}
+
+/**
+ * One agent's settings in a side panel, opened by its row's single Manage button: status, access, shared assistant
+ * and versions, voices and health. Access, assistants and voices open their own dialogs (the panel closes first).
+ */
+function ManagePanel({ agent, health, busy, onClose, onStatus, onFollowAgain, onAccess, onAssistants, onVoices, onCheckHealth }) {
+  return (
+    <Sheet open={Boolean(agent)} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="w-full sm:max-w-md overflow-y-auto" data-testid={agent ? `agent-manage-${agent.key}` : undefined}>
+        {agent && (
+          <>
+            <SheetHeader>
+              <SheetTitle>{agent.name}</SheetTitle>
+              <SheetDescription>{agent.key}{agent.industry ? ` · ${agent.industry}` : ''}</SheetDescription>
+            </SheetHeader>
+            <div className="mt-4 space-y-4">
+              <PanelSection title="Status" description="Organisations see an agent only while it is active and open to them.">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline" className={`text-[11px] ${STATUS_STYLE[agent.status] || ''}`}>{AGENT_STATUS_LABELS[agent.status] || agent.status}</Badge>
+                  {(AGENT_STATUS_ACTIONS[agent.status] || []).map((status) => (
+                    <Button key={status} variant="outline" size="sm" disabled={busy} onClick={() => onStatus(agent, status)}>
+                      {status === 'active' ? 'Activate' : status === 'retired' ? 'Retire' : 'Back to draft'}
+                    </Button>
+                  ))}
+                </div>
+                {followsLabel(agent) && <p className="text-xs text-muted-foreground">{followsLabel(agent)}</p>}
+                {canFollowAgain(agent) && (
+                  <Button variant="outline" size="sm" onClick={() => onFollowAgain(agent)}>Follow {FOLLOWED_AGENT_LABELS.sdr} again</Button>
+                )}
+              </PanelSection>
+              <PanelSection title="Access" description={accessSummary(agent)}>
+                <Button variant="outline" size="sm" onClick={() => onAccess(agent)}>Access</Button>
+              </PanelSection>
+              <PanelSection title="Assistant and versions" description="The shared Vapi assistant calls run on, its published versions and rollback.">
+                <Button variant="outline" size="sm" onClick={() => onAssistants(agent)}>Assistants</Button>
+              </PanelSection>
+              <PanelSection title="Voices" description="The voice used for each language.">
+                <Button variant="outline" size="sm" onClick={() => onVoices(agent)}>Voices</Button>
+              </PanelSection>
+              <PanelSection title="Health">
+                <div className="flex items-start justify-between gap-3">
+                  <HealthCell health={health} />
+                  <Button variant="ghost" size="sm" onClick={() => onCheckHealth(agent)}><RefreshCw className="w-3.5 h-3.5 mr-1" /> Check again</Button>
+                </div>
+              </PanelSection>
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
 /** Super Admin: author the platform's agents, decide who may use them, and register their shared Vapi assistants. */
 export default function AgentsAdminPage() {
   const [agents, setAgents] = useState(null);
@@ -419,6 +482,11 @@ export default function AgentsAdminPage() {
   const [busyId, setBusyId] = useState(null);
   const [health, setHealth] = useState({});
   const [refollow, setRefollow] = useState(null);
+  const [managing, setManaging] = useState(null);
+  // The panel follows the agent's latest row after a reload (status, access).
+  const managed = managing && agents ? agents.find((agent) => agent.id === managing) || null : null;
+  // A dialog opens over the page, not over the panel: close the panel first.
+  const fromPanel = (open) => (agent) => { setManaging(null); open(agent); };
 
   const load = useCallback(async () => {
     try {
@@ -430,12 +498,13 @@ export default function AgentsAdminPage() {
   }, []);
 
   // One check per agent; a failed check marks only that agent.
+  // Only the agents checked are reset (one agent from its panel, or all from the Health header).
   const checkHealth = useCallback(async (list) => {
-    setHealth({});
+    setHealth((old) => { const next = { ...old }; list.forEach((agent) => { delete next[agent.id]; }); return next; });
     const results = await Promise.allSettled(list.map((agent) => getAgentHealth(agent.id)));
-    setHealth(Object.fromEntries(list.map((agent, i) => [
+    setHealth((old) => ({ ...old, ...Object.fromEntries(list.map((agent, i) => [
       agent.id, results[i].status === 'fulfilled' ? results[i].value.data : null,
-    ])));
+    ])) }));
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -475,6 +544,7 @@ export default function AgentsAdminPage() {
           <h1 className="font-display text-2xl font-semibold flex items-center gap-2"><Bot className="w-6 h-6 text-primary" /> Agent catalog</h1>
           <p className="text-sm text-muted-foreground mt-1">
             The agents the platform offers. Organisations only see an agent that is active and open to them, never its Vapi setup.
+            Manage an agent for its status, access, assistant, voices and health.
           </p>
         </div>
         <Button onClick={() => setCreating(true)} className="bg-primary text-primary-foreground"><Plus className="w-4 h-4 mr-1" /> New agent</Button>
@@ -515,19 +585,8 @@ export default function AgentsAdminPage() {
                     </TableCell>
                     <TableCell className="text-sm">{accessSummary(agent)}</TableCell>
                     <TableCell data-testid={`agent-health-${agent.key}`}><HealthCell health={health[agent.id]} /></TableCell>
-                    <TableCell className="text-right space-x-2 whitespace-nowrap">
-                      {(AGENT_STATUS_ACTIONS[agent.status] || []).map((status) => (
-                        <Button key={status} variant="outline" size="sm" disabled={busyId === agent.id}
-                          onClick={() => changeStatus(agent, status)}>
-                          {status === 'active' ? 'Activate' : status === 'retired' ? 'Retire' : 'Back to draft'}
-                        </Button>
-                      ))}
-                      <Button variant="outline" size="sm" onClick={() => setAccessFor(agent)}>Access</Button>
-                      {canFollowAgain(agent) && (
-                        <Button variant="outline" size="sm" onClick={() => setRefollow(agent)}>Follow {FOLLOWED_AGENT_LABELS.sdr} again</Button>
-                      )}
-                      <Button variant="outline" size="sm" onClick={() => setAssistantsFor(agent)}>Assistants</Button>
-                      <Button variant="outline" size="sm" onClick={() => setVoicesFor(agent)}>Voices</Button>
+                    <TableCell className="text-right whitespace-nowrap">
+                      <Button variant="outline" size="sm" aria-label={`Manage ${agent.name}`} onClick={() => setManaging(agent.id)}>Manage</Button>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -537,6 +596,10 @@ export default function AgentsAdminPage() {
         )}
       </Card>
 
+      <ManagePanel agent={managed} health={managed ? health[managed.id] : undefined} busy={busyId === managed?.id}
+        onClose={() => setManaging(null)} onStatus={changeStatus} onFollowAgain={fromPanel(setRefollow)}
+        onAccess={fromPanel(setAccessFor)} onAssistants={fromPanel(setAssistantsFor)} onVoices={fromPanel(setVoicesFor)}
+        onCheckHealth={(agent) => checkHealth([agent])} />
       <NewAgentDialog open={creating} onOpenChange={setCreating} onCreated={load} />
       <ConfirmDialog open={Boolean(refollow)} onOpenChange={(open) => !open && setRefollow(null)}
         title={`Make ${refollow?.name} follow ${FOLLOWED_AGENT_LABELS.sdr} again?`}

@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { Route } from 'react-router-dom';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
 import TenantsPage from './Tenants';
 
@@ -6,7 +7,6 @@ jest.mock('@/lib/api');
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
 const api = require('@/lib/api');
-const { toast } = require('sonner');
 const TENANT = { tenant_id: 't-1', name: 'Acme', status: 'active', default_timezone: 'Asia/Kolkata', created_at: '2026-11-01T00:00:00Z',
   user_count: 3, active_user_count: 3, admin_count: 1 };
 
@@ -16,53 +16,46 @@ beforeEach(() => {
   api.suspendTenant.mockResolvedValue({ data: { ...TENANT, status: 'suspended' } });
 });
 
-async function openSuspend() {
-  renderWithAuth(<TenantsPage />, { user: USERS.super_admin, path: '/admin/tenants' });
-  fireEvent.click(within(await screen.findByTestId('tenant-row-t-1')).getByRole('button', { name: 'Suspend' }));
-  return screen.getByRole('dialog');
-}
-
-test('suspending asks for a reason and sends it', async () => {
-  const dialog = await openSuspend();
-  const confirm = within(dialog).getByRole('button', { name: 'Suspend' });
-  expect(confirm).toBeDisabled();
-  fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: '  Unpaid invoice ' } });
-  fireEvent.click(confirm);
-  await waitFor(() => expect(api.suspendTenant).toHaveBeenCalledWith('t-1', 'Unpaid invoice'));
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+test('a row opens the tenant page, and the list keeps to one line per tenant', async () => {
+  renderWithAuth(<TenantsPage />, {
+    user: USERS.super_admin, path: '/admin/tenants',
+    routes: [<Route key="t" path="/admin/tenants" element={<TenantsPage />} />,
+      <Route key="d" path="/admin/tenants/:tenantId" element={<div>tenant-detail-page</div>} />],
+  });
+  const row = await screen.findByTestId('tenant-row-t-1');
+  expect(within(row).getByRole('link', { name: 'Acme' })).toHaveAttribute('href', '/admin/tenants/t-1');
+  // Suspend, offboard and the settings dialogs live on the tenant page now.
+  expect(within(row).queryByRole('button', { name: 'Suspend' })).toBeNull();
+  expect(within(row).queryByRole('button', { name: /^Actions for / })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Quick create/ })).toBeNull();
+  fireEvent.click(row);
+  expect(await screen.findByText('tenant-detail-page')).toBeInTheDocument();
 });
 
-test('a refused change keeps the dialog open', async () => {
-  api.suspendTenant.mockRejectedValue({ response: { data: { detail: 'A reason is required' } } });
-  const dialog = await openSuspend();
-  fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: 'x y z' } });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Suspend' }));
-  await waitFor(() => expect(api.suspendTenant).toHaveBeenCalled());
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
-});
-
-test('offboarding can be cancelled with a reason', async () => {
-  api.listAdminTenants.mockResolvedValue({ data: { tenants: [{ ...TENANT, active_assistant_count: 0, call_count: 0,
-    offboarding_started_at: '2026-11-02T00:00:00Z', offboarding_reason: 'Contract ended' }], total: 1 } });
-  api.cancelTenantOffboarding.mockResolvedValue({ data: { ...TENANT, offboarding_started_at: null } });
+test('status shows suspended, offboarding and calling paused tenants', async () => {
+  api.listAdminTenants.mockResolvedValue({ data: { total: 1, tenants: [{ ...TENANT, status: 'suspended', active_assistant_count: 0, call_count: 0,
+    offboarding_started_at: '2026-11-02T00:00:00Z' }] } });
+  api.getAdminControls.mockResolvedValue({ data: { global_pause: { paused: false }, paused_tenants: [{ tenant_id: 't-1', name: 'Acme' }], disabled_agents: [] } });
   renderWithAuth(<TenantsPage />, { user: USERS.super_admin, path: '/admin/tenants' });
   const row = await screen.findByTestId('tenant-row-t-1');
-  fireEvent.keyDown(within(row).getByRole('button', { name: /^Actions for / }), { key: 'Enter' });
-  expect(screen.queryByRole('menuitem', { name: 'Offboard' })).not.toBeInTheDocument();
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Cancel offboarding' }));
-  const dialog = screen.getByRole('dialog');
-  const confirm = within(dialog).getByRole('button', { name: 'Cancel offboarding' });
-  expect(confirm).toBeDisabled();
-  fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: 'Customer renewed' } });
-  fireEvent.click(confirm);
-  await waitFor(() => expect(api.cancelTenantOffboarding).toHaveBeenCalledWith('t-1', 'Customer renewed'));
+  expect(row).toHaveTextContent('Suspended');
+  expect(row).toHaveTextContent('Offboarding');
+  await waitFor(() => expect(row).toHaveTextContent('Calling paused'));
 });
 
+test('the status chips filter the list', async () => {
+  renderWithAuth(<TenantsPage />, { user: USERS.super_admin, path: '/admin/tenants' });
+  await screen.findByTestId('tenant-row-t-1');
+  fireEvent.click(within(screen.getByRole('group', { name: 'Tenant status filter' })).getByRole('button', { name: 'Suspended' }));
+  await waitFor(() => expect(api.listAdminTenants).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'suspended', page: 1 })));
+});
 
-test('shows each tenant admin name and email', async () => {
-  api.listAdminTenants.mockResolvedValue({ data: { tenants: [{ ...TENANT, tenant_admins: [{ name: 'Owner', email: 'owner@apex.example', status: 'active' }] }], total: 1 } });
-  renderWithAuth(<TenantsPage />, { user: USERS.super_admin });
-  expect(await screen.findByTestId(`tenant-admins-${TENANT.tenant_id}`)).toHaveTextContent('owner@apex.example');
+test('the Tenants | Admins switch links the two views', async () => {
+  renderWithAuth(<TenantsPage />, { user: USERS.super_admin, path: '/admin/tenants' });
+  const views = screen.getByRole('navigation', { name: 'Tenants view' });
+  expect(within(views).getByRole('link', { name: 'Tenants' })).toHaveAttribute('aria-current', 'page');
+  expect(within(views).getByRole('link', { name: 'Admins' })).toHaveAttribute('href', '/admin/tenants/admins');
+  await screen.findByTestId('tenant-row-t-1');
 });
 
 test('the plan comes from billing, and a search with no match says so', async () => {
@@ -105,3 +98,13 @@ describe('readiness and setup', () => {
   });
 });
 
+
+test('search asks the server once typing pauses, not on every key', async () => {
+  renderWithAuth(<TenantsPage />, { user: USERS.super_admin, path: '/admin/tenants' });
+  await screen.findByTestId('tenant-row-t-1');
+  api.listAdminTenants.mockClear();
+  const box = screen.getByRole('textbox', { name: 'Search tenants' });
+  ['a', 'ac', 'acm'].forEach((value) => fireEvent.change(box, { target: { value } }));
+  await waitFor(() => expect(api.listAdminTenants).toHaveBeenCalledWith(expect.objectContaining({ q: 'acm', page: 1 })));
+  expect(api.listAdminTenants.mock.calls.filter(([params]) => params.q === 'a' || params.q === 'ac')).toHaveLength(0);
+});

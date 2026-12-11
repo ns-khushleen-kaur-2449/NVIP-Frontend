@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, AlertTriangle, Building2, CheckCircle2, LayoutDashboard, PauseCircle, RefreshCw } from 'lucide-react';
+import {
+  Activity, AlertTriangle, Building2, CheckCircle2, ChevronDown, ChevronRight, LayoutDashboard, PauseCircle, RefreshCw,
+} from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import StatusBadge from '@/components/ops/StatusBadge';
 import { errorText } from '@/components/admin/userBits';
-import { getAdminOverview } from '@/lib/api';
-import PeriodPicker, { DEFAULT_PERIOD, periodRange } from '@/components/admin/PeriodPicker';
+import { getAdminAuditLogs, getAdminOverview } from '@/lib/api';
+import { DEFAULT_PERIOD, periodRange } from '@/components/admin/PeriodPicker';
 
 const TILES = [
   { key: 'total', label: 'Tenants', icon: Building2 },
@@ -14,64 +17,143 @@ const TILES = [
   { key: 'suspended', label: 'Suspended', icon: PauseCircle },
 ];
 
+// This month at a glance; the Usage page has every period and the per-tenant table.
 const USAGE = [
   { key: 'calls', label: 'Dial attempts' },
   { key: 'connected', label: 'Connected' },
   { key: 'minutes', label: 'Minutes' },
-  { key: 'bookings', label: 'Bookings' },
   { key: 'cost', label: 'Provider cost', format: (value) => (value === null || value === undefined ? 'Unknown' : `$${value.toFixed(2)}`) },
 ];
 
-const WORKER_STATES = {
-  healthy: { label: 'Healthy', className: 'text-emerald-600' },
-  late: { label: 'Late', className: 'text-destructive' },
-  off: { label: 'Off', className: 'text-muted-foreground' },
-};
-
-// Every other code (workers_late, failed_*) belongs on Operations.
+// Where each alert is fixed. Failures go to Operations; codes not listed have no page to fix them from.
 const ALERT_LINKS = {
   platform_paused: '/admin/controls', tenants_paused: '/admin/controls', limit_warnings: '/admin/usage', limit_warnings_calls: '/admin/usage',
+  workers_late: '/admin/operations?tab=workers',
+  failed_webhooks: '/admin/operations', failed_emails: '/admin/operations', failed_syncs: '/admin/operations', failed_jobs: '/admin/operations',
   // CALL_CONTEXT_KEYS missing or weak: the agent catalog's health check names it (Super Admin only).
   call_context_key_weak: '/admin/agent-catalog', call_context_key_not_set: '/admin/agent-catalog',
 };
+const DEMO = 'demo_platform_failure';
+const isDemo = (alert) => alert.code.startsWith(DEMO);
 
-/** Platform health, active alerts and key usage from GET /api/admin/overview. Numbers only (Super Admin). */
+/**
+ * The backend sends one alert per failed Book a Demo booking (up to 10, then a "more" alert). Shown as one line with a
+ * total, critical first, so other problems aren't pushed out of view; its bookings open below it.
+ */
+export function groupAlerts(alerts) {
+  const demos = alerts.filter(isDemo);
+  const rest = alerts.filter((alert) => !isDemo(alert));
+  const list = [...rest];
+  if (demos.length) {
+    const bookings = demos.filter((alert) => alert.code !== `${DEMO}s_more`);
+    const more = demos.find((alert) => alert.code === `${DEMO}s_more`)?.count || 0;
+    list.push({
+      code: 'demo_platform_failures', severity: 'critical', count: bookings.length + more, details: bookings.map((alert) => alert.label),
+      label: "Book a Demo bookings failed on NVIP's side; each demo was given back to the customer",
+    });
+  }
+  const rank = (alert) => (alert.severity === 'critical' ? 0 : 1);
+  return list.sort((x, y) => rank(x) - rank(y));
+}
+
+function AlertRow({ alert }) {
+  const [open, setOpen] = useState(false);
+  const critical = alert.severity === 'critical';
+  const link = ALERT_LINKS[alert.code];
+  return (
+    <li className="py-2.5" data-testid={`alert-${alert.code}`}>
+      <div className="flex items-start gap-3 text-sm">
+        <span aria-hidden="true" className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${critical ? 'bg-red-500' : 'bg-amber-500'}`} />
+        <span className={`flex-1 min-w-0 ${critical ? 'font-medium' : ''}`}>
+          <span className="sr-only">{critical ? 'Critical: ' : 'Warning: '}</span>
+          {alert.label}{alert.count ? ` (${alert.count})` : ''}
+        </span>
+        {alert.details?.length > 0 && (
+          <Button variant="ghost" size="sm" className="h-7 px-2" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+            {open ? <ChevronDown className="w-4 h-4 mr-1" /> : <ChevronRight className="w-4 h-4 mr-1" />}{open ? 'Hide' : 'Show'}
+          </Button>
+        )}
+        {link && <Link className="text-xs font-semibold text-primary hover:underline shrink-0 mt-0.5" to={link}>Open</Link>}
+      </div>
+      {open && (
+        <ul className="mt-2 ml-5 space-y-1 text-xs text-muted-foreground list-disc pl-4">
+          {alert.details.map((line) => <li key={line}>{line}</li>)}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+function RecentActivity() {
+  const [items, setItems] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => getAdminAuditLogs({ page: 1, page_size: 5, sort: 'newest' }))
+      .then((r) => { if (!cancelled) setItems(r?.data?.items || []); })
+      .catch(() => { if (!cancelled) setItems([]); });
+    return () => { cancelled = true; };
+  }, []);
+  return (
+    <Card className="card-base p-5" data-testid="overview-activity">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-semibold">Recent admin activity</h2>
+        <Link to="/admin/audit-logs" className="text-xs font-semibold text-primary hover:underline">Audit log</Link>
+      </div>
+      {!items ? <Skeleton className="h-16 mt-3" /> : items.length === 0 ? <p className="text-sm text-muted-foreground mt-2">Nothing recorded yet.</p> : (
+        <ul className="mt-2 divide-y divide-border">
+          {items.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2 text-sm">
+              <span className="min-w-0">
+                <span className="font-mono text-xs">{item.action}</span>
+                {item.tenant_name && <span className="text-muted-foreground"> · {item.tenant_name}</span>}
+              </span>
+              <span className="text-xs text-muted-foreground">{item.created_at ? new Date(item.created_at).toLocaleString() : ''}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * The Super Admin's landing page: what needs attention first (critical before warning, each with where to fix it),
+ * then tenant counts, a one-line system status and this month's numbers. Worker detail lives on Operations and
+ * usage by period on Usage, so neither is repeated here.
+ */
 export default function AdminOverviewPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const [query, setQuery] = useState(DEFAULT_PERIOD);
-  const latest = useRef(0);
-
   const load = useCallback(async () => {
-    const asked = ++latest.current; // a slower, older reply must not replace the period just chosen
     setLoading(true);
     setError(null);
     try {
-      const { data: next } = await getAdminOverview(query);
-      if (asked === latest.current) setData(next);
+      setData((await getAdminOverview(DEFAULT_PERIOD)).data);
     } catch (e) {
-      if (asked === latest.current) setError(errorText(e, 'Could not load the overview'));
+      setError(errorText(e, 'Could not load the overview'));
     } finally {
-      if (asked === latest.current) setLoading(false);
+      setLoading(false);
     }
-  }, [query]);
+  }, []);
 
   useEffect(() => { load(); }, [load]);
 
   const counts = data?.tenants;
-  const alerts = data?.alerts || [];
+  const alerts = groupAlerts(data?.alerts || []);
   const workers = data?.health?.workers || [];
+  const late = workers.filter((worker) => worker.state === 'late').length;
+  const healthy = workers.filter((worker) => worker.state === 'healthy').length;
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-6xl space-y-6">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="font-display text-2xl font-semibold flex items-center gap-2">
             <LayoutDashboard className="w-6 h-6 text-primary" /> Overview
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">The platform at a glance.</p>
+          <p className="text-sm text-muted-foreground mt-1">What needs you first, then the platform at a glance.</p>
         </div>
         <Button variant="outline" size="sm" onClick={load} disabled={loading}>
           <RefreshCw className={`w-4 h-4 mr-1 ${loading ? 'animate-spin' : ''}`} /> Refresh
@@ -89,7 +171,19 @@ export default function AdminOverviewPage() {
         </Card>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {data && (
+        <Card className="card-base p-5" data-testid="overview-alerts">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-semibold flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> Needs attention</h2>
+            {alerts.length > 0 && <StatusBadge label={String(alerts.length)} tone={alerts.some((a) => a.severity === 'critical') ? 'bad' : 'warn'} />}
+          </div>
+          {alerts.length === 0
+            ? <p className="text-sm text-muted-foreground mt-2 flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-600" /> Nothing needs attention.</p>
+            : <ul className="mt-1 divide-y divide-border">{alerts.map((alert) => <AlertRow key={alert.code} alert={alert} />)}</ul>}
+        </Card>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {TILES.map(({ key, label, icon: Icon }) => (
           <Card key={key} className="card-base p-5" data-testid={`overview-${key}`}>
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -100,66 +194,41 @@ export default function AdminOverviewPage() {
               : <p className="font-display text-3xl font-semibold mt-1 tabular-nums">{counts ? counts[key] : '—'}</p>}
           </Card>
         ))}
+        <Card className="card-base p-5" data-testid="overview-health">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground"><Activity className="w-4 h-4" /> System</div>
+          {data && (
+            <>
+              <p className={`mt-2 text-sm font-medium ${late ? 'text-destructive' : ''}`}>
+                {workers.length === 0 ? 'No worker has reported yet'
+                  : late ? `${late} of ${workers.length} workers late` : `All ${healthy} workers Healthy`}
+              </p>
+              <Link to="/admin/operations?tab=workers" className="text-xs font-semibold text-primary hover:underline">Workers</Link>
+            </>
+          )}
+        </Card>
       </div>
 
       {data && (
-        <>
-          <Card className="card-base p-5" data-testid="overview-alerts">
-            <h2 className="font-semibold flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> Active alerts</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">Right now, whatever period is chosen below.</p>
-            {alerts.length === 0
-              ? <p className="text-sm text-muted-foreground mt-2">Nothing needs attention.</p>
-              : (
-                <ul className="mt-3 space-y-2">
-                  {alerts.map((alert) => (
-                    <li key={alert.code} className="flex items-center justify-between gap-3 text-sm">
-                      <span className={alert.severity === 'critical' ? 'font-medium text-destructive' : ''}>
-                        {alert.label}{alert.count ? ` (${alert.count})` : ''}
-                      </span>
-                      <Link className="underline text-xs" to={ALERT_LINKS[alert.code] || '/admin/operations'}>Open</Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-          </Card>
-
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-              <div>
-                <h2 className="font-semibold">{data.period?.label || 'Usage'}</h2>
-                <p className="text-xs text-muted-foreground" data-testid="overview-period">{periodRange(data.period)}</p>
-              </div>
-              <PeriodPicker value={query} months={data.months} onChange={setQuery} />
+        <div>
+          <div className="flex flex-wrap items-end justify-between gap-3 mb-3">
+            <div>
+              <h2 className="font-semibold">{data.period?.label || 'This month'}</h2>
+              <p className="text-xs text-muted-foreground" data-testid="overview-period">{periodRange(data.period)}</p>
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-              {USAGE.map(({ key, label, format }) => (
-                <Card key={key} className="card-base p-5" data-testid={`overview-usage-${key}`}>
-                  <p className="text-sm text-muted-foreground">{label}</p>
-                  <p className="font-display text-2xl font-semibold mt-1 tabular-nums">{format ? format(data.usage?.[key]) : data.usage?.[key] ?? '—'}</p>
-                </Card>
-              ))}
-            </div>
+            <Link to="/admin/usage" className="text-xs font-semibold text-primary hover:underline">Usage by tenant and period</Link>
           </div>
-
-          <Card className="card-base p-5" data-testid="overview-health">
-            <h2 className="font-semibold flex items-center gap-2"><Activity className="w-4 h-4" /> Platform health</h2>
-            {workers.length === 0
-              ? <p className="text-sm text-muted-foreground mt-2">No background worker has reported yet.</p>
-              : (
-                <ul className="mt-3 grid sm:grid-cols-2 gap-2">
-                  {workers.map((worker) => (
-                    <li key={worker.name} className="flex items-center justify-between gap-3 text-sm">
-                      <span className="truncate">{worker.name}</span>
-                      <span className={WORKER_STATES[worker.state]?.className}>
-                        {WORKER_STATES[worker.state]?.label || worker.state}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-          </Card>
-        </>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {USAGE.map(({ key, label, format }) => (
+              <Card key={key} className="card-base p-5" data-testid={`overview-usage-${key}`}>
+                <p className="text-sm text-muted-foreground">{label}</p>
+                <p className="font-display text-2xl font-semibold mt-1 tabular-nums">{format ? format(data.usage?.[key]) : data.usage?.[key] ?? '—'}</p>
+              </Card>
+            ))}
+          </div>
+        </div>
       )}
+
+      {data && <RecentActivity />}
     </div>
   );
 }
