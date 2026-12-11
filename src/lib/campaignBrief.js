@@ -125,3 +125,33 @@ export function callingLimitConflicts({ window, attempts }, limits) {
   }
   return found;
 }
+
+/**
+ * The builder form for a saved campaign (GET /api/campaigns/{id}): the brief as calls get it, back into the fields
+ * serializeBrief writes. Its own qualification questions when it has any, else the agent's defaults (inherited).
+ */
+export function briefToForm(campaign, { defaultQuestions = [] } = {}) {
+  const brief = campaign?.brief || {};
+  const offer = brief.offer || {};
+  const overrides = brief.qualification_overrides || [];
+  const questions = overrides.length ? overrides : defaultQuestions;
+  return {
+    ...emptyBriefForm(),
+    name: campaign?.name || '',
+    goal: GOALS.some((g) => g.value === campaign?.goal) ? campaign.goal : 'book_meeting',
+    priority: campaign?.priority ?? null,
+    spokenName: brief.spoken_name || '',
+    // A campaign saved before briefs keeps its call purpose in the description.
+    callPurpose: brief.call_purpose || campaign?.description || '',
+    valueProposition: brief.value_proposition || '',
+    keyPoints: brief.key_points?.length ? [...brief.key_points] : [''],
+    objections: (brief.objections || []).map((o) => ({ objection: o.objection || '', response: o.answer || o.response || '' })),
+    mustNotSay: [...(brief.must_not_say || [])],
+    offer: { enabled: Boolean(offer.enabled), text: offer.text || '', validUntil: offer.valid_until || '',
+      whenToMention: offer.when_to_mention || '' },
+    featuredProductIds: [...(brief.featured_product_ids || [])],
+    qualification: questions.map((question, i) => ({
+      text: question, inherited: overrides.length ? (defaultQuestions[i] ?? null) : question,
+    })),
+  };
+}

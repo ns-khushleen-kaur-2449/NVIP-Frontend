@@ -421,3 +421,48 @@ describe('top bar', () => {
     expect(within(bar).getByRole('searchbox')).toBeInTheDocument();
   });
 });
+
+describe('drafts open in the campaign builder', () => {
+  const DRAFT = { id: 'c-3', name: 'Pawan draft', status: 'draft', status_label: 'Draft', source_type: 'prospects',
+    total_leads: 1, processed_leads: 0, goal: 'book_meeting', brief: { call_purpose: 'Say hello' },
+    prospects: [{ prospect_id: 'p-1', name: 'Asha Rao', phone: '+919800000010' }] };
+  beforeEach(() => {
+    api.getAgentInstance.mockResolvedValue({ data: { id: 'i-1', agent_type: 'sdr_outbound', published_version: 3 } });
+    api.getVoiceCampaigns.mockResolvedValue({ data: { campaigns: [
+      DRAFT, { id: 'c-1', name: 'Diwali offer', status: 'processing', status_label: 'Running', total_leads: 10, processed_leads: 4 }] } });
+    api.getVoiceCampaign.mockImplementation((id) => Promise.resolve({ data: id === 'c-3' ? DRAFT
+      : { id, name: 'Diwali offer', status: 'processing', status_label: 'Running', total_leads: 10, processed_leads: 4 } }));
+    api.getVoiceCampaignContacts.mockResolvedValue({ data: { contacts: [] } });
+    api.getProspectsPage.mockResolvedValue({ data: { total: 0, prospects: [] } });
+    api.getCatalogItems.mockResolvedValue({ data: { items: [] } });
+  });
+  // App.jsx's old /voice-campaigns links (the list and the detail page link there), as App.jsx declares them.
+  const routes = [
+    <Route key="edit" path="/voice-campaigns/:campaignId/edit" element={
+      <WorkspaceRedirect tab="campaigns" outboundOnly rest={(p) => `${p.campaignId}/edit`}><p>legacy builder</p></WorkspaceRedirect>} />,
+    <Route key="detail" path="/voice-campaigns/:campaignId" element={
+      <WorkspaceRedirect tab="campaigns" outboundOnly rest={(p) => p.campaignId}><p>legacy campaign</p></WorkspaceRedirect>} />,
+  ];
+  const open = (path) => renderWithAuth(<><AppShell /><Where /></>, { user: admin, path, routes });
+
+  test('clicking a draft opens it at Review & launch; another campaign opens its page', async () => {
+    const user = userEvent.setup();
+    open('/agents/outbound-sdr/campaigns');
+    await user.click(await screen.findByRole('button', { name: 'Pawan draft' }));
+    await waitFor(() => expect(where()).toBe('/agents/outbound-sdr/campaigns/c-3/edit'));
+    expect(await screen.findByRole('heading', { name: 'Review & launch' })).toBeInTheDocument();
+  });
+
+  test("a draft's own link (the old campaign page) goes to the builder too", async () => {
+    open('/agents/outbound-sdr/campaigns/c-3');
+    await waitFor(() => expect(where()).toBe('/agents/outbound-sdr/campaigns/c-3/edit'));
+    expect(await screen.findByRole('heading', { name: 'Review & launch' })).toBeInTheDocument();
+  });
+
+  test('a running campaign still opens its page', async () => {
+    const user = userEvent.setup();
+    open('/agents/outbound-sdr/campaigns');
+    await user.click(await screen.findByRole('button', { name: 'Diwali offer' }));
+    await waitFor(() => expect(where()).toBe('/agents/outbound-sdr/campaigns/c-1'));
+  });
+});

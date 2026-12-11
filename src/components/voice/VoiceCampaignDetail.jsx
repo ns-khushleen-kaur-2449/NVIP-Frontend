@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, MoreHorizontal, RotateCw } from 'lucide-react';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -9,11 +9,11 @@ import {
   getVoiceCampaignEvents, pauseVoiceCampaign, resumeVoiceCampaign, startVoiceCampaign,
 } from '@/lib/api';
 import { useAuth } from '@/lib/AuthContext';
-import { canManageCampaigns, canOperate } from '@/lib/rbac';
+import { canCreateCampaigns, canManageCampaigns, canOperate } from '@/lib/rbac';
 import { campaignTimeZone, formatDateTime } from '@/lib/ops';
 import { formatDuration } from '@/lib/voiceDashboard';
 import { callStatusMeta } from '@/lib/callOutcome';
-import { campaignBanner, insideWindow } from '@/lib/campaignView';
+import { campaignBanner, insideWindow, opensInBuilder } from '@/lib/campaignView';
 import usePolling from '@/hooks/usePolling';
 import useApiAction, { errorMessage } from '@/hooks/useApiAction';
 import StatusBadge, { CAMPAIGN_TONES } from '@/components/ops/StatusBadge';
@@ -391,6 +391,8 @@ export default function VoiceCampaignDetail() {
   const refresh = usePolling(load, REFRESH_MS, [load]);
 
   if (callId) return <div className="p-4"><CallLogDetail callId={callId} onBack={() => setCallId(null)} /></div>;
+  // A draft is edited and launched in the campaign builder (at Review & launch), not here.
+  if (campaign && opensInBuilder(campaign) && canCreateCampaigns(user)) return <Navigate to={`/voice-campaigns/${campaign.id}/edit`} replace />;
   const zone = campaignTimeZone(campaign, user);
   const banner = campaignBanner(campaign, zone);
   const operator = canOperate(user);

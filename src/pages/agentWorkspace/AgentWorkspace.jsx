@@ -220,6 +220,8 @@ function TabContent({ agentType, tabId }) {
           <Routes>
             <Route path="campaigns" element={<VoiceCampaigns />} />
             <Route path="campaigns/new" element={<CampaignBuilderPage />} />
+            {/* A draft opens in the builder, at Review & launch. */}
+            <Route path="campaigns/:campaignId/edit" element={<CampaignBuilderPage />} />
             <Route path="campaigns/:campaignId" element={<VoiceCampaignDetail />} />
             <Route path="*" element={<Navigate to={base} replace />} />
           </Routes>

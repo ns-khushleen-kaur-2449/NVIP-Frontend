@@ -5,6 +5,7 @@ import { Copy, Check, Trash2 } from 'lucide-react';
 import { deleteVoiceCampaign, getAgentInstance, getVoiceCampaigns } from '@/lib/api';
 import { useAuth } from '@/lib/AuthContext';
 import { canCreateCampaigns, canDeleteCampaigns, featureOn } from '@/lib/rbac';
+import { opensInBuilder } from '@/lib/campaignView';
 import usePolling from '@/hooks/usePolling';
 import useApiAction, { errorMessage } from '@/hooks/useApiAction';
 import StatusBadge, { CAMPAIGN_TONES } from '@/components/ops/StatusBadge';
@@ -165,7 +166,8 @@ export default function VoiceCampaigns() {
             {shown.map((c) => (
               <tr key={c.id} className="border-b border-border last:border-0 hover:bg-[hsl(var(--surface-2))]">
                 <td className="px-4 py-2.5">
-                  <button type="button" onClick={() => navigate(`/voice-campaigns/${c.id}`)}
+                  {/* A draft opens in the builder at Review & launch, every earlier step filled in. */}
+                  <button type="button" onClick={() => navigate(canCreate && opensInBuilder(c) ? `/voice-campaigns/${c.id}/edit` : `/voice-campaigns/${c.id}`)}
                     className="text-left font-semibold text-[color:var(--ops-accent-ink)] hover:underline">{c.name}</button>
                   <span className="mt-0.5 block"><IdChip id={c.id} label="id" /></span>
                 </td>

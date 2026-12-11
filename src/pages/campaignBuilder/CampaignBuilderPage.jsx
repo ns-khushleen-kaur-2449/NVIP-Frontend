@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { AlertCircle, CheckCircle2, Eye, EyeOff, Plus, X } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, Eye, EyeOff, Plus, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import OpsButton from '@/components/ops/OpsButton';
-import { EmptyState } from '@/components/ops/States';
+import { EmptyState, ErrorState, Skeleton, SkeletonRows } from '@/components/ops/States';
 import { PreflightProblems } from '@/components/voice/CampaignOfferFields';
 import {
   CallingConfigFields, CallingWindowFields, DEFAULT_CONFIG, RETRY_DELAY_FIELDS, ScheduleWarnings, TimeZoneField,
@@ -16,14 +16,20 @@ import PreviewPanel from '@/pages/agentConfig/PreviewPanel';
 import { AdvancedCard } from '@/pages/agentConfig/configParts';
 import { CheckChip, LockedRules, Panel } from '@/components/setup/SetupUi';
 import { useAuth } from '@/lib/AuthContext';
-import { createVoiceCampaign, getAgentInstance, getAgentInstanceVersion, getCatalogItems, previewCampaign } from '@/lib/api';
+import {
+  createVoiceCampaign, getAgentInstance, getAgentInstanceVersion, getCatalogItems, getProspectsPage, getVoiceCampaign, previewCampaign,
+  startVoiceCampaign, updateVoiceCampaign,
+} from '@/lib/api';
 import { toLeadRow } from '@/lib/prospects';
-import { MAX_PER_CAMPAIGN, emptySelection, isSelected, readyCount, selectedCount, selectionBody, withIds } from '@/lib/campaignSelection';
+import {
+  MAX_PER_CAMPAIGN, emptySelection, isSelected, readyCount, resolveSelectionIds, selectedCount, selectionBody, withIds,
+} from '@/lib/campaignSelection';
+import { opensInBuilder } from '@/lib/campaignView';
 import { workspacePath } from '@/lib/agentWorkspace';
 import LeadSelectStep, { leadCompany, leadStatus } from './LeadSelectStep';
 import { offerSaveError, preflightProblems } from '@/lib/campaignOffer';
 import {
-  BRIEF_LIMITS, GOALS, MAX_KEY_POINTS, callingLimitConflicts, campaignBriefFields, emptyBriefForm, goalLabel,
+  BRIEF_LIMITS, GOALS, MAX_KEY_POINTS, briefToForm, callingLimitConflicts, campaignBriefFields, emptyBriefForm, goalLabel,
   isOverridden, requiredChecklist,
 } from '@/lib/campaignBrief';
 import { PLATFORM_RULES } from '@/lib/agentInstances';
@@ -62,7 +68,11 @@ function useAgentDefaults(user) {
 
 const STEP_LABELS = ['Select leads', 'Configure', 'Review & launch'];
 
-/** The compact step indicator: circle + label, thin connectors; a step already reachable can be clicked. */
+/**
+ * The compact step indicator: circle + label, thin connectors; a step already reachable can be clicked.
+ * A finished step stays filled (solid circle with a check) and the line into every reached step is filled too,
+ * so the path taken so far reads at a glance; the current step adds a soft ring.
+ */
 function StepIndicator({ current, canGo, onSelect }) {
   return (
     <ol className="flex flex-wrap items-center gap-2" aria-label="Campaign steps" data-testid="step-indicator">
@@ -71,15 +81,18 @@ function StepIndicator({ current, canGo, onSelect }) {
         const done = i < current;
         return (
           <li key={label} className="flex items-center gap-2">
-            {i > 0 && <span aria-hidden="true" className="h-px w-6 bg-border" />}
+            {i > 0 && <span aria-hidden="true" className={cn('h-0.5 w-6 rounded-full transition-colors duration-300 motion-reduce:transition-none',
+              i <= current ? 'bg-primary' : 'bg-border')} />}
             <button type="button" onClick={() => onSelect(i)} disabled={!canGo(i)} aria-current={active ? 'step' : undefined}
               className={cn('inline-flex items-center gap-1.5 text-sm disabled:cursor-not-allowed',
-                active ? 'font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground')}>
-              <span aria-hidden="true" className={cn('grid h-6 w-6 place-items-center rounded-full border text-xs font-semibold',
-                active ? 'border-primary bg-primary text-primary-foreground' : done ? 'border-primary text-primary' : 'border-border')}>
-                {i + 1}
+                active ? 'font-semibold text-foreground' : done ? 'font-medium text-foreground hover:text-primary' : 'text-muted-foreground hover:text-foreground')}>
+              <span aria-hidden="true" className={cn('grid h-6 w-6 place-items-center rounded-full border text-xs font-semibold transition-colors duration-300 motion-reduce:transition-none',
+                active ? 'border-primary bg-primary text-primary-foreground ring-4 ring-primary/20'
+                  : done ? 'border-primary bg-primary text-primary-foreground' : 'border-border')}>
+                {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : i + 1}
               </span>
               {label}
+              {done && <span className="sr-only">(completed)</span>}
             </button>
           </li>
         );
@@ -97,6 +110,21 @@ function callShape(form, settings, defaults) {
     ...timezoneField(settings.timeZone),
   };
 }
+
+/** A saved draft's calling settings, as the builder holds them. */
+function draftSettings(draft, user) {
+  return {
+    timeZone: draft.timezone || tenantTimeZone(user), callingWindow: draft.calling_window || null,
+    config: { ...DEFAULT_CONFIG, ...(draft.calling_config || {}) },
+  };
+}
+
+/** Whether two JSON values are the same, whatever their keys' order. */
+const sameValue = (a, b) => {
+  const stable = (value) => JSON.stringify(value ?? null, (key, v) => (v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => x.localeCompare(y))) : v));
+  return stable(a) === stable(b);
+};
 
 /** The server's preview of the call to `lead` (its prospect id), asked 500 ms after the last edit. */
 function useLeadPreview(shape, lead) {
@@ -456,6 +484,14 @@ export default function CampaignBuilderPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const defaults = useAgentDefaults(user);
+  // Editing a saved draft (campaigns/:campaignId/edit): it opens at Review & launch with every step filled in, and
+  // launching saves it with PATCH /api/campaigns/{id}, then starts it (POST .../start) unless it stays a draft.
+  const { campaignId } = useParams();
+  const editing = Boolean(campaignId);
+  const [draft, setDraft] = useState(null);
+  const [draftError, setDraftError] = useState(null);
+  const [draftLoads, setDraftLoads] = useState(0);
+  const draftApplied = useRef(null);
   const [step, setStep] = useState(0);
   // Step 1's selection (lib/campaignSelection) and every prospect row seen, by id (counts and sample leads).
   const [selection, setSelection] = useState(emptySelection);
@@ -505,6 +541,33 @@ export default function CampaignBuilderPage() {
     if (questions?.length) setForm((f) => (f.qualification.length ? f : { ...f, qualification: questions.map((q) => ({ text: q, inherited: q })) }));
   }, [defaults.payload]);
 
+  useEffect(() => {
+    if (!campaignId) return undefined;
+    let cancelled = false;
+    setDraftError(null);
+    getVoiceCampaign(campaignId)
+      .then(({ data }) => { if (!cancelled) setDraft(data); })
+      .catch((e) => {
+        if (!cancelled) setDraftError(e?.response?.status === 404 ? 'This draft does not exist or is not yours to see.' : apiErrorMessage(e, 'The draft could not be loaded.'));
+      });
+    return () => { cancelled = true; };
+  }, [campaignId, draftLoads]);
+
+  // The draft into every step, once (after the agent's defaults, which say which questions are the campaign's own).
+  useEffect(() => {
+    if (!draft || !opensInBuilder(draft) || !defaults.loaded || draftApplied.current === draft.id) return;
+    draftApplied.current = draft.id;
+    setForm(briefToForm(draft, { defaultQuestions: defaults.payload?.qualification_questions || [] }));
+    setSettings(draftSettings(draft, user));
+    const rows = (draft.prospects || []).map((p) => ({
+      id: p.prospect_id, name: p.name || '', phone: p.phone || null, email: p.email || null,
+      stage: (p.stage || '').toLowerCase(), source: p.source || null,
+    }));
+    rememberRows(rows);
+    setSelection(withIds(emptySelection(), rows.map((row) => row.id)));
+    setStep(2);
+  }, [draft, defaults.loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
   let plannedStart = null;
   try { plannedStart = start.mode === 'scheduled' ? zonedToIso(start.date, start.time, settings.timeZone.trim()) : null; } catch { plannedStart = null; }
   const check = useScheduleCheck({ scheduledAt: plannedStart, timeZone: settings.timeZone.trim(), callingWindow: settings.callingWindow, enabled: step > 0 });
@@ -529,6 +592,22 @@ export default function CampaignBuilderPage() {
   if (agentInstancesAvailable(user) && defaults.loaded && defaults.active === false) {
     return <EmptyState title="Set up your Outbound SDR agent first" body="Publish your Outbound SDR agent before creating a campaign."
       action={<Link className="font-semibold underline" to="/agents/sdr_outbound">Set up Outbound SDR</Link>} />;
+  }
+
+  if (editing) {
+    if (draftError) {
+      return <div className="mx-auto max-w-7xl p-4 sm:p-6"><ErrorState message={draftError} onRetry={() => setDraftLoads((n) => n + 1)} /></div>;
+    }
+    // No longer a draft (started meanwhile), or made from an uploaded file: its detail page.
+    if (draft && !opensInBuilder(draft)) return <Navigate to={`/voice-campaigns/${draft.id}`} replace />;
+    if (!draft || draftApplied.current !== draft.id) {
+      return (
+        <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6" data-testid="draft-loading">
+          <Skeleton className="h-12 w-80" />
+          <SkeletonRows rows={4} label="Loading the draft" />
+        </div>
+      );
+    }
   }
 
   const configureProblems = () => {
@@ -593,32 +672,62 @@ export default function CampaignBuilderPage() {
     setSubmitting(true);
     setProblems(null);
     try {
-      const campaign = (await createVoiceCampaign(body)).data;
-      toast.success({ now: 'Campaign started', scheduled: 'Campaign scheduled', draft: 'Campaign saved as a draft' }[start.mode]
+      const campaign = editing ? await saveDraft(body, scheduledAt) : (await createVoiceCampaign(body)).data;
+      toast.success({ now: 'Campaign started', scheduled: 'Campaign scheduled', draft: editing ? 'Draft saved' : 'Campaign saved as a draft' }[start.mode]
         + ` with ${campaign.total_leads} contact${campaign.total_leads === 1 ? '' : 's'}`);
       announceCalendarSync(campaign.calendar_sync);
-      navigate(`/voice-campaigns/${campaign.id}`);
+      // A draft opens here again (at Review & launch), not on a page of its own: back to the campaigns.
+      navigate(start.mode === 'draft' ? workspacePath('sdr_outbound', 'campaigns') : `/voice-campaigns/${campaign.id}`);
     } catch (e) {
       const refused = preflightProblems(e);
       setProblems(refused);
-      toast.error(refused ? refused.title : offerSaveError(e, apiErrorMessage(e, 'Failed to create campaign')));
+      toast.error(refused ? refused.title : offerSaveError(e, apiErrorMessage(e, editing ? 'Failed to save the draft' : 'Failed to create campaign')));
     } finally {
       setSubmitting(false);
     }
   };
 
+  /**
+   * The edited draft: its changes (PATCH /api/campaigns/{id}: the brief always; settings and leads when they
+   * changed), then started now or scheduled (POST .../start) unless it stays a draft. Returns the campaign.
+   */
+  async function saveDraft(body, scheduledAt) {
+    const ids = await resolveSelectionIds(selection, getProspectsPage);
+    const saved = draftSettings(draft, user);
+    const before = (draft.prospects || []).map((p) => p.prospect_id).sort();
+    const changes = {
+      goal: body.goal, priority: body.priority, brief: body.brief, name: body.name, description: body.description,
+      ...(body.timezone && body.timezone !== draft.timezone ? { timezone: body.timezone } : {}),
+      ...(sameValue(settings.callingWindow, saved.callingWindow) ? {} : { calling_window: settings.callingWindow }),
+      ...(sameValue(settings.config, saved.config) ? {} : { calling_config: settings.config }),
+      ...(ids.length && !sameValue([...ids].sort(), before) ? { prospect_ids: ids } : {}),
+    };
+    const updated = (await updateVoiceCampaign(draft.id, changes)).data;
+    setDraft(updated); // what a retry compares against, should the start below be refused
+    if (start.mode === 'draft') return updated;
+    return (await startVoiceCampaign(draft.id, scheduledAt)).data;
+  }
+
   const persona = defaults.payload?.persona?.name;
-  const title = step === 2 ? 'Review & launch' : step === 1 && form.name.trim() ? form.name.trim() : 'New campaign';
+  const title = step === 2 ? 'Review & launch' : step === 1 && form.name.trim() ? form.name.trim()
+    : editing ? form.name.trim() || 'Edit draft' : 'New campaign';
   const missing = step === 1 ? configureProblems() : {};
   const firstMissing = Object.keys(missing)[0];
 
   return (
-    <div className={cn('mx-auto max-w-7xl space-y-6 p-4 sm:p-6', step === 1 && 'pb-0 sm:pb-0')} data-testid="campaign-builder">
+    // `ops`: the operations colours (--ops-accent and the rest) its primary buttons and panels are drawn with.
+    <div className={cn('ops mx-auto max-w-7xl space-y-6 p-4 sm:p-6', step === 1 && 'pb-0 sm:pb-0')} data-testid="campaign-builder">
       <header className="flex flex-wrap items-end justify-between gap-3" data-testid="builder-header">
         <div className="min-w-0">
           <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
             <Link to={workspacePath('sdr_outbound', 'campaigns')} className="hover:text-foreground hover:underline">Campaigns</Link>
-            <span aria-hidden="true"> / </span><span>New campaign</span>
+            <span aria-hidden="true"> / </span>
+            {editing ? (
+              <span className="inline-flex items-center gap-2">
+                <span className="max-w-[24ch] truncate">{draft?.name || 'Draft'}</span>
+                <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide" data-testid="draft-badge">Draft</span>
+              </span>
+            ) : <span>New campaign</span>}
           </nav>
           <h1 id="setup-title" tabIndex={-1} className="mt-1 text-2xl font-bold tracking-tight focus:outline-none">{title}</h1>
         </div>

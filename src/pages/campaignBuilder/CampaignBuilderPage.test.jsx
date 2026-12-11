@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { Route } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import CampaignBuilderPage, { PREVIEW_KEY } from '@/pages/campaignBuilder/CampaignBuilderPage';
 import step2Payload from '@/pages/campaignBuilder/__fixtures__/step2Payload.json';
@@ -16,6 +17,9 @@ jest.mock('@/lib/api', () => ({
   previewCampaignOffer: jest.fn(),
   previewCampaign: jest.fn(),
   createVoiceCampaign: jest.fn(),
+  getVoiceCampaign: jest.fn(),
+  updateVoiceCampaign: jest.fn(),
+  startVoiceCampaign: jest.fn(),
   getAgentInstance: jest.fn(),
   getAgentInstanceVersion: jest.fn(),
   getTimezones: jest.fn(),
@@ -342,4 +346,95 @@ describe('the campaign timezone', () => {
     expect(api.createVoiceCampaign.mock.calls[0][0]).not.toHaveProperty('timezone');
     expect(JSON.stringify(api.createVoiceCampaign.mock.calls[0][0])).not.toContain('Europe/Berlin');
   });
+});
+
+// ── A saved draft opens in the builder at Review & launch (campaigns/:campaignId/edit) ──
+
+const DRAFT = {
+  id: 'c-7', status: 'draft', source_type: 'prospects', name: 'Festive push', description: 'Old description',
+  goal: 'callback', priority: null, timezone: 'Asia/Kolkata', calling_window: null, total_leads: 1,
+  calling_config: { max_concurrent_calls: 3, max_attempts_per_lead: 2, retry_on: ['no_answer', 'busy', 'failed'] },
+  brief: { spoken_name: null, call_purpose: 'Tell them about the festive sale', value_proposition: null,
+    key_points: ['Free delivery'], objections: [{ objection: 'Too costly', answer: 'EMI is available' }], must_not_say: [],
+    offer: { enabled: false, text: null, valid_until: null, when_to_mention: null }, featured_product_ids: [],
+    qualification_overrides: [] },
+  prospects: [{ prospect_id: 'p-1', name: 'Asha Verma', phone: '+919876543210' }],
+};
+
+const openDraft = (draft = DRAFT) => {
+  api.getVoiceCampaign.mockResolvedValue({ data: draft });
+  api.updateVoiceCampaign.mockImplementation((id, body) => Promise.resolve({ data: { ...draft, total_leads: body.prospect_ids?.length || 1 } }));
+  api.startVoiceCampaign.mockResolvedValue({ data: { ...draft, status: 'processing', total_leads: 1 } });
+  return renderWithAuth(<CampaignBuilderPage />, {
+    user: USERS.manager, path: '/voice-campaigns/c-7/edit',
+    routes: [
+      <Route key="edit" path="/voice-campaigns/:campaignId/edit" element={<CampaignBuilderPage />} />,
+      <Route key="detail" path="/voice-campaigns/:campaignId" element={<p>campaign page</p>} />,
+    ],
+  });
+};
+const stepButton = (name) => within(screen.getByTestId('step-indicator')).getByRole('button', { name: new RegExp(name) });
+
+test('a draft opens at Review & launch with its saved values, the earlier steps done and open to edit', async () => {
+  const user = userEvent.setup();
+  openDraft();
+  expect(await screen.findByRole('heading', { name: 'Review & launch' })).toBeInTheDocument();
+  expect(api.getVoiceCampaign).toHaveBeenCalledWith('c-7');
+  expect(screen.getByTestId('draft-badge')).toHaveTextContent('Draft');
+  expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('Festive push')).toBeInTheDocument();
+  expect(stepButton('Review & launch')).toHaveAttribute('aria-current', 'step');
+  expect(stepButton('Select leads')).toHaveTextContent('(completed)');
+  expect(stepButton('Configure')).toHaveTextContent('(completed)');
+
+  await user.click(stepButton('Configure'));
+  expect(screen.getByLabelText(/Campaign name/)).toHaveValue('Festive push');
+  expect(screen.getByLabelText(/Why are we calling/)).toHaveValue('Tell them about the festive sale');
+  expect(screen.getByRole('radio', { name: /Arrange a callback/ })).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByTestId('configure-footer')).toHaveTextContent('1 prospect selected');
+
+  await user.click(stepButton('Select leads'));
+  expect(await screen.findByRole('checkbox', { name: 'Select Asha Verma' })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'Select Ravi Kumar' })).not.toBeChecked();
+});
+
+test('launching a draft saves its edits (PATCH) and starts it; unchanged leads and settings are not resent', async () => {
+  const user = userEvent.setup();
+  openDraft();
+  await screen.findByRole('heading', { name: 'Review & launch' });
+  await user.click(stepButton('Configure'));
+  fill(/Campaign name/, 'Festive push 2');
+  await toReview(user);
+  await user.click(await screen.findByRole('button', { name: 'Launch now' }));
+
+  await waitFor(() => expect(api.startVoiceCampaign).toHaveBeenCalledWith('c-7', null));
+  expect(api.createVoiceCampaign).not.toHaveBeenCalled();
+  const [id, body] = api.updateVoiceCampaign.mock.calls[0];
+  expect(id).toBe('c-7');
+  expect(body).toMatchObject({ name: 'Festive push 2', description: 'Tell them about the festive sale', goal: 'callback' });
+  expect(body.brief).toMatchObject({ call_purpose: 'Tell them about the festive sale', key_points: ['Free delivery'],
+    objections: [{ objection: 'Too costly', answer: 'EMI is available' }] });
+  ['prospect_ids', 'calling_config', 'calling_window', 'timezone'].forEach((key) => expect(body).not.toHaveProperty(key));
+  expect(mockNavigate).toHaveBeenCalledWith('/voice-campaigns/c-7');
+});
+
+test('Save as draft keeps it a draft with the leads now picked, and goes back to the campaigns', async () => {
+  const user = userEvent.setup();
+  openDraft();
+  await screen.findByRole('heading', { name: 'Review & launch' });
+  await user.click(stepButton('Select leads'));
+  await user.click(await screen.findByRole('checkbox', { name: 'Select Ravi Kumar' }));
+  await user.click(screen.getByRole('button', { name: /Continue to configure/ }));
+  await toReview(user);
+  await user.click(await screen.findByRole('radio', { name: 'Save as draft' }));
+  await user.click(screen.getByRole('button', { name: 'Save as draft' }));
+
+  await waitFor(() => expect(api.updateVoiceCampaign).toHaveBeenCalled());
+  expect([...api.updateVoiceCampaign.mock.calls[0][1].prospect_ids].sort()).toEqual(['p-1', 'p-2']);
+  expect(api.startVoiceCampaign).not.toHaveBeenCalled();
+  await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/agents/outbound-sdr/campaigns'));
+});
+
+test('a campaign that is no longer a draft opens its own page instead', async () => {
+  openDraft({ ...DRAFT, status: 'scheduled' });
+  expect(await screen.findByText('campaign page')).toBeInTheDocument();
 });
