@@ -76,7 +76,6 @@ export const REASONS = {
   receptionist_not_published: 'Our AI receptionist is not set up yet.',
   receptionist_prompt_not_usable: 'Our AI receptionist is not set up yet.',
   receptionist_tools_not_registered: 'Our AI receptionist is not set up yet.',
-  receptionist_tools_not_granted: 'Your workspace does not have access to the AI receptionist yet.',
   receptionist_not_available_to_tenant: 'The AI receptionist is not available to your workspace.',
   requester_unavailable: 'The person who asked is no longer in this workspace.',
   invalid_phone_number: 'The phone number is not valid.',
