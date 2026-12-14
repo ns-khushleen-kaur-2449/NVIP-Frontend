@@ -140,11 +140,6 @@ export const fetchVapiTool = (vapiToolId, typeKey) => api.post('/api/admin/tools
 export const importVapiTool = (vapiToolId, typeKey) => api.post('/api/admin/tools/vapi/import', { vapi_tool_id: vapiToolId, type_key: typeKey || null });
 // Create (or re-sync) the six appointment tools in Vapi; safe to re-run.
 export const registerAppointmentTools = () => api.post('/api/admin/tools/register');
-export const getToolTenants = (id) => api.get(`/api/admin/tools/${id}/tenants`);
-export const setToolTenants = (id, tenantIds, reason) => api.put(`/api/admin/tools/${id}/tenants`, { tenant_ids: tenantIds, reason });
-// Several tools at once: grant adds the tenants to each tool (its other tenants kept); grant=false removes them.
-export const setManyToolsTenants = (toolIds, tenantIds, grant, reason) => api.post('/api/admin/tools/tenant-access',
-  { tool_ids: toolIds, tenant_ids: tenantIds, grant, reason });
-// Tools on one assistant (tools granted to its tenant; Tenant Admin attaches/detaches).
+// No per-tenant tool access: tools belong to agents (a tenant that may use a tool's agent may use the tool).
 // The languages an agent may speak (approved packs; drafts for test tenants), each with its voice readiness.
 export const getAgentLanguages = () => api.get('/api/v1/agent-instances/languages');

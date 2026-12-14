@@ -63,7 +63,8 @@ export function homePath(actor) { return canUseAdmin(actor) ? '/admin/overview' 
 export const canEditTenantRules = canEditCatalog;
 export const canEditLeadScoring = canEditCatalog;
 export const featureEnabled = (actor, key) => actor?.features?.[key] !== false;
-export const OFF_BY_DEFAULT_FEATURES = Object.freeze(['agent_instances', 'allow_platform_caller_id', 'all_tools']);
+// all_tools is retired (tools belong to agents: no per-tenant grant), so it is no longer a feature here.
+export const OFF_BY_DEFAULT_FEATURES = Object.freeze(['agent_instances', 'allow_platform_caller_id']);
 export const isSharedMode = () => true;
 export const featureOn = (actor, key) => OFF_BY_DEFAULT_FEATURES.includes(key) ? actor?.features?.[key] === true : featureEnabled(actor, key);
 export const AGENT_CONFIG_ROLES = Object.freeze(['tenant_admin']);
