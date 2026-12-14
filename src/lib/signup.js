@@ -99,6 +99,16 @@ const RENAMED = { 'Asia/Calcutta': 'Asia/Kolkata', 'Asia/Saigon': 'Asia/Ho_Chi_M
   'Asia/Rangoon': 'Asia/Yangon' };
 
 const canonical = (zone) => RENAMED[zone] || zone;
+/** The current IANA name for a zone (Asia/Calcutta → Asia/Kolkata); empty stays empty. */
+export const canonicalTimeZone = (zone) => (zone ? canonical(zone) : zone);
+
+/** A readable label: "UK Time (Europe/London)" for the common zones, the canonical ID otherwise. */
+export function timeZoneLabel(zone) {
+  const id = canonicalTimeZone(zone);
+  if (!id) return '';
+  const friendly = COMMON_TIMEZONES.find(([common]) => common === id)?.[1];
+  return friendly ? `${friendly} (${id})` : id;
+}
 
 export function browserTimeZone() {
   try {
