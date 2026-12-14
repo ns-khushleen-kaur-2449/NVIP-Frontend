@@ -77,7 +77,7 @@ export default function HiringAgentPage() {
         ) : (
           <>
             <nav aria-label="Hiring">
-              <ul className="flex gap-1 overflow-x-auto border-b border-border">
+              <ul className="flex flex-wrap gap-1 border-b border-border">
                 {HIRING_TABS.map((tab) => {
                   const active = pathname.startsWith(`${HIRING_PATH}/${tab.id}`);
                   return (

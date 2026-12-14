@@ -301,6 +301,7 @@ export default function CalendarConnections() {
                 variant={active.length ? 'outline' : 'default'}
                 onClick={() => connect(provider)}
                 disabled={!!busy || !configured}
+                className="h-auto min-h-9 max-w-full whitespace-normal py-2"
               >
                 {busy === `connect-${provider}`
                   ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Redirecting...</>

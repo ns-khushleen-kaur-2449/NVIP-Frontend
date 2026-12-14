@@ -3,7 +3,7 @@ import { errorMessage } from '../api/client';
 
 /**
  * Minimal data-fetching hook for NVIP pages.
- *   const { data, loading, error, reload, setData } = useNvipQuery(() => workspaceApi.myAgents(), []);
+ *   const { data, loading, error, reload, setData } = useNvipQuery(() => marketplaceApi.listAgents(), []);
  * Ignores responses that arrive after unmount or after a newer request.
  */
 export function useNvipQuery(fetcher, deps = []) {

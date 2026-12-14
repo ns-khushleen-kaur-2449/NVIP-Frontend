@@ -11,7 +11,7 @@ import { createClient } from '@supabase/supabase-js';
  *   REACT_APP_SUPABASE_ANON_KEY   the project's public anon key; Supabase's dashboard now calls it the publishable
  *                                 key, so REACT_APP_SUPABASE_PUBLISHABLE_KEY is read too (either name works)
  *
- * Either missing: email-code sign-up and sign-in are hidden or explained as unavailable. Create React App reads these
+ * Either missing: email-code sign-up and sign-in are hidden or explained as unavailable. Vite reads these
  * when the dev server starts, so restart `npm start` after changing them.
  */
 const URL = (process.env.REACT_APP_SUPABASE_URL || '').trim();

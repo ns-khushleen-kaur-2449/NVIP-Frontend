@@ -4,7 +4,7 @@ import { ButtonLink } from '@/components/primitives';
 /** The page's close: a frosted glass panel over two soft orange glows (`.nvp-cta`, `.nvp-cta-glow` in index.css). */
 export default function ClosingCta() {
   return (
-    <section aria-labelledby="cta-title" className="relative isolate px-4 py-20 sm:px-6 lg:py-24">
+    <section aria-labelledby="cta-title" className="relative isolate overflow-x-clip px-4 py-20 sm:px-6 lg:py-24">
       <div className="relative mx-auto max-w-7xl">
         {/* The light the glass blurs: one glow behind each end of the panel. */}
         <span aria-hidden="true" className="nvp-cta-glow -left-10 -top-12 -z-10 h-56 w-56 sm:h-72 sm:w-72" />

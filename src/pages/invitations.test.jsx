@@ -1,7 +1,7 @@
 // Invite links: the public invite page, the invite dialog (a link to copy, no email) and the invites list.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import InviteAcceptPage from '@/pages/InviteAccept';
+import InviteAcceptPage from '@/pages/auth/InviteAccept';
 import { InvitationsList, InviteDialog } from '@/components/admin/Invitations';
 import * as api from '@/lib/api';
 

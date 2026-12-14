@@ -11,6 +11,7 @@ import {
   AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import KpiCard from '@/components/shared/KpiCard';
+import BackLink from '@/components/shared/BackLink';
 import UsersTable from '@/components/admin/UsersTable';
 import AddUserDialog from '@/components/admin/AddUserDialog';
 import EditUserDialog from '@/components/admin/EditUserDialog';
@@ -108,13 +109,14 @@ export default function UsersPage() {
     <div className="max-w-6xl mx-auto space-y-6" data-testid="users-page">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
+          <BackLink className="mb-3" />
           <h1 className="font-display text-2xl font-semibold flex items-center gap-2"><UsersIcon className="w-6 h-6 text-primary" /> Users</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {isSuperAdmin ? 'Users across all tenants.' : 'Everyone in your organisation.'}
           </p>
         </div>
         <Can perm={PERMISSIONS.USERS_CREATE}>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {!isSuperAdmin && <Button onClick={() => setInviting(true)} className="bg-primary text-primary-foreground"><Plus className="w-4 h-4 mr-1" /> Invite</Button>}
             <Button variant={!isSuperAdmin ? 'outline' : 'default'} onClick={() => setAdding(true)}
               className={!isSuperAdmin ? '' : 'bg-primary text-primary-foreground'}>

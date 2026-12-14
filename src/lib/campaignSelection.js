@@ -104,3 +104,23 @@ export function pageList(current, pages) {
   out.push(pages);
   return out;
 }
+
+/**
+ * The selection as explicit prospect ids, for PATCH /api/campaigns/{id} (which takes ids, not filters). An 'all'
+ * selection is read page by page from the list API (`fetchPage`: getProspectsPage), in the list's order, less the
+ * excluded rows and up to `first` (or MAX_PER_CAMPAIGN).
+ */
+export async function resolveSelectionIds(selection, fetchPage) {
+  if (selection.mode === 'ids') return [...selection.ids];
+  const limit = Math.min(selection.first || MAX_PER_CAMPAIGN, MAX_PER_CAMPAIGN);
+  const ids = [];
+  for (let page = 1; ids.length < limit; page += 1) {
+    const r = await fetchPage({ leads_only: true, page, page_size: 100, ...selection.filters });
+    const rows = r?.data?.prospects || [];
+    rows.forEach((row) => {
+      if (ids.length < limit && !selection.excluded.has(row.prospect_id)) ids.push(row.prospect_id);
+    });
+    if (rows.length < 100) break;
+  }
+  return ids;
+}

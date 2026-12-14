@@ -142,7 +142,7 @@ export default function AuthLayout({ children, cardClassName, compactMobile = fa
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto grid w-full max-w-[90rem] flex-1 items-center gap-10 px-5 pb-12 pt-6 sm:px-8 lg:items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-12 lg:px-10 lg:py-0 xl:gap-20 xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]">
+      <main className="relative z-10 mx-auto grid w-full max-w-[90rem] flex-1 grid-cols-[minmax(0,1fr)] items-center gap-10 px-5 pb-12 pt-6 sm:px-8 lg:items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-12 lg:px-10 lg:py-0 xl:gap-20 xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]">
 
         {/* ── Hero: type leads (no 3D figure, no decoration above it). The product name in two big lines,
                the supporting line, the description, and the three features together in a row at the bottom.

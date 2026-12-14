@@ -3,8 +3,8 @@ import { Ban } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { REQUIRED_ACTIONS, useAuth } from '@/lib/AuthContext';
-import ChangePasswordPage from '@/pages/ChangePassword';
-import MfaSetupPage from '@/pages/MfaSetup';
+import ChangePasswordPage from '@/pages/auth/ChangePassword';
+import MfaSetupPage from '@/pages/auth/MfaSetup';
 
 /**
  * Before anything else: a user with a temporary password sees only the change-password

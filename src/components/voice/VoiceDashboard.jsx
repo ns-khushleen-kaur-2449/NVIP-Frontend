@@ -12,7 +12,7 @@ import AgentTable from './dashboard/AgentTable';
 import AlertBanner from './dashboard/AlertBanner';
 import ConversionFunnel from './dashboard/ConversionFunnel';
 import HourlyCallsChart from './dashboard/HourlyCallsChart';
-import KpiCard from './dashboard/KpiCard';
+import KpiCard from './dashboard/VoiceKpiCard';
 import RecentCalls from './dashboard/RecentCalls';
 import SystemHealth from './dashboard/SystemHealth';
 

@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderWithAuth, USERS } from '@/test/renderWithAuth';
-import CallbacksPage from './Callbacks';
-import AppointmentsPage from './Appointments';
+import CallbacksPage from './operations/Callbacks';
+import AppointmentsPage from './operations/Appointments';
 import * as api from '@/lib/api';
 
 jest.mock('@/lib/api');

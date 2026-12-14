@@ -57,3 +57,9 @@ export function insideWindow(window, date, time) {
   const day = DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
   return window.days.includes(day) && time >= window.start_time && time < window.end_time;
 }
+
+/**
+ * Whether a campaign opens in the campaign builder (at Review & launch) rather than on its detail page: a draft
+ * whose leads are prospects. A draft made from an uploaded file keeps the detail page (the builder picks prospects).
+ */
+export const opensInBuilder = (campaign) => campaign?.status === 'draft' && campaign?.source_type !== 'csv';

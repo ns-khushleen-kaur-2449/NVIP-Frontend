@@ -172,7 +172,7 @@ function AccountMenu({ user, logout }) {
   const role = ROLE_LABELS[user?.role];
 
   return (
-    <div ref={panel.rootRef} className="relative">
+    <div ref={panel.rootRef} className="sm:relative">
       <button
         ref={panel.triggerRef}
         type="button"
@@ -192,8 +192,9 @@ function AccountMenu({ user, logout }) {
         <ChevronDown className={cn('hidden h-4 w-4 shrink-0 text-[var(--nvw-side-muted)] transition-transform sm:block', panel.open && 'rotate-180')} aria-hidden />
       </button>
 
+      {/* Under sm the panel hangs from the full-width header (its root is not positioned), so it never runs off the left edge. */}
       {panel.open && (
-        <div className="nvw-menu absolute right-0 top-full z-50 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-2xl p-1.5">
+        <div className="nvw-menu absolute right-3 top-full z-50 mt-2 w-[min(19rem,calc(100vw-1.5rem))] rounded-2xl p-1.5 sm:right-0">
           {/* Who is signed in */}
           <div className="flex items-center gap-3 px-3 pb-3 pt-2.5">
             <span aria-hidden="true" className="nvw-avatar grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold">
@@ -304,7 +305,7 @@ export function WorkspaceHeader() {
         {/* With no header tabs, the brand mark is the way home (the Agents page). */}
         <Link to={homePath(user)} aria-label="NVIP by Netsmartz — your agents"
           className="flex shrink-0 items-center rounded-lg text-[var(--nvw-side-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--nv-orange)] focus-visible:ring-offset-2">
-          <BrandLockup size="sm" />
+          <BrandLockup size="sm" collapseOnXs />
         </Link>
 
         {hasNav && <span aria-hidden="true" className="nvw-header-sep mx-2 hidden h-6 w-px md:block" />}

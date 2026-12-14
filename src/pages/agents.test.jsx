@@ -11,6 +11,14 @@ import { agentRoute, accessSummary, healthState, problemLabel } from '@/lib/agen
 import * as api from '@/lib/api';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
 
+// Each agent row has one Manage button; its panel holds the status, access, assistants and voices buttons.
+async function managed(row, name) {
+  fireEvent.click(within(await row).getByRole('button', { name: /^Manage / }));
+  const panel = await screen.findByTestId(/^agent-manage-/);
+  return within(panel).getByRole('button', { name });
+}
+
+
 jest.mock('@/lib/api', () => ({
   listAgents: jest.fn(),
   createAgent: jest.fn(),
@@ -176,7 +184,7 @@ describe('Agent catalog admin (Super Admin)', () => {
     const user = userEvent.setup();
     renderWithAuth(<AgentsAdminPage />, { user: USERS.super_admin });
     const hiring = await screen.findByTestId('agent-row-hiring');
-    await user.click(within(hiring).getByRole('button', { name: 'Activate' }));
+    await user.click(await managed(hiring, 'Activate'));
     await waitFor(() => expect(api.updateAgent).toHaveBeenCalledWith('a-2', { status: 'active' }));
   });
 
@@ -187,7 +195,7 @@ describe('Agent catalog admin (Super Admin)', () => {
     const user = userEvent.setup();
     renderWithAuth(<AgentsAdminPage />, { user: USERS.super_admin });
     const row = await screen.findByTestId('agent-row-sdr_inbound');
-    await user.click(within(row).getByRole('button', { name: /follow .* again/i }));
+    await user.click(await managed(row, /follow .* again/i));
     await user.click(await screen.findByRole('button', { name: 'Follow again' }));
     await waitFor(() => expect(api.updateAgent).toHaveBeenCalledWith('a-3', { settings: { follows: 'sdr' } }));
   });
@@ -213,7 +221,7 @@ describe('Agent catalog admin (Super Admin)', () => {
     const user = userEvent.setup();
     renderWithAuth(<AgentsAdminPage />, { user: USERS.super_admin });
     const hiring = await screen.findByTestId('agent-row-hiring');
-    await user.click(within(hiring).getByRole('button', { name: 'Access' }));
+    await user.click(await managed(hiring, 'Access'));
     const dialog = await screen.findByTestId('agent-access-dialog');
     await user.click(await within(dialog).findByRole('checkbox', { name: 'Bright Homes' }));
     await user.click(within(dialog).getByRole('button', { name: /save access/i }));
@@ -225,7 +233,7 @@ describe('Agent catalog admin (Super Admin)', () => {
     const user = userEvent.setup();
     renderWithAuth(<AgentsAdminPage />, { user: USERS.super_admin });
     const hiring = await screen.findByTestId('agent-row-hiring');
-    await user.click(within(hiring).getByRole('button', { name: 'Access' }));
+    await user.click(await managed(hiring, 'Access'));
     const dialog = await screen.findByTestId('agent-access-dialog');
     await user.click(within(dialog).getByRole('button', { name: 'All organisations' }));
     await user.click(within(dialog).getByRole('button', { name: /save access/i }));
@@ -236,7 +244,7 @@ describe('Agent catalog admin (Super Admin)', () => {
     const user = userEvent.setup();
     renderWithAuth(<AgentsAdminPage />, { user: USERS.super_admin });
     const hiring = await screen.findByTestId('agent-row-hiring');
-    await user.click(within(hiring).getByRole('button', { name: 'Assistants' }));
+    await user.click(await managed(hiring, 'Assistants'));
     const dialog = await screen.findByTestId('agent-assistants-dialog');
     await user.click(within(dialog).getByRole('button', { name: /register assistant/i }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('A Vapi assistant id and a name are required');
@@ -256,7 +264,7 @@ describe('Agent catalog admin (Super Admin)', () => {
   async function openAssistants(user, row = 'agent-row-sdr') {
     renderWithAuth(<AgentsAdminPage />, { user: USERS.super_admin });
     const agent = await screen.findByTestId(row);
-    await user.click(within(agent).getByRole('button', { name: 'Assistants' }));
+    await user.click(await managed(agent, 'Assistants'));
     return screen.findByTestId('agent-assistants-dialog');
   }
 

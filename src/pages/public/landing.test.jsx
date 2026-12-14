@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import PublicLayout from '@/layouts/PublicLayout';
 import AgentCatalog from '@/pages/public/AgentCatalog';
 
-jest.mock('@/components/ThemeToggle', () => function ThemeToggleStub() { return null; });
+jest.mock('@/components/shared/ThemeToggle', () => function ThemeToggleStub() { return null; });
 
 const page = () => render(
   <MemoryRouter initialEntries={['/']}>

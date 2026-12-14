@@ -7,8 +7,8 @@ import { featureOn } from '@/lib/rbac';
 export const FEATURE_LOSS_HOME = '/dashboard';
 
 // Path prefix → features the page needs (all of them), and where to go when they are lost: `legacyTo` for a NEW MODE
-// page with a legacy equivalent (the same target as its ModeRedirect legacyTo in App.js), else FEATURE_LOSS_HOME.
-// Keep in step with the guards in App.js (featureLossRoutes.test.js checks both).
+// page with a legacy equivalent (the same target as its ModeRedirect legacyTo in App.jsx), else FEATURE_LOSS_HOME.
+// Keep in step with the guards in App.jsx (featureLossRoutes.test.js checks both).
 export const PAGE_FEATURES = Object.freeze([
   { prefix: '/agents/', features: ['agent_instances'] }, // agent configuration (/agents itself works in both modes)
   { prefix: '/prospects', features: ['agent_instances'], legacyTo: '/prospecting' },

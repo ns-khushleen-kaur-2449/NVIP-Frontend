@@ -98,7 +98,7 @@ export default function RealEstateAgentPage() {
         ) : (
           <>
             <nav aria-label="Real Estate">
-              <ul className="flex gap-1 overflow-x-auto border-b border-border">
+              <ul className="flex flex-wrap gap-1 border-b border-border">
                 {tabs.map((tab) => {
                   const active = [tab.path, ...(tab.also || [])].some((path) => pathname.startsWith(path));
                   return (

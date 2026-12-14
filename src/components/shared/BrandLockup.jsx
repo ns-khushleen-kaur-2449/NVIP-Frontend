@@ -94,7 +94,7 @@ const STACKED_SIZES = {
 
 // Stacked wordAlign: "end" right-aligns the wordmark with the logo's (or a full-width lockup's) right edge; any
 // other value starts it at the left.  ``product`` is accepted for older callers; NVIP is the only wordmark.
-export default function BrandLockup({ layout = 'inline', size = 'md', tone = 'auto', wordAlign = 'letters', product = 'nvip', tagline = false, className, wordClassName }) {
+export default function BrandLockup({ layout = 'inline', size = 'md', tone = 'auto', wordAlign = 'letters', product = 'nvip', tagline = false, className, wordClassName, collapseOnXs = false }) {
   if (layout === 'stacked') {
     const s = STACKED_SIZES[size];
     const alignEnd = wordAlign === 'end';
@@ -108,8 +108,9 @@ export default function BrandLockup({ layout = 'inline', size = 'md', tone = 'au
   const s = INLINE_SIZES[size];
   return (
     <span className={cn('inline-flex items-center', s.gap, className)}>
-      <NetsmartzLogo tone={tone} className={s.logo} />
-      <span aria-hidden="true" className={cn('w-px shrink-0 bg-current opacity-25', s.divider)} />
+      {/* collapseOnXs: under 400px the Netsmartz logo and divider give way to the NVIP wordmark, so a crowded header fits a 320px phone. */}
+      <NetsmartzLogo tone={tone} className={cn(s.logo, collapseOnXs && 'max-[399px]:!hidden')} />
+      <span aria-hidden="true" className={cn('w-px shrink-0 bg-current opacity-25', s.divider, collapseOnXs && 'max-[399px]:!hidden')} />
       <NvipWordmark className={cn(s.word, '-translate-y-[1px]', wordClassName)} tagline={tagline} />
     </span>
   );

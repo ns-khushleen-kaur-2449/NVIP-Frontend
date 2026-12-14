@@ -1,4 +1,4 @@
-// Jest setup (craco test): jest-dom matchers, and the browser APIs Radix UI needs that jsdom lacks.
+// Jest setup (jest.config.js): jest-dom matchers, and the browser APIs Radix UI needs that jsdom lacks.
 import '@testing-library/jest-dom';
 import { TextDecoder, TextEncoder } from 'util';
 

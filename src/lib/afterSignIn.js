@@ -3,12 +3,12 @@
  *
  * Booking a demo or choosing a plan needs an account: those public buttons go to /request-demo (BookDemoGate), which
  * remembers the intent here and sends a signed-out visitor to the sign-in page. The sign-in page then shows a toast
- * saying why (Login.js), and sign-up mentions it (Register.js). Once signed in, everyone lands on their usual home page
+ * saying why (Login.jsx), and sign-up mentions it (Register.jsx). Once signed in, everyone lands on their usual home page
  * (a Tenant Admin's is /agents, which has the "Book a Demo" button), and the intent is forgotten.
  *
  * The intent lives in sessionStorage (this tab only) so it survives the sign-up email round trip, and it expires so
  * an abandoned click does not linger. It is also dropped when the visitor opens the sign-in page some other way
- * (a plain "Sign in" link: Login.js), signs in, or signs out (AuthContext).
+ * (a plain "Sign in" link: Login.jsx), signs in, or signs out (AuthContext).
  */
 import { homePath } from '@/lib/rbac';
 
