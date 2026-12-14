@@ -7,6 +7,10 @@ import { getOpeningLineGuide } from '@/lib/api';
 // Shown until the guide answers (and when it can't): the four variables an opening line usually needs.
 export const DEFAULT_RECOMMENDED_VARIABLES = ['lead_first_name', 'agent_name', 'company_name', 'call_purpose'];
 
+// What earlier calls found out: background for the agent, never words to say. The backend refuses an opening line that
+// uses them (guide.blocked_variables; app/features/calls/variables.py NOT_IN_OPENING_LINE) and never offers them.
+export const DEFAULT_BLOCKED_VARIABLES = ['current_intent', 'current_customer_status', 'prospect_context'];
+
 const guides = new Map(); // `${agentType}:${language}` -> Promise<guide>
 const templates = new Set(); // the default lines of the guides read so far (whitespace collapsed)
 const normal = (text) => String(text || '').split(/\s+/).filter(Boolean).join(' ');
@@ -49,10 +53,16 @@ export function variablesIn(text) {
   return found;
 }
 
-/** The {{names}} in `text` that calls never fill. [] while the allowed list is unknown. */
-export function unknownVariables(text, allowed) {
+/** The {{names}} in `text` that calls never fill. [] while the allowed list is unknown. `blocked` names are left out
+ * (blockedVariables reports them). */
+export function unknownVariables(text, allowed, blocked = []) {
   if (!allowed?.length) return [];
-  return variablesIn(text).filter((name) => !allowed.includes(name));
+  return variablesIn(text).filter((name) => !allowed.includes(name) && !blocked.includes(name));
+}
+
+/** The {{names}} in `text` that an opening line may not use (publishing refuses them). */
+export function blockedVariables(text, blocked = DEFAULT_BLOCKED_VARIABLES) {
+  return variablesIn(text).filter((name) => blocked.includes(name));
 }
 
 /** `text` with `{{name}}` put in place of the selection [start, end). -> { value, caret } */
