@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import TenantsPage from '@/pages/admin/Tenants';
+import { Route } from 'react-router-dom';
+import TenantDetailPage from '@/pages/admin/TenantDetail';
 import * as api from '@/lib/api';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
 
@@ -18,18 +19,22 @@ const NUMBER = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  api.listAdminTenants.mockResolvedValue({ data: { tenants: [TENANT], total: 1 } });
+  api.getAdminTenant.mockResolvedValue(TENANT);
+  api.getTenantSettings.mockResolvedValue({ data: { status: 'active', dialing_paused: false, limits: {}, features: [], tenant_admins: [] } });
+  api.getTenantReadiness.mockResolvedValue({ data: { items: [] } });
+  api.getTenantCallingBound.mockResolvedValue({ data: { start_time: '09:00', end_time: '20:00', default: { start_time: '09:00', end_time: '20:00' } } });
   api.listTenantPhoneNumbers.mockResolvedValue({ data: [NUMBER] });
   api.addTenantPhoneNumber.mockResolvedValue({ data: {} });
   api.removeTenantPhoneNumber.mockResolvedValue({ data: null });
 });
 
-async function openNumbers(user) {
-  renderWithAuth(<TenantsPage />, { user: USERS.super_admin, path: '/admin/tenants' });
-  const row = await screen.findByTestId('tenant-row-t-1');
-  await user.click(within(row).getByRole('button', { name: 'Actions for Apex Motors' }));
-  await user.click(await screen.findByRole('menuitem', { name: 'Phone numbers' }));
-  return screen.findByTestId('tenant-phone-numbers-dialog');
+// Phone numbers live on the tenant's own page, Calling tab.
+async function openNumbers() {
+  renderWithAuth(<div>elsewhere</div>, {
+    user: USERS.super_admin, path: '/admin/tenants/t-1?tab=calling',
+    routes: [<Route key="d" path="/admin/tenants/:tenantId" element={<TenantDetailPage />} />],
+  });
+  return screen.findByTestId('tenant-phone-numbers');
 }
 
 describe('Tenant phone numbers (Super Admin)', () => {

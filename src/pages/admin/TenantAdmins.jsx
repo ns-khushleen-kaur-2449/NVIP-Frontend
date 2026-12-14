@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Copy, Loader2, Plus, Power, PowerOff, RefreshCw, Search, UsersRound } from 'lucide-react';
+import { Copy, Loader2, Plus, Power, PowerOff, RefreshCw, Search, Building2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -17,12 +17,13 @@ import {
   createTenantAdmin, deactivateTenantAdmin, listTenantAdmins, listTenants, reactivateTenantAdmin,
 } from '@/lib/api';
 import { generateTemporaryPassword } from '@/lib/passwords';
+import { TenantsViewSwitch } from '@/pages/admin/Tenants';
 
 const PAGE_SIZE = 20;
 const ALL = 'all';
 const isActive = (row) => (row.status || '').toLowerCase() === 'active';
 
-function AddTenantAdminDialog({ open, onOpenChange, tenants, defaultTenant, onCreated }) {
+export function AddTenantAdminDialog({ open, onOpenChange, tenants, defaultTenant, onCreated }) {
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -176,11 +177,13 @@ export default function TenantAdminsPage() {
     <div className="max-w-6xl mx-auto space-y-6" data-testid="tenant-admins-page">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="font-display text-2xl font-semibold flex items-center gap-2"><UsersRound className="w-6 h-6 text-primary" /> Tenant admins</h1>
-          <p className="text-sm text-muted-foreground mt-1">The people who run each tenant. Their own teams stay with them.</p>
+          <h1 className="font-display text-2xl font-semibold flex items-center gap-2"><Building2 className="w-6 h-6 text-primary" /> Tenants</h1>
+          <p className="text-sm text-muted-foreground mt-1">Every organisation on the platform and the people who run them. Open one to manage it.</p>
         </div>
-        <Button onClick={() => setAdding(true)} className="bg-primary text-primary-foreground"><Plus className="w-4 h-4 mr-1" /> Add Tenant Admin</Button>
+        <Button onClick={() => setAdding(true)} className="bg-primary text-primary-foreground"><Plus className="w-4 h-4 mr-1" /> Add admin</Button>
       </div>
+
+      <TenantsViewSwitch current="admins" />
 
       <Card className="card-base p-4 space-y-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -223,7 +226,9 @@ export default function TenantAdminsPage() {
                   <TableRow key={row.id} data-testid={`tenant-admin-row-${row.id}`}>
                     <TableCell className="font-medium">{row.name}</TableCell>
                     <TableCell className="text-sm">{row.email}</TableCell>
-                    <TableCell className="text-sm">{row.tenant_name || '—'}</TableCell>
+                    <TableCell className="text-sm">{row.tenant_id
+                      ? <Link to={`/admin/tenants/${row.tenant_id}?tab=people`} className="hover:underline">{row.tenant_name || 'Open tenant'}</Link>
+                      : (row.tenant_name || '—')}</TableCell>
                     <TableCell className="text-sm capitalize">{row.status}</TableCell>
                     <TableCell className="text-sm">{row.last_login_at ? new Date(row.last_login_at).toLocaleString() : 'Never'}</TableCell>
                     <TableCell className="text-right">

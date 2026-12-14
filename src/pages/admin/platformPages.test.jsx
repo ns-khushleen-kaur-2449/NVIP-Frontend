@@ -19,6 +19,12 @@ beforeEach(() => {
   api.getAdminControls.mockResolvedValue({ data: CONTROLS });
 });
 
+// Radix tabs switch on mouse down.
+function openTab(nameOrTab) {
+  const tab = typeof nameOrTab === 'string' ? screen.getByRole('tab', { name: new RegExp(`^${nameOrTab}`) }) : nameOrTab;
+  fireEvent.mouseDown(tab, { button: 0, ctrlKey: false });
+}
+
 async function confirmWithReason(reason, button) {
   const dialog = await screen.findByRole('dialog');
   fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: reason } });
@@ -51,34 +57,28 @@ test('operations show codes and retry only what can be retried', async () => {
   } });
   api.retryOperation.mockResolvedValue({ data: {} });
   render(<OperationsPage />);
+  // Failures is the first tab: one table for every kind.
+  expect(await screen.findByTestId('failure-w-1')).toHaveTextContent('Webhook');
+  openTab('Workers');
   expect(await screen.findByTestId('workers')).toHaveTextContent('Late');
   expect(screen.getByTestId('worker-campaign_runner')).toHaveTextContent('A database query failed (ProgrammingError)');
-  expect(within(screen.getByTestId('failure-w-1')).queryByRole('button')).not.toBeInTheDocument();
+  openTab('Failures');
+  expect(within(await screen.findByTestId('failure-w-1')).queryByRole('button')).not.toBeInTheDocument();
   fireEvent.click(within(screen.getByTestId('failure-e-1')).getByRole('button', { name: 'Retry' }));
   await confirmWithReason('Mailbox fixed', 'Retry');
   await waitFor(() => expect(api.retryOperation).toHaveBeenCalledWith('email', 'e-1', 'Mailbox fixed'));
 });
 
-test('usage shows seats and opens the limits of that tenant', async () => {
+test('usage shows seats and links to the limits of that tenant', async () => {
   api.getAdminUsage.mockResolvedValue({ data: { totals: { calls: 0, minutes: 0, cost: null, calls_with_unknown_cost: 0 }, tenants: [
     { tenant_id: 't-1', name: 'Apex', calls: 0, minutes: 0, cost: null, calls_with_unknown_cost: 0, monthly_minutes_limit: null, limit_warning: null,
       monthly_calls: { used: 80, limit: 100, full: false }, admin_seats: { used: 2, limit: 2, full: true } }] } });
-  const limits = { monthly_minutes: null, monthly_calls: 100, concurrent_calls: null, admin_seats: 2 };
-  api.getTenantSettings.mockResolvedValue({ data: { status: 'active', dialing_paused: false, limits, features: [], tenant_admins: [] } });
-  api.setTenantLimits.mockResolvedValue({ data: { status: 'active', dialing_paused: false, limits: { ...limits, admin_seats: 10 }, features: [], tenant_admins: [] } });
   render(<UsagePage />);
   const row = await screen.findByTestId('usage-row-t-1');
   expect(row).toHaveTextContent('2 / 2');
   expect(row).toHaveTextContent('80 / 100');
-  fireEvent.click(within(row).getByRole('button', { name: 'Edit limits' }));
-  fireEvent.change(await screen.findByLabelText('Tenant Admin seats (enforced)'), { target: { value: '10' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save limits' }));
-  const dialogs = await screen.findAllByRole('dialog');
-  const reason = dialogs[dialogs.length - 1];
-  fireEvent.change(within(reason).getByRole('textbox'), { target: { value: 'New contract' } });
-  fireEvent.click(within(reason).getByRole('button', { name: 'Save limits' }));
-  await waitFor(() => expect(api.setTenantLimits).toHaveBeenCalledWith('t-1',
-    { monthly_minutes: null, monthly_calls: 100, concurrent_calls: null, admin_seats: 10, reason: 'New contract' }));
+  // Limits are changed on the tenant's own page (Limits & features tab).
+  expect(within(row).getByRole('link', { name: 'Limits' })).toHaveAttribute('href', '/admin/tenants/t-1?tab=limits');
 });
 
 test('usage shows unknown cost and limit warnings', async () => {
@@ -97,6 +97,27 @@ test('the overview shows alerts, usage and health', async () => {
   expect(await screen.findByTestId('overview-alerts')).toHaveTextContent('Outbound calling is paused');
   expect(screen.getByTestId('overview-usage-cost')).toHaveTextContent('$1.50');
   expect(screen.getByTestId('overview-health')).toHaveTextContent('Healthy');
+});
+
+test('needs attention lists critical first and groups the Book a Demo failures into one line', async () => {
+  api.getAdminOverview.mockResolvedValue({ data: { tenants: { total: 1, active: 1, suspended: 0 }, usage: {}, health: { workers: [
+    { name: 'a', state: 'healthy' }, { name: 'b', state: 'late' }] },
+  alerts: [
+    { code: 'failed_jobs', severity: 'warning', label: 'Failed jobs', count: 3 },
+    { code: 'demo_platform_failure_ab12', severity: 'critical', label: 'Book a Demo: Sales demo booking AB12 failed', count: null },
+    { code: 'demo_platform_failure_cd34', severity: 'critical', label: 'Book a Demo: Sales demo booking CD34 failed', count: null },
+    { code: 'demo_platform_failures_more', severity: 'critical', label: 'more', count: 5 },
+    { code: 'workers_late', severity: 'critical', label: 'Background workers not reporting', count: 1 }] } });
+  render(<AdminOverviewPage />);
+  const alerts = await screen.findByTestId('overview-alerts');
+  const rows = within(alerts).getAllByRole('listitem');
+  expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(['alert-workers_late', 'alert-demo_platform_failures', 'alert-failed_jobs']);
+  expect(rows[1]).toHaveTextContent('(7)');
+  expect(within(rows[1]).queryByText(/AB12/)).toBeNull();
+  fireEvent.click(within(rows[1]).getByRole('button', { name: 'Show' }));
+  expect(within(rows[1]).getByText(/AB12/)).toBeInTheDocument();
+  expect(within(rows[0]).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/admin/operations?tab=workers');
+  expect(screen.getByTestId('overview-health')).toHaveTextContent('1 of 2 workers late');
 });
 
 test('a weak call signing key is raised to the Super Admin with its cause and a link to the agent catalog', async () => {
@@ -130,6 +151,7 @@ test('an orphaned record needs a tenant, its typed id and a reason before it can
   api.getOrphans.mockResolvedValue({ data: { totals: { call_log: 1 }, items: [
     { type: 'call_log', label: 'Call log', id: '42', created_at: '2026-11-06T10:00:00', reason: 'It names no assistant', has_transcript: true, has_recording: false }] } });
   render(<OperationsPage />);
+  openTab(await screen.findByRole('tab', { name: /Records with no tenant/ }));
   const row = await screen.findByTestId('orphan-42');
   expect(row).toHaveTextContent('It names no assistant');
   expect(row).toHaveTextContent('transcript');
@@ -176,8 +198,10 @@ it('shows the real failure total when only the newest are listed', async () => {
   render(<OperationsPage />);
   const webhooks = await screen.findByTestId('group-webhooks');
   expect(webhooks).toHaveTextContent('Failed webhooks (250)');
-  expect(webhooks).toHaveTextContent('Showing the newest 1.');
-  expect(screen.getByTestId('orphans')).toHaveTextContent('Records with no tenant (123)');
+  expect(screen.getByTestId('failures')).toHaveTextContent('Failed webhooks: showing the newest 1 of 250.');
+  expect(screen.getByRole('tab', { name: /Records with no tenant/ })).toHaveTextContent('123');
+  openTab('Records with no tenant');
+  expect(await screen.findByTestId('orphans')).toHaveTextContent('Records with no tenant (123)');
 });
 
 it('shows the seat override already in place', async () => {

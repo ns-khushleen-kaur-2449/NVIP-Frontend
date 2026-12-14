@@ -68,7 +68,7 @@ test('imports the fetched tool and reloads the list', async () => {
 
   await waitFor(() => expect(api.importVapiTool).toHaveBeenCalledWith('vt-1', null));
   await waitFor(() => expect(api.listTools).toHaveBeenCalledTimes(2));
-  expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Re-sync/));
+  expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Sync again/));
   await waitFor(() => expect(screen.queryByTestId('import-vapi-tool-dialog')).not.toBeInTheDocument());
 });
 
@@ -142,5 +142,45 @@ describe('tenant access for several tools at once', () => {
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Offboarding' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove access' }));
     await waitFor(() => expect(api.setManyToolsTenants).toHaveBeenCalledWith(['t-1', 't-2', 't-3'], ['n'], false, 'Offboarding'));
+  });
+});
+
+describe('Sync again', () => {
+  const SYNC_TOOLS = [
+    { id: 'a', name: 'tool_a', type_key: 'webhook', sync_status: 'active' },
+    { id: 'b', name: 'tool_b', type_key: 'webhook', sync_status: 'failed', last_error: 'old' },
+  ];
+
+  beforeEach(() => {
+    api.listTools.mockResolvedValue({ data: SYNC_TOOLS });
+  });
+
+  test('is one button at the top, with no sync icon on rows', async () => {
+    render(<ToolsManager />);
+    await screen.findByText('tool_a');
+    expect(screen.getAllByRole('button', { name: /Sync again/ })).toHaveLength(1);
+    expect(screen.queryByTitle('Re-sync with Vapi')).not.toBeInTheDocument();
+  });
+
+  test('syncs every tool even when already synced, and reports failures', async () => {
+    api.syncTool.mockImplementation((id) => Promise.resolve({ data: id === 'a'
+      ? { outcome: 'unchanged', tool: SYNC_TOOLS[0] }
+      : { outcome: 'failed', tool: { ...SYNC_TOOLS[1], last_error: 'Vapi 500' } } }));
+    render(<ToolsManager />);
+    await screen.findByText('tool_a');
+    fireEvent.click(screen.getByRole('button', { name: 'Sync again' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/1 of 2: tool_b: Vapi 500/)));
+    expect(api.syncTool).toHaveBeenCalledWith('a');
+    expect(api.syncTool).toHaveBeenCalledWith('b');
+  });
+
+  test('syncs only the ticked tools when some are selected', async () => {
+    api.syncTool.mockResolvedValue({ data: { outcome: 'updated', tool: SYNC_TOOLS[1] } });
+    render(<ToolsManager />);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select tool_b' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sync again (1)' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Synced 1 tool to Vapi (1 updated)'));
+    expect(api.syncTool).toHaveBeenCalledTimes(1);
+    expect(api.syncTool).toHaveBeenCalledWith('b');
   });
 });

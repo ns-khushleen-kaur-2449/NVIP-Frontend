@@ -526,7 +526,7 @@ export function BulkAccessDialog({ tools, onOpenChange, onSaved }) {
   );
 }
 
-/** Super Admin: platform Vapi tools (create, edit, re-sync, delete, tenant access). */
+/** Super Admin: platform Vapi tools (create, edit, sync again, delete, tenant access). */
 const MATCHED_BY = {
   chosen: 'chosen by you',
   name: "found from the tool's name",
@@ -536,7 +536,7 @@ const MATCHED_BY = {
 const show = (value) => (typeof value === 'string' ? value || '(empty)' : JSON.stringify(value, null, 2) ?? '(none)');
 
 // Import a tool that already exists in Vapi: fetch shows everything that would be saved, import saves it.
-// Neither changes the tool in Vapi; when Vapi differs from what this platform sends, Re-sync updates it afterwards.
+// Neither changes the tool in Vapi; when Vapi differs from what this platform sends, Sync again updates it afterwards.
 function ImportVapiToolDialog({ open, onOpenChange, types, onImported }) {
   const [vapiId, setVapiId] = useState('');
   const [typeKey, setTypeKey] = useState('auto');
@@ -580,7 +580,7 @@ function ImportVapiToolDialog({ open, onOpenChange, types, onImported }) {
       const res = await importVapiTool(vapiId.trim(), chosenType);
       const { tool } = res.data;
       if (tool.sync_status === 'active') toast.success(`Imported ${tool.name}; it already matches Vapi`);
-      else toast.success(`Imported ${tool.name}. Press Re-sync to make the Vapi tool match this platform`);
+      else toast.success(`Imported ${tool.name}. Press Sync again to make the Vapi tool match this platform`);
       onImported();
       onOpenChange(false);
     } catch (e) {
@@ -683,7 +683,7 @@ function ImportVapiToolDialog({ open, onOpenChange, types, onImported }) {
 
               {result.differences.length > 0 && (
                 <Field label="What a sync will change in Vapi"
-                  hint="Import keeps Vapi as it is. Re-sync afterwards sends this platform's version to the same Vapi tool.">
+                  hint="Import keeps Vapi as it is. Sync again afterwards sends this platform's version to the same Vapi tool.">
                   <div className="mt-1 rounded-md border border-border divide-y divide-border text-xs">
                     {result.differences.map((d) => (
                       <div key={d.field} className="grid grid-cols-[140px_1fr_1fr] gap-2 p-2">
@@ -746,19 +746,29 @@ export default function ToolsManager() {
 
   const typeLabel = (key) => types.find((t) => t.type_key === key)?.label || key;
 
-  const resync = async (tool) => {
-    setBusyId(tool.id);
-    try {
-      const res = await syncTool(tool.id);
-      const { outcome } = res.data;
-      if (outcome === 'failed') toast.error(`Sync failed: ${res.data.tool.last_error}`);
-      else toast.success(outcome === 'unchanged' ? 'Already up to date in Vapi' : 'Synced to Vapi');
-      await load();
-    } catch (e) {
-      toast.error(errorList(e, 'Sync failed')[0]);
-    } finally {
-      setBusyId(null);
+  // One "Sync again" for the page: sends the ticked tools, or every tool, to Vapi one after another.
+  const [syncing, setSyncing] = useState(null); // { done, total } while running
+  const syncAgain = async () => {
+    const targets = picked.size ? tools.filter((t) => picked.has(t.id)) : tools;
+    if (!targets.length) return;
+    const failed = [];
+    let updated = 0;
+    setSyncing({ done: 0, total: targets.length });
+    for (const [i, tool] of targets.entries()) {
+      try {
+        const res = await syncTool(tool.id);
+        if (res.data.outcome === 'failed') failed.push(`${tool.name}: ${res.data.tool?.last_error || 'failed'}`);
+        else if (res.data.outcome !== 'unchanged') updated += 1;
+      } catch (e) {
+        failed.push(`${tool.name}: ${errorList(e, 'failed')[0]}`);
+      }
+      setSyncing({ done: i + 1, total: targets.length });
     }
+    setSyncing(null);
+    if (failed.length) toast.error(`Sync failed for ${failed.length} of ${targets.length}: ${failed.join('; ')}`);
+    else if (updated) toast.success(`Synced ${targets.length} tool${targets.length === 1 ? '' : 's'} to Vapi (${updated} updated)`);
+    else toast.success(`All ${targets.length} tool${targets.length === 1 ? ' is' : 's are'} already up to date in Vapi`);
+    await load();
   };
 
   // Creates any of the six appointment tools that are missing and re-syncs the rest.
@@ -805,6 +815,11 @@ export default function ToolsManager() {
           <p className="text-xs text-muted-foreground mt-1">Tools your voice agents can use. Changes are sent to Vapi when you save.</p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          <Button size="sm" variant="outline" onClick={syncAgain} disabled={Boolean(syncing) || loading || !tools.length}
+            title={picked.size ? 'Send the selected tools to Vapi again' : 'Send every tool to Vapi again'}>
+            <RefreshCw className={`w-4 h-4 mr-1 ${syncing ? 'animate-spin' : ''}`} />
+            {syncing ? `Syncing ${syncing.done}/${syncing.total}…` : picked.size ? `Sync again (${picked.size})` : 'Sync again'}
+          </Button>
           <Button size="sm" variant="outline" onClick={registerAppointments} disabled={registering}
             title="Create or re-sync check_availability, book_appointment, find_my_appointment, reschedule_appointment, cancel_appointment and request_callback">
             {registering ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <CalendarPlus className="w-4 h-4 mr-1" />}
@@ -858,10 +873,6 @@ export default function ToolsManager() {
                   onClick={() => setAccessTool(tool)}><Building2 className="w-4 h-4" /></Button>
                 <Button variant="ghost" size="icon" className="h-8 w-8" title="Edit" disabled={busyId === tool.id}
                   onClick={() => setEditor({ open: true, tool })}><Pencil className="w-4 h-4" /></Button>
-                <Button variant="ghost" size="icon" className="h-8 w-8" title="Re-sync with Vapi" disabled={busyId === tool.id}
-                  onClick={() => resync(tool)}>
-                  <RefreshCw className={`w-4 h-4 ${busyId === tool.id ? 'animate-spin' : ''}`} />
-                </Button>
                 <Button variant="ghost" size="icon" className="h-8 w-8 text-red-600" title="Delete" disabled={busyId === tool.id}
                   onClick={() => remove(tool)}><Trash2 className="w-4 h-4" /></Button>
               </div>

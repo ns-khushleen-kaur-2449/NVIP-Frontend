@@ -1,41 +1,29 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Building2, Copy, Loader2, MoreHorizontal, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Building2, ChevronRight, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogFooter } from '@/components/ui/dialog';
 import ReasonDialog from '@/components/ops/ReasonDialog';
-import CallingBoundDialog from '@/components/admin/CallingBoundDialog';
-import TenantSettingsDialog from '@/components/admin/TenantSettingsDialog';
-import TenantTimezoneDialog from '@/components/admin/TenantTimezoneDialog';
-import TimezoneSelect from '@/components/shared/TimezoneSelect';
-import { NEW_TENANT_TIME_ZONE } from '@/lib/ops';
-import { InvitationsList, InviteDialog } from '@/components/admin/Invitations';
+import StatusBadge from '@/components/ops/StatusBadge';
 import { ReadinessBadge } from '@/components/admin/ReadinessList';
-import { errorText, EMAIL_IN_USE, EmailInUse } from '@/components/admin/userBits';
+import { CrmBadge, useCrmStatus } from '@/components/admin/CrmStatus';
+import { errorText } from '@/components/admin/userBits';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import {
-  activateTenant, addTenantPhoneNumber, cancelTenantOffboarding, createTenantWithAdmin, initiateTenantOffboarding,
-  getTenantSettings, getTenantsReadiness, listAdminTenants, listTenantPhoneNumbers, removeTenantPhoneNumber,
-  setTenantPhoneNumberInboundMode, suspendTenant,
+  addTenantPhoneNumber, getTenantSettings, getTenantsReadiness, listAdminTenants, listTenantPhoneNumbers,
+  removeTenantPhoneNumber, setTenantPhoneNumberInboundMode,
 } from '@/lib/api';
-import { generateTemporaryPassword } from '@/lib/passwords';
+import { usePlatformControls } from '@/lib/platformControls';
+import { useDebouncedValue } from '@/lib/useDebouncedValue';
+import { cn } from '@/lib/utils';
 
-const STATUS_STYLES = {
-  active: 'text-[11px] bg-emerald-500/10 text-emerald-600 border-emerald-500/25',
-  suspended: 'text-[11px] bg-red-500/10 text-red-600 border-red-500/25',
-};
 const statusLabel = (status) => (status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Unknown');
 
 /** The plan from Stripe billing; a tenant with no paid plan is Free. */
@@ -50,96 +38,6 @@ export function PlanCell({ plan }) {
         <p className="text-xs text-muted-foreground">Ends {new Date(plan.current_period_end).toLocaleDateString()}</p>
       )}
     </div>
-  );
-}
-
-function NewTenantDialog({ open, onOpenChange, onCreated }) {
-  const [form, setForm] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(null);
-  const [created, setCreated] = useState(null);
-
-  useEffect(() => {
-    if (!open) return;
-    setForm({ name: '', default_timezone: NEW_TENANT_TIME_ZONE, admin_name: '', admin_email: '', password: generateTemporaryPassword() });
-    setError(null);
-    setCreated(null);
-  }, [open]);
-
-  if (!form) return null;
-  const set = (patch) => setForm((f) => ({ ...f, ...patch }));
-
-  const save = async () => {
-    if (!form.name.trim() || !form.admin_name.trim() || !form.admin_email.trim()) {
-      setError('Tenant name, admin name and admin email are required');
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    try {
-      const response = await createTenantWithAdmin({
-        name: form.name.trim(), ...(form.default_timezone ? { default_timezone: form.default_timezone } : {}),
-        admin: { name: form.admin_name.trim(), email: form.admin_email.trim(), password: form.password },
-      });
-      setCreated({ tenant: response.data.tenant.name, email: response.data.admin.email, password: form.password });
-      onCreated?.();
-    } catch (e) {
-      setError(errorText(e, 'Could not create the tenant'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[480px]">
-        <DialogHeader>
-          <DialogTitle>New tenant</DialogTitle>
-          <DialogDescription>Creates the organisation and its first Tenant Admin, who must change the temporary password at first login.</DialogDescription>
-        </DialogHeader>
-        {created ? (
-          <div className="space-y-3" data-testid="tenant-created">
-            <p className="text-sm"><span className="font-medium">{created.tenant}</span> is ready. Share these sign-in details with {created.email} securely:</p>
-            <div className="flex items-center gap-2">
-              <code className="flex-1 rounded bg-muted px-3 py-2 text-sm">{created.password}</code>
-              <Button variant="outline" size="icon" aria-label="Copy password"
-                onClick={() => navigator.clipboard?.writeText(created.password).then(() => toast.success('Copied'))}><Copy className="w-4 h-4" /></Button>
-            </div>
-            <DialogFooter><Button onClick={() => onOpenChange(false)}>Done</Button></DialogFooter>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <label className="block text-xs font-medium text-muted-foreground">Tenant name
-              <Input value={form.name} onChange={(e) => set({ name: e.target.value })} className="mt-1" />
-            </label>
-            <div className="block text-xs font-medium text-muted-foreground">Default time zone
-              <TimezoneSelect className="mt-1" aria-label="Default time zone" required value={form.default_timezone}
-                onChange={(default_timezone) => set({ default_timezone })} />
-            </div>
-            <label className="block text-xs font-medium text-muted-foreground">First admin name
-              <Input value={form.admin_name} onChange={(e) => set({ admin_name: e.target.value })} className="mt-1" />
-            </label>
-            <label className="block text-xs font-medium text-muted-foreground">First admin email
-              <Input type="email" aria-invalid={error === EMAIL_IN_USE} aria-describedby={error === EMAIL_IN_USE ? 'new-tenant-email-error' : undefined} value={form.admin_email} onChange={(e) => set({ admin_email: e.target.value })} className="mt-1" />
-            </label>
-            <EmailInUse error={error} id="new-tenant-email-error" />
-            <label className="block text-xs font-medium text-muted-foreground">Temporary password
-              <div className="flex gap-2 mt-1">
-                <Input value={form.password} onChange={(e) => set({ password: e.target.value })} />
-                <Button type="button" variant="outline" size="icon" aria-label="Generate password"
-                  onClick={() => set({ password: generateTemporaryPassword() })}><RefreshCw className="w-4 h-4" /></Button>
-              </div>
-            </label>
-            {error && error !== EMAIL_IN_USE && <p className="text-xs text-red-600" role="alert">{error}</p>}
-            <DialogFooter>
-              <Button onClick={save} disabled={saving} className="bg-primary text-primary-foreground">
-                {saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />} Create tenant
-              </Button>
-            </DialogFooter>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -347,117 +245,101 @@ export function PhoneNumbersPanel({ tenant, onChanged }) {
   );
 }
 
-function PhoneNumbersDialog({ tenant, onClose }) {
+/** Tenants | Admins: the two views of the Customers area, one sidebar entry. */
+export function TenantsViewSwitch({ current }) {
+  const views = [
+    { key: 'tenants', label: 'Tenants', to: '/admin/tenants' },
+    { key: 'admins', label: 'Admins', to: '/admin/tenants/admins' },
+  ];
   return (
-    <Dialog open={Boolean(tenant)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[760px] max-h-[90vh] overflow-y-auto" data-testid="tenant-phone-numbers-dialog">
-        <DialogHeader>
-          <DialogTitle>Phone numbers of {tenant?.name}</DialogTitle>
-          <DialogDescription>
-            The Vapi phone numbers this tenant's admins may attach to its assistants. A number belongs to one tenant at most.
-          </DialogDescription>
-        </DialogHeader>
-        {tenant && <PhoneNumbersPanel tenant={tenant} />}
-      </DialogContent>
-    </Dialog>
+    <nav aria-label="Tenants view" className="inline-flex gap-0.5 rounded-xl border border-border bg-card p-1">
+      {views.map((view) => (
+        <Link key={view.key} to={view.to} aria-current={view.key === current ? 'page' : undefined}
+          className={cn('rounded-lg px-3.5 py-1.5 text-sm transition-colors',
+            view.key === current ? 'bg-[var(--ink)] text-white font-semibold' : 'text-muted-foreground hover:text-foreground')}>
+          {view.label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
-/** Super Admin: every tenant, with its users; create, suspend, activate and manage phone numbers. */
+const STATUS_FILTERS = [
+  { value: '', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'suspended', label: 'Suspended' },
+];
+
+/**
+ * Super Admin: every tenant, one row each. A row opens the tenant's own page (TenantDetail.jsx), where its
+ * settings, people, calling and the suspend / pause / offboard actions live.
+ */
 export default function TenantsPage() {
+  const navigate = useNavigate();
   const [tenants, setTenants] = useState(null);
-  const [creating, setCreating] = useState(false);
-  const [confirming, setConfirming] = useState(null);
-  const [offboarding, setOffboarding] = useState(null);
-  const [cancelling, setCancelling] = useState(null);
-  const [bounding, setBounding] = useState(null);
-  const [zoning, setZoning] = useState(null);
-  const [settingsOf, setSettingsOf] = useState(null);
-  const [busyId, setBusyId] = useState(null);
-  const [numbersFor, setNumbersFor] = useState(null);
-  // A tenant's admin invites: create (a link to copy) and the list.
-  const [invitesFor, setInvitesFor] = useState(null);
-  const [inviteKey, setInviteKey] = useState(0);
-  const [invitingAdmin, setInvitingAdmin] = useState(false);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   // Readiness counts for the tenants on this page only: {tenant_id: {blocking, recommended}}; null while loading.
   const [readiness, setReadiness] = useState(null);
+  const controls = usePlatformControls();
+  const crm = useCrmStatus();
+  const pausedIds = new Set((controls?.paused_tenants || []).map((row) => row.tenant_id));
+  // The server is asked once typing pauses; only the newest request's reply (and its readiness) is shown.
+  const search = useDebouncedValue(query.trim());
+  const latest = useRef(0);
 
   const load = useCallback(async () => {
+    const asked = ++latest.current;
     try {
-      const response = await listAdminTenants({ page, page_size: 25, q: query || undefined, status: statusFilter || undefined });
+      const response = await listAdminTenants({ page, page_size: 25, q: search || undefined, status: statusFilter || undefined });
+      if (asked !== latest.current) return;
       const rows = response.data.tenants || [];
       setTenants(rows);
       setTotal(response.data.total || 0);
       setReadiness(null);
       if (rows.length) {
         Promise.resolve().then(() => getTenantsReadiness(rows.map((t) => t.tenant_id)))
-          .then((r) => setReadiness(r?.data?.tenants || {})).catch(() => setReadiness({}));
+          .then((r) => { if (asked === latest.current) setReadiness(r?.data?.tenants || {}); })
+          .catch(() => { if (asked === latest.current) setReadiness({}); });
       }
     } catch (e) {
+      if (asked !== latest.current) return;
       toast.error(errorText(e, 'Failed to load tenants'));
       setTenants([]);
     }
-  }, [page, query, statusFilter]);
+  }, [page, search, statusFilter]);
 
   useEffect(() => { load(); }, [load]);
 
-  // The reason is required by the backend and kept in the admin audit trail.
-  const toggle = async (tenant, reason) => {
-    const suspend = tenant.status === 'active';
-    setBusyId(tenant.tenant_id);
-    try {
-      if (suspend) await suspendTenant(tenant.tenant_id, reason);
-      else await activateTenant(tenant.tenant_id, reason);
-      toast.success(suspend ? `${tenant.name} suspended` : `${tenant.name} activated`);
-      await load();
-      return true;
-    } catch (e) {
-      toast.error(errorText(e, 'Could not change the tenant'));
-      return false;
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  // Start (or, with cancel, undo) offboarding; both need a reason kept in the platform audit trail.
-  const changeOffboarding = async (tenant, reason, cancel = false) => {
-    setBusyId(tenant.tenant_id);
-    try {
-      if (cancel) await cancelTenantOffboarding(tenant.tenant_id, reason);
-      else await initiateTenantOffboarding(tenant.tenant_id, reason);
-      toast.success(cancel ? `Offboarding cancelled for ${tenant.name}` : `Offboarding initiated for ${tenant.name}`);
-      await load();
-      return true;
-    } catch (e) {
-      toast.error(errorText(e, cancel ? 'Could not cancel offboarding' : 'Could not initiate offboarding'));
-      return false;
-    } finally {
-      setBusyId(null);
-    }
-  };
+  const pages = Math.max(1, Math.ceil(total / 25));
+  const open = (tenant) => navigate(`/admin/tenants/${tenant.tenant_id}`);
 
   return (
     <div className="max-w-6xl mx-auto space-y-6" data-testid="tenants-page">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="font-display text-2xl font-semibold flex items-center gap-2"><Building2 className="w-6 h-6 text-primary" /> Tenants</h1>
-          <p className="text-sm text-muted-foreground mt-1">Every organisation on the platform. Suspending one signs its users out at once.</p>
+          <p className="text-sm text-muted-foreground mt-1">Every organisation on the platform and the people who run them. Open one to manage it.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setCreating(true)}>Quick create (temporary password)</Button>
-          <Button asChild className="bg-primary text-primary-foreground"><Link to="/admin/tenants/new"><Plus className="w-4 h-4 mr-1" /> New tenant</Link></Button>
-        </div>
+        <Button asChild className="bg-primary text-primary-foreground"><Link to="/admin/tenants/new"><Plus className="w-4 h-4 mr-1" /> New tenant</Link></Button>
       </div>
 
+      <TenantsViewSwitch current="tenants" />
+
       <Card className="card-base p-4">
-        <div className="flex flex-wrap gap-3 mb-4">
-          <Input aria-label="Search tenants" placeholder="Search tenant name or ID" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} className="max-w-sm" />
-          <select aria-label="Tenant status filter" className="h-9 rounded-md border border-input bg-background px-3 text-sm" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option></select>
-          <Button variant="outline" size="sm" onClick={load}>Refresh</Button>
+        <div className="flex flex-wrap items-center gap-3 mb-4">
+          <Input aria-label="Search tenants" placeholder="Search tenant name or ID" value={query}
+            onChange={(e) => { setQuery(e.target.value); setPage(1); }} className="max-w-sm" />
+          <div role="group" aria-label="Tenant status filter" className="flex flex-wrap gap-1.5">
+            {STATUS_FILTERS.map((option) => (
+              <Button key={option.value || 'all'} type="button" size="sm" aria-pressed={statusFilter === option.value}
+                variant={statusFilter === option.value ? 'default' : 'outline'} className="rounded-full"
+                onClick={() => { setStatusFilter(option.value); setPage(1); }}>{option.label}</Button>
+            ))}
+          </div>
+          <Button variant="outline" size="sm" className="ml-auto" onClick={load}><RefreshCw className="w-4 h-4 mr-1" /> Refresh</Button>
         </div>
         {!tenants ? (
           <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>
@@ -468,135 +350,56 @@ export default function TenantsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Tenant</TableHead><TableHead>Tenant Admin</TableHead><TableHead>Status</TableHead><TableHead>Readiness</TableHead><TableHead>Users</TableHead>
-                  <TableHead>Admins</TableHead><TableHead>Active agents</TableHead><TableHead>Dial attempts (all time)</TableHead><TableHead>Plan</TableHead><TableHead>Created</TableHead><TableHead className="text-right">Actions</TableHead>
+                  <TableHead>Tenant</TableHead><TableHead>Status</TableHead><TableHead>Setup</TableHead><TableHead>Plan</TableHead>
+                  <TableHead>CRM</TableHead><TableHead>Users</TableHead><TableHead>Admins</TableHead><TableHead>Dial attempts</TableHead>
+                  <TableHead><span className="sr-only">Open</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {tenants.map((tenant) => (
-                  <TableRow key={tenant.tenant_id} data-testid={`tenant-row-${tenant.tenant_id}`}>
-                    <TableCell><p className="font-medium text-sm">{tenant.name}</p><p className="text-xs text-muted-foreground">{tenant.default_timezone}</p></TableCell>
-                    <TableCell className="text-sm" data-testid={`tenant-admins-${tenant.tenant_id}`}>
-                      {(tenant.tenant_admins || []).length === 0
-                        ? <span className="text-muted-foreground">None</span>
-                        : tenant.tenant_admins.map((admin) => (
-                          <div key={admin.email}><p className="font-medium">{admin.name}</p><p className="text-xs text-muted-foreground">{admin.email}</p></div>
-                        ))}
+                  <TableRow key={tenant.tenant_id} data-testid={`tenant-row-${tenant.tenant_id}`}
+                    className="cursor-pointer hover:bg-muted/50" onClick={() => open(tenant)}>
+                    <TableCell>
+                      <Link to={`/admin/tenants/${tenant.tenant_id}`} className="font-medium text-sm hover:underline"
+                        onClick={(e) => e.stopPropagation()}>{tenant.name}</Link>
+                      <p className="text-xs text-muted-foreground">{tenant.default_timezone}</p>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className={STATUS_STYLES[tenant.status] || 'text-[11px]'}>
-                        {statusLabel(tenant.status)}
-                      </Badge>
-                      {tenant.offboarding_started_at && <div className="mt-1 text-xs text-amber-700">Offboarding · {new Date(tenant.offboarding_started_at).toLocaleDateString()}</div>}
+                      <div className="flex flex-wrap gap-1">
+                        <StatusBadge label={statusLabel(tenant.status)} tone={tenant.status === 'active' ? 'good' : 'bad'} />
+                        {pausedIds.has(tenant.tenant_id) && <StatusBadge label="Calling paused" tone="warn" />}
+                        {tenant.offboarding_started_at && <StatusBadge label="Offboarding" tone="warn" />}
+                      </div>
                     </TableCell>
                     <TableCell data-testid={`tenant-readiness-${tenant.tenant_id}`}>
                       {!readiness ? <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" aria-label="Loading readiness" />
-                        : (
-                          <Link to={`/admin/tenants/${tenant.tenant_id}/setup?step=review`} title={`Readiness of ${tenant.name}`}>
-                            <ReadinessBadge summary={readiness[tenant.tenant_id]} />
-                          </Link>
-                        )}
+                        : <ReadinessBadge summary={readiness[tenant.tenant_id]} />}
                       {tenant.onboarding && !tenant.onboarding.finished && (
-                        <Button asChild size="sm" variant="link" className="h-auto p-0 mt-1 block text-xs">
-                          <Link to={`/admin/tenants/${tenant.tenant_id}/setup`}>Continue setup</Link>
-                        </Button>
+                        <Link to={`/admin/tenants/${tenant.tenant_id}/setup`} onClick={(e) => e.stopPropagation()}
+                          className="block mt-1 text-xs font-medium text-primary hover:underline">Continue setup</Link>
                       )}
                     </TableCell>
+                    <TableCell className="text-sm" data-testid={`tenant-plan-${tenant.tenant_id}`}><PlanCell plan={tenant.plan} /></TableCell>
+                    <TableCell data-testid={`tenant-crm-${tenant.tenant_id}`}>{crm ? <CrmBadge row={crm[tenant.tenant_id]} /> : <span className="text-muted-foreground">…</span>}</TableCell>
                     <TableCell className="whitespace-nowrap text-sm">{tenant.active_user_count} active / {tenant.user_count}</TableCell>
                     <TableCell className="text-sm">{tenant.admin_count}</TableCell>
-                    <TableCell className="text-sm">{tenant.active_assistant_count}</TableCell>
-                    <TableCell className="text-sm">{tenant.call_count}</TableCell>
-                    <TableCell className="text-sm" data-testid={`tenant-plan-${tenant.tenant_id}`}><PlanCell plan={tenant.plan} /></TableCell>
-                    <TableCell className="text-sm">{new Date(tenant.created_at).toLocaleDateString()}</TableCell>
-                    <TableCell className="text-right">
-                      {/* Suspend/Activate stays in view; the rest sit in one menu so the row keeps a single line. */}
-                      <div className="flex items-center justify-end gap-1.5">
-                        <Button variant="outline" size="sm" disabled={busyId === tenant.tenant_id} onClick={() => setConfirming(tenant)}>
-                          {tenant.status === 'active' ? 'Suspend' : 'Activate'}
-                        </Button>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label={`Actions for ${tenant.name}`}>
-                              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem asChild><Link to={`/admin/tenant-users?tenant_id=${tenant.tenant_id}`}>Admins</Link></DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setSettingsOf(tenant)}>Settings</DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setBounding(tenant)}>Calling hours</DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setZoning(tenant)}>Time zone</DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setNumbersFor(tenant)}>Phone numbers</DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setInvitesFor(tenant)}>Invites</DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            {tenant.offboarding_started_at
-                              ? <DropdownMenuItem disabled={busyId === tenant.tenant_id} onSelect={() => setCancelling(tenant)}>Cancel offboarding</DropdownMenuItem>
-                              : <DropdownMenuItem disabled={busyId === tenant.tenant_id} onSelect={() => setOffboarding(tenant)} className="text-destructive focus:text-destructive">Offboard</DropdownMenuItem>}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </TableCell>
+                    <TableCell className="text-sm tabular-nums">{tenant.call_count}</TableCell>
+                    <TableCell className="text-right"><ChevronRight className="w-4 h-4 text-muted-foreground inline" aria-hidden="true" /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
         )}
-        <div className="mt-3 flex items-center justify-between text-sm text-muted-foreground"><span>{total} tenants</span><div className="flex items-center gap-2"><Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Previous</Button><span>Page {page} of {Math.max(1, Math.ceil(total / 25))}</span><Button size="sm" variant="outline" disabled={page >= Math.max(1, Math.ceil(total / 25))} onClick={() => setPage((value) => value + 1)}>Next</Button></div></div>
-      </Card>
-
-      <NewTenantDialog open={creating} onOpenChange={setCreating} onCreated={load} />
-      <PhoneNumbersDialog tenant={numbersFor} onClose={() => setNumbersFor(null)} />
-      <Dialog open={Boolean(invitesFor)} onOpenChange={(open) => !open && setInvitesFor(null)}>
-        <DialogContent className="sm:max-w-[640px]" data-testid="tenant-invites-dialog">
-          <DialogHeader>
-            <DialogTitle>Invites of {invitesFor?.name}</DialogTitle>
-            <DialogDescription>Invite the organisation's Tenant Admin with a link to share by hand (no email is sent).</DialogDescription>
-          </DialogHeader>
-          <div className="flex justify-end">
-            <Button size="sm" onClick={() => setInvitingAdmin(true)}>Invite Tenant Admin</Button>
+        <div className="mt-3 flex items-center justify-between text-sm text-muted-foreground">
+          <span>{total} tenants</span>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Previous</Button>
+            <span>Page {page} of {pages}</span>
+            <Button size="sm" variant="outline" disabled={page >= pages} onClick={() => setPage((value) => value + 1)}>Next</Button>
           </div>
-          {invitesFor && <InvitationsList tenantId={invitesFor.tenant_id} refreshKey={inviteKey} />}
-        </DialogContent>
-      </Dialog>
-      {invitesFor && (
-        <InviteDialog open={invitingAdmin} onOpenChange={setInvitingAdmin} roles={['tenant_admin']}
-          tenantId={invitesFor.tenant_id} title={`Invite the Tenant Admin of ${invitesFor.name}`}
-          onInvited={() => setInviteKey((k) => k + 1)} />
-      )}
-      <CallingBoundDialog tenant={bounding} onOpenChange={(open) => !open && setBounding(null)} />
-      <TenantTimezoneDialog tenant={zoning} onOpenChange={(open) => !open && setZoning(null)} onSaved={load} />
-      <TenantSettingsDialog tenant={settingsOf} onOpenChange={(open) => { if (!open) { setSettingsOf(null); load(); } }} />
-      <ReasonDialog
-        open={Boolean(confirming)}
-        onOpenChange={(open) => !open && setConfirming(null)}
-        title={confirming ? (confirming.status === 'active' ? `Suspend ${confirming.name}?` : `Activate ${confirming.name}?`) : ''}
-        description={confirming && (confirming.status === 'active'
-          ? 'All of its users are signed out at once and cannot log in until it is activated again. No data is deleted.'
-          : 'Its users will be able to log in again.')}
-        confirmLabel={confirming?.status === 'active' ? 'Suspend' : 'Activate'}
-        danger={confirming?.status === 'active'}
-        reasonPlaceholder="Why? It is kept in the platform audit trail."
-        onConfirm={(reason) => toggle(confirming, reason)}
-      />
-      <ReasonDialog
-        open={Boolean(offboarding)}
-        onOpenChange={(open) => !open && setOffboarding(null)}
-        title={offboarding ? `Initiate offboarding for ${offboarding.name}?` : ''}
-        description="This records an offboarding request and timestamp, and agents can no longer be assigned to the tenant. It does not suspend the tenant or delete data."
-        confirmLabel="Initiate offboarding"
-        danger
-        reasonPlaceholder="Why is this tenant being offboarded?"
-        onConfirm={(reason) => changeOffboarding(offboarding, reason)}
-      />
-      <ReasonDialog
-        open={Boolean(cancelling)}
-        onOpenChange={(open) => !open && setCancelling(null)}
-        title={cancelling ? `Cancel offboarding for ${cancelling.name}?` : ''}
-        description="Clears the offboarding marker; agents can be assigned to the tenant again."
-        confirmLabel="Cancel offboarding"
-        reasonPlaceholder="Why is offboarding being cancelled?"
-        onConfirm={(reason) => changeOffboarding(cancelling, reason, true)}
-      />
+        </div>
+      </Card>
     </div>
   );
 }

@@ -131,7 +131,7 @@ export function TenantSettingsPanel({ tenant, hideAdmins = false, onLoaded }) {
             {!hideAdmins && <section className="space-y-2">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold">Tenant admins</h3>
-                <Link className="text-xs underline" to={`/admin/tenant-users?tenant_id=${tenantId}`}>Manage</Link>
+                <Link className="text-xs underline" to={`/admin/tenants/${tenantId}?tab=people`}>Manage</Link>
               </div>
               {data.tenant_admins.length === 0 ? <p className="text-sm text-muted-foreground">None yet.</p> : (
                 <ul className="space-y-1">

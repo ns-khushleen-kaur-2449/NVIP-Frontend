@@ -7,7 +7,7 @@ import { USERS, renderWithAuth } from '@/test/renderWithAuth';
 import AuthGate from './AuthGate';
 import StepUpDialog from './StepUpDialog';
 import MfaSetupPage from '@/pages/auth/MfaSetup';
-import SecurityPage from '@/pages/admin/Security';
+import SecurityPage from '@/pages/admin/SuperAdmins';
 
 // lib/api re-exports its domain modules (read-only bindings); serve the real module as a plain object so the tests
 // below can jest.spyOn its functions.
@@ -140,7 +140,7 @@ describe('two-factor setup', () => {
   });
 });
 
-describe('the Security page', () => {
+describe('the Super Admins page (your account and the team)', () => {
   const SESSIONS = [
     { id: 's1', current: true, user_agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Chrome/120 Safari/537', ip_address: '10.0.0.1',
       created_at: '2026-11-04T10:00:00Z', last_seen_at: '2026-11-04T10:05:00Z', expires_at: '2026-11-04T10:30:00Z' },
@@ -164,7 +164,9 @@ describe('the Security page', () => {
     expect(screen.getByText('This session')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
     await waitFor(() => expect(revoke).toHaveBeenCalledWith('s2'));
-    expect(screen.queryByText('sam@x.co')).not.toBeInTheDocument();  // yourself is not under "Other Super Admins"
+    // You are in the team table, but your own sessions and 2FA are managed under "Your account".
+    const self = await screen.findByTestId(`super-admin-row-${USERS.super_admin.id}`);
+    expect(within(self).queryByRole('button', { name: 'Sessions' })).toBeNull();
   });
 
   it('regenerates recovery codes and shows them', async () => {

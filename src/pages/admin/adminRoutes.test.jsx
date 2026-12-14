@@ -9,7 +9,7 @@ jest.mock('@/components/admin/ToolsManager', () => () => <div>tools-manager</div
 jest.mock('@/components/shared/ThemeToggle', () => () => null);
 jest.mock('@/pages/admin/Tenants', () => () => <div>tenants-page</div>);
 jest.mock('@/pages/admin/TenantAdmins', () => () => <div>tenant-admins-page</div>);
-jest.mock('@/pages/admin/PlatformUsers', () => () => <div>platform-users-page</div>);
+jest.mock('@/pages/admin/SuperAdmins', () => () => <div>super-admins-page</div>);
 
 const api = require('@/lib/api');
 
@@ -86,12 +86,59 @@ describe('SuperAdminBoundary', () => {
 });
 
 describe('AdminLayout', () => {
-  test('the sidebar has Overview, Tenants, Users, Audit Logs, Agent catalog and Tools, and Tools shows the tools manager', () => {
+  test('the sidebar lists the pages in four groups, and Tools shows the tools manager', () => {
     renderAdmin('/admin/tools', USERS.super_admin);
     const nav = screen.getByRole('navigation', { name: 'Platform admin' });
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Overview', 'Tenants', 'Platform users', 'Tenant admins', 'CRM integrations', 'Operations', 'Usage', 'Controls', 'Audit Logs', 'Agent catalog', 'Tools', 'Security']);
+    const groups = within(nav).getAllByRole('group');
+    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual(['Monitor', 'Customers', 'Product', 'Safety']);
+    expect(groups.map((group) => within(group).getAllByRole('link').map((link) => link.textContent))).toEqual([
+      ['Overview', 'Operations', 'Usage'],
+      ['Tenants'],
+      ['Agent catalog', 'Tools'],
+      ['Controls', 'Super Admins', 'Audit log'],
+    ]);
     expect(screen.getByText('tools-manager')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /back to app/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('global-pause-banner')).not.toBeInTheDocument();
+  });
+
+  test('while all calling is paused every page shows the banner, and Controls counts the paused items', async () => {
+    api.getAdminControls.mockResolvedValue({ data: {
+      global_pause: { paused: true, paused_at: '2026-12-11T09:00:00Z', reason: 'Carrier outage' },
+      paused_tenants: [{ tenant_id: 't1', name: 'Acme', paused_at: '2026-12-11T08:00:00Z', reason: 'Billing' }],
+      disabled_agents: [],
+    } });
+    renderAdmin('/admin/tools', USERS.super_admin);
+    const banner = await screen.findByTestId('global-pause-banner');
+    expect(banner).toHaveTextContent('All outbound calling is paused.');
+    expect(banner).toHaveTextContent('Reason: Carrier outage');
+    expect(within(banner).getByRole('link', { name: 'Open Controls' })).toHaveAttribute('href', '/admin/controls');
+    expect(screen.getByTestId('nav-badge-controls')).toHaveTextContent('2');
+    expect(screen.getByRole('link', { name: 'Controls, 2 paused' })).toBeInTheDocument();
+  });
+
+  test('Ctrl K opens Jump to: it finds tenants and admins and opens a tenant page', async () => {
+    api.listAdminTenants.mockResolvedValue({ data: { tenants: [{ tenant_id: 't-9', name: 'Acme Realty', status: 'active', user_count: 4 }], total: 1 } });
+    api.listTenantAdmins.mockResolvedValue({ data: { users: [{ id: 3, name: 'Priya', email: 'p@acme.example', tenant_id: 't-9', tenant_name: 'Acme Realty' }], total: 1 } });
+    renderAdmin('/admin/tools', USERS.super_admin);
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const dialog = await screen.findByTestId('jump-to');
+    // Pages are offered straight away, from the sidebar's own list.
+    expect(within(dialog).getByRole('option', { name: /Super Admins/ })).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'acm' } });
+    const tenant = await within(dialog).findByRole('option', { name: /Acme Realty.*4 users/ });
+    expect(within(dialog).getByRole('option', { name: /Priya/ })).toBeInTheDocument();
+    expect(api.listAdminTenants).toHaveBeenCalledWith(expect.objectContaining({ q: 'acm' }));
+    fireEvent.click(tenant);
+    await waitFor(() => expect(screen.queryByTestId('jump-to')).not.toBeInTheDocument());
+  });
+
+  test('nothing is paused: no banner and no count', async () => {
+    api.getAdminControls.mockResolvedValue({ data: { global_pause: { paused: false }, paused_tenants: [], disabled_agents: [] } });
+    renderAdmin('/admin/tools', USERS.super_admin);
+    await waitFor(() => expect(api.getAdminControls).toHaveBeenCalled());
+    expect(screen.queryByTestId('global-pause-banner')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('nav-badge-controls')).not.toBeInTheDocument();
   });
 });
 
@@ -125,7 +172,8 @@ describe('Overview page', () => {
 });
 
 describe('Tenants and Users in the platform area', () => {
-  test.each([['/admin/tenants', 'tenants-page'], ['/admin/users', 'platform-users-page'], ['/admin/tenant-users', 'tenant-admins-page']])('%s opens for a Super Admin', (path, page) => {
+  test.each([['/admin/tenants', 'tenants-page'], ['/admin/super-admins', 'super-admins-page'], ['/admin/users', 'super-admins-page'],
+    ['/admin/security', 'super-admins-page'], ['/admin/tenants/admins', 'tenant-admins-page'], ['/admin/tenant-users', 'tenant-admins-page']])('%s opens for a Super Admin', (path, page) => {
     renderAdmin(path, USERS.super_admin);
     expect(screen.getByText(page)).toBeInTheDocument();
   });
@@ -134,7 +182,7 @@ describe('Tenants and Users in the platform area', () => {
     ['/admin/tenants', '/admin/users', '/admin/tenant-users', '/admin/audit-logs'].forEach((path) => {
       const { unmount } = renderAdmin(path, USERS[role]);
       expect(screen.getByText('forbidden-page')).toBeInTheDocument();
-      expect(screen.queryByText(/tenants-page|tenant-admins-page|platform-users-page/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/tenants-page|tenant-admins-page|super-admins-page/)).not.toBeInTheDocument();
       unmount();
     });
   });

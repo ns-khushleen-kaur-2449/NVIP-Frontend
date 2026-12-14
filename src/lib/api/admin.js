@@ -8,6 +8,14 @@ export const deactivateUser = (id) => api.post(`/api/users/${id}/deactivate`);
 export const reactivateUser = (id) => api.post(`/api/users/${id}/reactivate`);
 export const listTenants = () => api.get('/api/admin/tenants/all');
 export const listAdminTenants = (params) => api.get('/api/admin/tenants', { params });
+/**
+ * One tenant's row from the tenant list (the list's search matches the tenant id), for the tenant page.
+ * Resolves to null when no tenant has this id.
+ */
+export const getAdminTenant = async (tenantId) => {
+  const response = await api.get('/api/admin/tenants', { params: { q: tenantId, page: 1, page_size: 5 } });
+  return (response.data?.tenants || []).find((tenant) => tenant.tenant_id === tenantId) || null;
+};
 export const createTenantWithAdmin = (data) => api.post('/api/admin/tenants/with-admin', data);
 // The setup wizard: create the tenant (its progress recorded), read and save where the wizard is.
 export const createTenant = (data) => api.post('/api/admin/tenants', data);
@@ -50,7 +58,6 @@ export const getRoleDashboard = () => api.get('/api/v1/dashboard');
 
 // ── Dashboard & Admin ──
 export const getDashboardStats = () => api.get('/api/dashboard/stats');
-export const getSystemHealth = () => api.get('/api/admin/system-health');
 
 // ── Platform control area (/api/admin, Super Admin only) ──
 export const getAdminOverview = (params) => api.get('/api/admin/overview', { params });

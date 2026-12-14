@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import ReasonDialog from '@/components/ops/ReasonDialog';
 import { errorText } from '@/components/admin/userBits';
+import { announceControlsChanged } from '@/lib/platformControls';
 import {
   getAdminControls, listTenants, pauseAllDialing, pauseTenantDialing, resumeAllDialing, resumeTenantDialing,
 } from '@/lib/api';
@@ -37,6 +38,7 @@ export default function ControlsPage() {
     try {
       const response = await action.run(reason);
       setState(response.data);
+      announceControlsChanged(response.data);
       toast.success(action.done);
       setAction(null);
       return true;
