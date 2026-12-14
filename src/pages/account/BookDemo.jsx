@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { CalendarPlus, PhoneCall } from 'lucide-react';
 import {
   cancelDemoBooking, cancelDemoRequest, createDemoRequest, getDemoBookingTranscript, getDemoBookings,
@@ -7,6 +8,7 @@ import {
 import DemoTranscript from '@/components/demos/DemoTranscript';
 import { useAuth } from '@/lib/AuthContext';
 import { clearIntent } from '@/lib/afterSignIn';
+import { timeZoneLabel } from '@/lib/signup';
 import { errorMessage } from '@/hooks/useApiAction';
 import ConfirmDialog from '@/components/ops/ConfirmDialog';
 import OpsButton from '@/components/ops/OpsButton';
@@ -68,7 +70,10 @@ function RequestForm({ user, onCreated, onInProgress }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const key = useRef(newIdempotencyKey());
+  // Sent with the request as before: the backend uses the workspace's zone and keeps this only as a backup.
   const timezone = browserTimezone();
+  // Shown: the zone the demo calls really use (the workspace's, chosen at sign-up), else the browser's.
+  const shownTimezone = timeZoneLabel(user?.tenant?.default_timezone || timezone);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -122,7 +127,13 @@ function RequestForm({ user, onCreated, onInProgress }) {
       <dl className="grid gap-2 text-sm sm:grid-cols-3">
         <div><dt className="text-muted-foreground">Name</dt><dd className="font-medium">{user?.name || '—'}</dd></div>
         <div><dt className="text-muted-foreground">Email</dt><dd className="font-medium break-all">{user?.email || '—'}</dd></div>
-        <div><dt className="text-muted-foreground">Your timezone</dt><dd className="font-medium">{timezone || 'Your workspace default'}</dd></div>
+        <div>
+          <dt className="text-muted-foreground">Your timezone</dt>
+          <dd className="font-medium" data-testid="demo-timezone">{shownTimezone || 'Your workspace default'}</dd>
+          <dd className="text-xs text-muted-foreground">
+            Change it in <Link to="/settings" className="underline underline-offset-2">Settings</Link>
+          </dd>
+        </div>
       </dl>
       <div className="space-y-1">
         <label htmlFor="demo-phone" className="text-sm font-medium">Phone number to call</label>
