@@ -63,6 +63,49 @@ describe('Book a Demo page', () => {
     expect(within(form()).getByRole('button', { name: /Request a call/ })).toBeDisabled(); // consent first
   });
 
+  describe('Your timezone', () => {
+    const renderAs = (tenant) => renderWithAuth(<BookDemo />,
+      { user: { ...USERS.tenant_admin, tenant }, path: '/book-demo' });
+    const shown = async () => {
+      await screen.findByText('No demo requests yet.');
+      return within(form()).getByTestId('demo-timezone');
+    };
+    // The browser reports India under its old name, whatever machine runs the tests.
+    const browserIn = (zone) => {
+      const original = Intl.DateTimeFormat.prototype.resolvedOptions;
+      return jest.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+        .mockImplementation(function resolved() { return { ...original.call(this), timeZone: zone }; });
+    };
+    afterEach(() => jest.restoreAllMocks());
+
+    it("shows the workspace's zone chosen at sign-up, not the browser's, and still sends the browser's", async () => {
+      browserIn('Asia/Calcutta');
+      renderAs({ default_timezone: 'Europe/London' });
+      expect(await shown()).toHaveTextContent('UK Time (Europe/London)');
+      expect(within(form()).queryByText(/Calcutta|Kolkata/)).not.toBeInTheDocument();
+      expect(within(form()).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+      api.createDemoRequest.mockResolvedValue({ data: request() });
+      fill('+44 20 7946 0018');
+      fireEvent.click(within(form()).getByRole('button', { name: /Request a call/ }));
+      await waitFor(() => expect(api.createDemoRequest).toHaveBeenCalledTimes(1));
+      expect(api.createDemoRequest.mock.calls[0][0].timezone).toBe('Asia/Calcutta'); // the backend's backup only
+    });
+
+    it('shows a zone outside the common list by its ID, and an old name by its current one', async () => {
+      renderAs({ default_timezone: 'Asia/Calcutta' });
+      expect(await shown()).toHaveTextContent('India Standard Time (Asia/Kolkata)');
+      cleanup();
+      renderAs({ default_timezone: 'Europe/Paris' });
+      expect(await shown()).toHaveTextContent(/^Europe\/Paris$/);
+    });
+
+    it("falls back to the browser's zone, by its current name, when the workspace has none", async () => {
+      browserIn('Asia/Calcutta');
+      renderAs({ default_timezone: '' });
+      expect(await shown()).toHaveTextContent('India Standard Time (Asia/Kolkata)');
+    });
+  });
+
   it('refuses a number without a country code without calling the backend', async () => {
     renderPage();
     await screen.findByText('No demo requests yet.');

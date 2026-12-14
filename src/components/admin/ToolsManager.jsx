@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { AlertTriangle, Building2, CalendarPlus, Download, Eye, Loader2, Pencil, Plus, RefreshCw, Trash2, Wrench, X } from 'lucide-react';
+import { AlertTriangle, Building2, Download, Eye, Loader2, Pencil, Plus, RefreshCw, Trash2, Wrench, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,7 +11,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
-  createTool, deleteTool, fetchVapiTool, getToolTenants, importVapiTool, listTools, listToolTypes, previewTool, registerAppointmentTools, setManyToolsTenants, setToolTenants,
+  createTool, deleteTool, fetchVapiTool, getToolTenants, importVapiTool, listTools, listToolTypes, previewTool, setManyToolsTenants,
   syncTool, updateTool,
 } from '@/lib/api';
 
@@ -349,94 +349,6 @@ function ToolEditorDialog({ open, onOpenChange, types, tool, onSaved }) {
   );
 }
 
-/** Super Admin: which tenants may use one tool.  Unticking a tenant removes the tool from its agents. */
-function TenantAccessDialog({ tool, onOpenChange, onSaved }) {
-  const [tenants, setTenants] = useState(null);
-  const [selected, setSelected] = useState(new Set());
-  const [reason, setReason] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    if (!tool) return;
-    setTenants(null);
-    setReason('');
-    getToolTenants(tool.id)
-      .then((res) => {
-        setTenants(res.data.tenants);
-        setSelected(new Set(res.data.tenants.filter((t) => t.granted).map((t) => t.tenant_id)));
-      })
-      .catch((e) => toast.error(errorList(e, 'Failed to load tenants')[0]));
-  }, [tool]);
-
-  const toggle = (id, on) => setSelected((s) => {
-    const next = new Set(s);
-    if (on) next.add(id); else next.delete(id);
-    return next;
-  });
-
-  const save = async () => {
-    if (reason.trim().length < 3) {
-      toast.error('Enter a reason for changing tenant tool access');
-      return;
-    }
-    const losing = (tenants || []).filter((t) => t.granted && !selected.has(t.tenant_id) && t.assistant_count > 0);
-    if (losing.length && !window.confirm(
-      `${losing.map((t) => t.name).join(', ')} will lose this tool on ${losing.reduce((n, t) => n + t.assistant_count, 0)} agent(s). Continue?`,
-    )) return;
-    setSaving(true);
-    try {
-      const res = await setToolTenants(tool.id, [...selected], reason.trim());
-      if (res.data.detach_errors?.length) {
-        toast.warning(`Access saved, but Vapi did not update ${res.data.detach_errors.length} agent(s). Run tool sync for those tenants.`);
-      } else {
-        toast.success('Tenant access saved');
-      }
-      onSaved();
-      onOpenChange(false);
-    } catch (e) {
-      toast.error(errorList(e, 'Failed to save tenant access')[0]);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Dialog open={Boolean(tool)} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[520px]">
-        <DialogHeader>
-          <DialogTitle>Tenant access · {tool?.name}</DialogTitle>
-          <DialogDescription>Tenants ticked here can attach this tool to their agents.</DialogDescription>
-        </DialogHeader>
-        {!tenants ? (
-          <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>
-        ) : tenants.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-4 text-center">No tenants yet.</p>
-        ) : (
-          <div className="max-h-80 overflow-y-auto divide-y divide-border rounded-lg border border-border">
-            {tenants.map((t) => (
-              <label key={t.tenant_id} className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-muted/50">
-                <Checkbox checked={selected.has(t.tenant_id)} onCheckedChange={(v) => toggle(t.tenant_id, Boolean(v))} />
-                <span className="flex-1 text-sm">{t.name}</span>
-                {t.assistant_count > 0 && (
-                  <span className="text-[11px] text-muted-foreground">used by {t.assistant_count} agent{t.assistant_count === 1 ? '' : 's'}</span>
-                )}
-              </label>
-            ))}
-          </div>
-        )}
-        <label className="mt-3 block text-xs font-medium text-muted-foreground">Reason for changing access
-          <Textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={2000} rows={2} className="mt-1" />
-        </label>
-        <DialogFooter>
-          <Button onClick={save} disabled={saving || !tenants || reason.trim().length < 3} className="bg-primary text-primary-foreground">
-            {saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />} Save access
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 /** Super Admin: tenant access for several tools at once.  Give adds the tenants to every selected tool (each tool's
  * other tenants are kept); Remove takes them off.  One check first: a refusal changes nothing. */
 export function BulkAccessDialog({ tools, onOpenChange, onSaved }) {
@@ -718,7 +630,6 @@ export default function ToolsManager() {
   const [loading, setLoading] = useState(true);
   const [editor, setEditor] = useState({ open: false, tool: null });
   const [busyId, setBusyId] = useState(null);
-  const [accessTool, setAccessTool] = useState(null);
   // Tools ticked for tenant access at once (ids), and the tools the bulk dialog is open for.
   const [picked, setPicked] = useState(new Set());
   const [bulkTools, setBulkTools] = useState(null);
@@ -727,7 +638,6 @@ export default function ToolsManager() {
     if (on) next.add(id); else next.delete(id);
     return next;
   });
-  const [registering, setRegistering] = useState(false);
   const [importing, setImporting] = useState(false);
 
   const load = useCallback(async () => {
@@ -771,27 +681,6 @@ export default function ToolsManager() {
     await load();
   };
 
-  // Creates any of the six appointment tools that are missing and re-syncs the rest.
-  const registerAppointments = async () => {
-    setRegistering(true);
-    try {
-      const res = await registerAppointmentTools();
-      const results = res.data.tools || [];
-      const problems = results.filter((t) => t.outcome === 'failed' || t.outcome === 'conflict');
-      const created = results.filter((t) => t.outcome === 'created').length;
-      if (problems.length) {
-        toast.warning(`${problems.length} tool(s) need attention: ${problems.map((t) => `${t.name}: ${t.error}`).join('; ')}`);
-      } else {
-        toast.success(created ? `Appointment tools ready (${created} created)` : 'Appointment tools are up to date in Vapi');
-      }
-      await load();
-    } catch (e) {
-      toast.error(errorList(e, 'Failed to register appointment tools')[0]);
-    } finally {
-      setRegistering(false);
-    }
-  };
-
   const remove = async (tool) => {
     if (!window.confirm(`Delete "${tool.name}"? It is also deleted in Vapi.`)) return;
     setBusyId(tool.id);
@@ -820,17 +709,9 @@ export default function ToolsManager() {
             <RefreshCw className={`w-4 h-4 mr-1 ${syncing ? 'animate-spin' : ''}`} />
             {syncing ? `Syncing ${syncing.done}/${syncing.total}…` : picked.size ? `Sync again (${picked.size})` : 'Sync again'}
           </Button>
-          <Button size="sm" variant="outline" onClick={registerAppointments} disabled={registering}
-            title="Create or re-sync check_availability, book_appointment, find_my_appointment, reschedule_appointment, cancel_appointment and request_callback">
-            {registering ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <CalendarPlus className="w-4 h-4 mr-1" />}
-            Register appointment tools
-          </Button>
           <Button size="sm" variant="outline" onClick={() => setImporting(true)} disabled={!types.length}
             title="Fetch a tool that already exists in Vapi by its id and save it as a platform tool">
             <Download className="w-4 h-4 mr-1" /> Import from Vapi
-          </Button>
-          <Button size="sm" onClick={() => setEditor({ open: true, tool: null })} disabled={!types.length} className="bg-primary text-primary-foreground">
-            <Plus className="w-4 h-4 mr-1" /> New tool
           </Button>
         </div>
       </div>
@@ -869,8 +750,6 @@ export default function ToolsManager() {
                 )}
               </div>
               <div className="flex items-center gap-1 shrink-0">
-                <Button variant="ghost" size="icon" className="h-8 w-8" title="Tenant access" disabled={busyId === tool.id}
-                  onClick={() => setAccessTool(tool)}><Building2 className="w-4 h-4" /></Button>
                 <Button variant="ghost" size="icon" className="h-8 w-8" title="Edit" disabled={busyId === tool.id}
                   onClick={() => setEditor({ open: true, tool })}><Pencil className="w-4 h-4" /></Button>
                 <Button variant="ghost" size="icon" className="h-8 w-8 text-red-600" title="Delete" disabled={busyId === tool.id}
@@ -886,8 +765,6 @@ export default function ToolsManager() {
 
       <BulkAccessDialog tools={bulkTools} onOpenChange={(open) => !open && setBulkTools(null)}
         onSaved={() => { setPicked(new Set()); load(); }} />
-
-      <TenantAccessDialog tool={accessTool} onOpenChange={(open) => !open && setAccessTool(null)} onSaved={load} />
 
       <ToolEditorDialog
         open={editor.open}

@@ -1,12 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, LogOut, OctagonPause, Search, ShieldCheck } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LogOut, OctagonPause, ShieldCheck } from 'lucide-react';
 import BrandLockup, { NetsmartzMark } from '@/components/shared/BrandLockup';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/AuthContext';
 import { PLATFORM_NAV, PLATFORM_NAV_GROUPS, visibleNavItems } from '@/lib/adminNav';
 import { pausedCount, usePlatformControls } from '@/lib/platformControls';
-import JumpTo from '@/components/admin/JumpTo';
 import ThemeToggle from '@/components/shared/ThemeToggle';
 
 const itemClass = ({ isActive }, collapsed = false) => cn(
@@ -33,18 +32,6 @@ export default function AdminLayout() {
   const controls = usePlatformControls(pathname);
   const badges = { controls: pausedCount(controls) };
   const globalPause = controls?.global_pause;
-  // Ctrl K / ⌘K opens "Jump to" from any admin page.
-  const [jumping, setJumping] = useState(false);
-  useEffect(() => {
-    const onKey = (event) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setJumping(true);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
   const groups = PLATFORM_NAV_GROUPS
     .map((name) => ({ name, items: items.filter((item) => item.group === name) }))
     .filter((group) => group.items.length > 0);
@@ -68,17 +55,6 @@ export default function AdminLayout() {
           <ShieldCheck className="h-3.5 w-3.5 text-[var(--pine)]" aria-hidden="true" />
           Platform admin · Super Admin
         </p>
-
-        <div className={cn('px-3 pt-3', collapsed && 'md:px-2')}>
-          <button type="button" onClick={() => setJumping(true)} aria-label="Jump to a tenant, person or page (Ctrl K)"
-            title={collapsed ? 'Jump to (Ctrl K)' : undefined}
-            className={cn('flex w-full items-center gap-2 rounded-xl border border-[var(--line)] bg-background px-3 py-2 text-sm text-[var(--mist)] transition-colors hover:border-[var(--pine)] hover:text-[var(--ink)]',
-              collapsed && 'md:justify-center md:px-0')}>
-            <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className={cn('flex-1 text-left', collapsed && 'md:hidden')}>Jump to…</span>
-            <kbd className={cn('rounded border border-[var(--line)] px-1.5 text-[0.65rem] font-medium', collapsed && 'md:hidden')}>Ctrl K</kbd>
-          </button>
-        </div>
 
         <nav aria-label="Platform admin" className="flex md:flex-col gap-1 px-3 pb-3 md:py-3 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto md:flex-1">
           {groups.map((group, index) => (
@@ -134,8 +110,6 @@ export default function AdminLayout() {
           {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
         </button>
       </aside>
-
-      <JumpTo open={jumping} onOpenChange={setJumping} pages={items} />
 
       <main className="flex-1 min-w-0">
         <div className="md:hidden flex items-center justify-end gap-2 px-4 pt-3">

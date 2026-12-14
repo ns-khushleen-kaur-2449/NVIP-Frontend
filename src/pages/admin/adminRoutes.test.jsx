@@ -117,22 +117,6 @@ describe('AdminLayout', () => {
     expect(screen.getByRole('link', { name: 'Controls, 2 paused' })).toBeInTheDocument();
   });
 
-  test('Ctrl K opens Jump to: it finds tenants and admins and opens a tenant page', async () => {
-    api.listAdminTenants.mockResolvedValue({ data: { tenants: [{ tenant_id: 't-9', name: 'Acme Realty', status: 'active', user_count: 4 }], total: 1 } });
-    api.listTenantAdmins.mockResolvedValue({ data: { users: [{ id: 3, name: 'Priya', email: 'p@acme.example', tenant_id: 't-9', tenant_name: 'Acme Realty' }], total: 1 } });
-    renderAdmin('/admin/tools', USERS.super_admin);
-    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
-    const dialog = await screen.findByTestId('jump-to');
-    // Pages are offered straight away, from the sidebar's own list.
-    expect(within(dialog).getByRole('option', { name: /Super Admins/ })).toBeInTheDocument();
-    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'acm' } });
-    const tenant = await within(dialog).findByRole('option', { name: /Acme Realty.*4 users/ });
-    expect(within(dialog).getByRole('option', { name: /Priya/ })).toBeInTheDocument();
-    expect(api.listAdminTenants).toHaveBeenCalledWith(expect.objectContaining({ q: 'acm' }));
-    fireEvent.click(tenant);
-    await waitFor(() => expect(screen.queryByTestId('jump-to')).not.toBeInTheDocument());
-  });
-
   test('nothing is paused: no banner and no count', async () => {
     api.getAdminControls.mockResolvedValue({ data: { global_pause: { paused: false }, paused_tenants: [], disabled_agents: [] } });
     renderAdmin('/admin/tools', USERS.super_admin);

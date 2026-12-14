@@ -1,6 +1,6 @@
 import {
   completionOutcome, completionPayload, detailsComplete, detailsErrors, detailsFromMetadata, passwordMeetsPolicy,
-  signInErrorMessage, signupMetadata, timeZoneGroups,
+  signInErrorMessage, signupMetadata, timeZoneGroups, timeZoneLabel,
 } from './signup';
 
 const apiError = (status, detail) => ({ response: { status, data: { detail } } });
@@ -48,6 +48,17 @@ it('offers the common time zones first, each once', () => {
   expect(ids).not.toContain('Asia/Calcutta');
   // The one already chosen is always selectable.
   expect(timeZoneGroups(new Date(), 'Asia/Calcutta').flatMap((g) => g.options).map((o) => o.id)).toContain('Asia/Kolkata');
+});
+
+it.each([
+  ['Europe/London', 'UK Time (Europe/London)'],
+  ['Asia/Calcutta', 'India Standard Time (Asia/Kolkata)'],
+  ['Asia/Saigon', 'Asia/Ho_Chi_Minh'],
+  ['Europe/Paris', 'Europe/Paris'],
+  ['', ''],
+  [null, ''],
+])('labels the time zone %p as %p', (zone, label) => {
+  expect(timeZoneLabel(zone)).toBe(label);
 });
 
 describe('completionOutcome', () => {

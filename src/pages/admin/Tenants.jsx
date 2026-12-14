@@ -256,7 +256,7 @@ export function TenantsViewSwitch({ current }) {
       {views.map((view) => (
         <Link key={view.key} to={view.to} aria-current={view.key === current ? 'page' : undefined}
           className={cn('rounded-lg px-3.5 py-1.5 text-sm transition-colors',
-            view.key === current ? 'bg-[var(--ink)] text-white font-semibold' : 'text-muted-foreground hover:text-foreground')}>
+            view.key === current ? 'bg-primary text-primary-foreground font-semibold' : 'text-muted-foreground hover:text-foreground')}>
           {view.label}
         </Link>
       ))}
