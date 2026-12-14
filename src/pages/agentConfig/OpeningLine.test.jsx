@@ -310,6 +310,20 @@ describe('text direction and warnings', () => {
     expect(await screen.findByTestId('opening-line-example')).toHaveAttribute('dir', 'rtl');
   });
 
+  test('a history variable is flagged as not allowed, not as unknown, and is never offered as a chip', async () => {
+    api.getOpeningLineGuide.mockImplementation((type, code) => Promise.resolve({ data: {
+      ...guide(code), blocked_variables: ['current_intent', 'current_customer_status', 'prospect_context'] } }));
+    render(<Harness line="Hi {{lead_first_name}}, {{prospect_context}} and {{current_intent}}." />);
+    await screen.findByText('en tip one');
+    expect(screen.getByTestId('opening-line-blocked')).toHaveTextContent(
+      'Remove {{prospect_context}}, {{current_intent}}: what earlier calls found out is background for the agent');
+    expect(screen.queryByTestId('opening-line-unknown')).not.toBeInTheDocument();
+    const chips = within(screen.getByTestId('opening-line-variables')).getAllByRole('button').map((b) => b.textContent);
+    expect(chips).toEqual(RECOMMENDED.map((v) => `{{${v}}}`));
+    fireEvent.change(box(), { target: { value: 'Hi {{lead_first_name}}.' } });
+    expect(screen.queryByTestId('opening-line-blocked')).not.toBeInTheDocument();
+  });
+
   test('an unknown variable typed in the box is flagged (save is not blocked)', async () => {
     render(<Harness />);
     await screen.findByText('en tip one'); // the allowed list has arrived
