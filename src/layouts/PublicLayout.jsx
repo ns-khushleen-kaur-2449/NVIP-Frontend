@@ -10,8 +10,9 @@ import { AuthContext } from '@/lib/AuthContext';
 import { ForceThemeContext, ThemeContext } from '@/context/ThemeContext';
 import { homePath } from '@/lib/rbac';
 
-// Where a visitor's explicit theme choice is saved: next-themes ('smartsdr-theme'); 'nvip_theme' is an older key still honoured.
-const THEME_KEYS = ['smartsdr-theme', 'nvip_theme'];
+// Where a visitor's explicit theme choice is saved: next-themes ('nvip-theme'); 'nvip_theme' is an older key still honoured.
+// Old keys remain readable until saved preferences have migrated.
+const THEME_KEYS = ['nvip-theme', 'nvip_theme', 'smartsdr-theme'];
 function savedThemeChoice() {
   try {
     for (const key of THEME_KEYS) {

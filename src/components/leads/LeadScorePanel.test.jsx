@@ -37,7 +37,7 @@ it('shows the temperature to display, never the legacy band, when it is provisio
   expect(screen.queryByText('WARM')).not.toBeInTheDocument();
   expect(screen.getByTestId('provisional-reason')).toHaveTextContent('Provisional: No calls yet.');
   const now = screen.getByTestId('score-now');
-  expect(within(now).getByTestId('data-completeness')).toHaveTextContent('Data Completeness: ●●○Medium');
+  expect(within(now).getByTestId('data-completeness')).toHaveTextContent('Data Completeness: Medium');
   expect(within(now).getByTestId('data-completeness')).toHaveTextContent('shown as Medium at most: not contacted');
 });
 
