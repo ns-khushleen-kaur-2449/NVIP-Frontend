@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 
 const SRC = path.resolve(__dirname, '..');
-const VERTICALS = path.resolve(SRC, '..', '..', 'smartsdr-platform', 'app', 'features', 'catalog', 'verticals');
+const VERTICALS = path.resolve(SRC, '..', '..', 'NVAP_Backend', 'app', 'features', 'catalog', 'verticals');
 const ALLOWED = 'LEGACY_INDUSTRY_KEYS';
 // When the backend is not next to the frontend (a frontend-only checkout): the presets as of this check.
 const KNOWN_PRESETS = { automobile: 'car dealership', real_estate: 'real estate business' };

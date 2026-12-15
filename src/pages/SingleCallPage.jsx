@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/lib/AuthContext';
-import { getAgentInstance, getProspects, getVoiceCampaigns, initiateSmartsdrCall, listAvailableAgentTypes } from '@/lib/api';
+import { getAgentInstance, getProspects, getVoiceCampaigns, initiateCall, listAvailableAgentTypes } from '@/lib/api';
 import { canConfigureAgents, canCreateCampaigns } from '@/lib/rbac';
 import { REFUSALS } from '@/lib/campaignRefusals';
 
@@ -65,7 +65,7 @@ export default function SingleCallPage() {
     setBusy(true);
     setCallError(null);
     try {
-      await initiateSmartsdrCall({ phone_number: phone.trim(), user_name: name.trim(),
+      await initiateCall({ phone_number: phone.trim(), user_name: name.trim(),
         prospect_id: prospectId || undefined,
         campaign_id: purposeMode === 'campaign' ? campaignId : undefined,
         purpose: purposeMode === 'custom' ? purpose.trim() : undefined });

@@ -25,14 +25,21 @@
         <title>NVIP — Netsmartz Voice Intelligence Platform</title>
             <script>
           /* Apply the theme before first paint, the same way React will: the .dark/.light class and data-theme
-             always agree. The app's one theme is next-themes' (storageKey 'smartsdr-theme', default dark, in
+             always agree. The app's one theme is next-themes' (storageKey 'nvip-theme', default dark, in
              src/App.jsx). The public pages (PublicLayout routes in src/App.jsx; keep this list in step) open light
              until the visitor picks a theme, and also honour the older 'nvip_theme' key, as PublicLayout does. */
           (function () {
             var p = location.pathname.replace(/\/+$/, '') || '/';
             var isPublic = p === '/' || /^\/(pricing|how-it-works|request-demo|request-quote|login\/code)$/.test(p) ||
               (/^\/marketplace\/[^/]+$/.test(p) && p !== '/marketplace/listings');
-            var keys = isPublic ? ['smartsdr-theme', 'nvip_theme'] : ['smartsdr-theme'];
+            // Migrate an existing preference before next-themes reads its new storage key.
+            try {
+              if (!localStorage.getItem('nvip-theme')) {
+                var previousTheme = localStorage.getItem('smartsdr-theme') || localStorage.getItem('nvip_theme');
+                if (previousTheme === 'light' || previousTheme === 'dark') localStorage.setItem('nvip-theme', previousTheme);
+              }
+            } catch (e) {}
+            var keys = isPublic ? ['nvip-theme', 'nvip_theme'] : ['nvip-theme'];
             var t = null;
             try {
               for (var i = 0; i < keys.length && t !== 'light' && t !== 'dark'; i++) t = localStorage.getItem(keys[i]);

@@ -52,7 +52,7 @@ it('shows the configuration the score was calculated with', () => {
 
 it('shows the Data Completeness recorded with the score and what was not scored', () => {
   render(<WhyThisScore explanation={S7_EXPLANATION} />);
-  expect(screen.getByTestId('data-completeness')).toHaveTextContent('Data Completeness when calculated: ●●○Medium');
+  expect(screen.getByTestId('data-completeness')).toHaveTextContent('Data Completeness when calculated: Medium');
   expect(screen.getByTestId('why-this-score'))
     .toHaveTextContent('Not scored, contact details: email on file: yes, email verified: no, phone on file: no.');
 });

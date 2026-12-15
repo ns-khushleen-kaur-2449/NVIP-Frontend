@@ -256,7 +256,7 @@ the live calls and tenant provisioning steps require the documented Super Admin 
 
 Remaining gaps in that walkthrough are real backend contract gaps, not inferred UI state:
 
-* **Manual-call agent resolution and purpose / campaign pitch.** `POST /api/smartsdr-calls` accepts phone, name,
+* **Manual-call agent resolution and purpose / campaign pitch.** `POST /api/initiate-calls` accepts phone, name,
   assistant and prospect, but not an `agent_type`, campaign id or purpose. Tenant assistant-list responses do not
   identify the shared assistant's agent type. The form only starts a call if it can identify an Outbound SDR assistant
   from the returned data; otherwise it asks the platform admin. When it can start a call, selected campaign/custom
@@ -285,7 +285,7 @@ Rule: the tenant's `shared_assistants` switch alone decides shared mode everywhe
 | File | Why |
 |---|---|
 | `app/schemas/requests/voice_campaigns.py` | `assistant_id` optional on create (required only while shared assistants are off). |
-| `app/features/voice_campaigns/service.py` | Create without an assistant in shared mode; an assistant sent anyway is kept, not used (`assistant_notice`), never 422; CSV campaigns use the session tenant; offer preview and manual calls (`/api/smartsdr-calls`) work without a tenant assistant in shared mode. |
+| `app/features/voice_campaigns/service.py` | Create without an assistant in shared mode; an assistant sent anyway is kept, not used (`assistant_notice`), never 422; CSV campaigns use the session tenant; offer preview and manual calls (`/api/initiate-calls`) work without a tenant assistant in shared mode. |
 | `app/schemas/responses/voice_campaigns.py` | `assistant_notice` on campaign responses. |
 | `app/features/voice_campaigns/preflight.py` | Shared preflight by the switch (assistant, signing key, caller ID, Outbound SDR access); switch off and no assistant: `shared_assistants_off`. |
 | `app/features/voice_campaigns/runner.py` | The same rule before each dial; pauses with `agent_not_ready`, `no_caller_id` or `shared_assistants_off`. |

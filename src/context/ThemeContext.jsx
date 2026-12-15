@@ -2,7 +2,7 @@ import { createContext, useCallback, useEffect, useMemo, useState } from 'react'
 import { ThemeProvider as NextThemesProvider, useTheme as useNextTheme } from 'next-themes';
 
 /**
- * Light / dark theme. next-themes owns the choice (storageKey 'smartsdr-theme', set in App.jsx); NextThemesBridge
+ * Light / dark theme. next-themes owns the choice (storageKey 'nvip-theme', set in App.jsx); NextThemesBridge
  * mirrors it into <html data-theme="…"> (which swaps the --nv-* tokens in index.css) and exposes it as ThemeContext.
  * public/index.html applies the saved theme before React loads, so the page never flashes the wrong theme.
  */

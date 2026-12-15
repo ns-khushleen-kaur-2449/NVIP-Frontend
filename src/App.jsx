@@ -187,7 +187,7 @@ export function AppShell() {
 
 function App() {
   return (
-    <AppThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="smartsdr-theme">
+    <AppThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} storageKey="nvip-theme">
     <NextThemesBridge>
     <BrowserRouter>
       {/* New pages open at the top instead of at the previous page's scroll position. */}

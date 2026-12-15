@@ -5,7 +5,7 @@ import * as api from '@/lib/api';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
 
 jest.mock('@/lib/api', () => ({
-  getProspects: jest.fn(), getVoiceCampaigns: jest.fn(), initiateSmartsdrCall: jest.fn(),
+  getProspects: jest.fn(), getVoiceCampaigns: jest.fn(), initiateCall: jest.fn(),
   getAgentInstance: jest.fn(), listAvailableAgentTypes: jest.fn(),
 }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
@@ -20,7 +20,7 @@ beforeEach(() => {
   // What /api/v1/assistants really returns: no agent type.
   api.listAvailableAgentTypes.mockResolvedValue({ data: [{ key: 'sdr', agent_type: 'sdr_outbound', usable: true, has_screen: true }] });
   api.getAgentInstance.mockResolvedValue({ data: { published_version: 2 } });
-  api.initiateSmartsdrCall.mockResolvedValue({ data: { id: 'call-1' } });
+  api.initiateCall.mockResolvedValue({ data: { id: 'call-1' } });
 });
 
 const pickProspect = async (user) => {
@@ -35,7 +35,7 @@ test('Outbound SDR places a call without a tenant assistant ID', async () => {
   const button = await screen.findByRole('button', { name: 'Call with Outbound SDR' });
   await waitFor(() => expect(button).toBeEnabled());
   await user.click(button);
-  await waitFor(() => expect(api.initiateSmartsdrCall).toHaveBeenCalledWith({
+  await waitFor(() => expect(api.initiateCall).toHaveBeenCalledWith({
     phone_number: '+15551234567', user_name: 'Alex Prospect', prospect_id: 'p1',
   }));
 });
@@ -54,7 +54,7 @@ test('the retired flag does not enable a tenant assistant selection', async () =
   const button = await screen.findByRole('button', { name: 'Call with Outbound SDR' });
   await waitFor(() => expect(button).toBeEnabled());
   await user.click(button);
-  await waitFor(() => expect(api.initiateSmartsdrCall).toHaveBeenCalledWith({
+  await waitFor(() => expect(api.initiateCall).toHaveBeenCalledWith({
     phone_number: '+15551234567', user_name: 'Alex Prospect', prospect_id: 'p1',
   }));
 });
@@ -71,7 +71,7 @@ test('a chosen campaign is sent, and calling waits until one is chosen', async (
   await user.selectOptions(screen.getByLabelText('Campaign'), 'c1');
   await waitFor(() => expect(button).toBeEnabled());
   await user.click(button);
-  await waitFor(() => expect(api.initiateSmartsdrCall).toHaveBeenCalledWith(expect.objectContaining({
+  await waitFor(() => expect(api.initiateCall).toHaveBeenCalledWith(expect.objectContaining({
     campaign_id: 'c1', purpose: undefined })));
 });
 
@@ -85,7 +85,7 @@ test('a short purpose is sent (shared Outbound SDR only)', async () => {
   await user.type(screen.getByLabelText('Short purpose'), "  I'm calling about your linen order.  ");
   await waitFor(() => expect(button).toBeEnabled());
   await user.click(button);
-  await waitFor(() => expect(api.initiateSmartsdrCall).toHaveBeenCalledWith(expect.objectContaining({
+  await waitFor(() => expect(api.initiateCall).toHaveBeenCalledWith(expect.objectContaining({
     campaign_id: undefined, purpose: "I'm calling about your linen order." })));
 });
 
