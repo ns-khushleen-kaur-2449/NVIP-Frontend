@@ -221,3 +221,17 @@ describe('coming from a public "Book a demo" button', () => {
     expect(intentToast('inbound-voice-sdr', '<b>x</b>').title).toBe('Sign in to book your demo');
   });
 });
+
+// Keep the saved email through the product-name change without retaining passwords.
+it('migrates a remembered email to the NVIP storage key', () => {
+  localStorage.setItem('smartsdr_login_email', 'person@example.test');
+  try {
+    renderWithAuth(<LoginPage />, { path: '/login' });
+    expect(screen.getByTestId('login-email-input')).toHaveValue('person@example.test');
+    expect(localStorage.getItem('nvip_login_email')).toBe('person@example.test');
+    expect(localStorage.getItem('smartsdr_login_email')).toBeNull();
+  } finally {
+    localStorage.removeItem('nvip_login_email');
+    localStorage.removeItem('smartsdr_login_email');
+  }
+});

@@ -1,5 +1,5 @@
-// The Super Admin setup wizard: create (saves at once), resume at the saved step, plan read-only, tool grants through
-// the bulk Tenant access route, and the review's readiness list.
+// The Super Admin setup wizard: create (saves at once), resume at the saved step, plan read-only, tools included with
+// the agents (nothing to choose), and the review's readiness list.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import TenantSetupPage from './TenantSetup';
@@ -50,11 +50,9 @@ test('Continue setup resumes at the saved step and records each step done', asyn
   open('/admin/tenants/t-1/setup');
   expect(await screen.findByRole('heading', { name: 'Phone number' })).toBeInTheDocument();
   await waitFor(() => expect(api.listTenantPhoneNumbers).toHaveBeenCalledWith('t-1'));
-  api.listTools.mockResolvedValue({ data: [] });
-  api.getTenantReadiness.mockResolvedValue({ data: { items: [] } });
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await waitFor(() => expect(api.saveTenantOnboarding).toHaveBeenCalledWith('t-1', 'tools', ['details', 'admin', 'settings', 'phone']));
-  expect(await screen.findByRole('heading', { name: 'Tool grants' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Tools' })).toBeInTheDocument();
   // Back moves without marking anything done.
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   await waitFor(() => expect(api.saveTenantOnboarding).toHaveBeenLastCalledWith('t-1', 'phone', ['details', 'admin', 'settings', 'phone']));
@@ -65,27 +63,6 @@ test('the settings step reuses the audited settings panel (no admins list)', asy
   open('/admin/tenants/t-1/setup');
   expect(await screen.findByRole('switch', { name: 'Shared assistants' })).toBeInTheDocument();
   expect(screen.queryByText('Tenant admins')).toBeNull();
-});
-
-test('tool grants go through the bulk Tenant access route for this tenant', async () => {
-  api.getTenantOnboarding.mockResolvedValue(info({ step: 'tools', completed: ['details'], finished: false }));
-  api.listTools.mockResolvedValue({ data: [{ id: 'tool-a', name: 'Book meeting', type_key: 'book_meeting' },
-    { id: 'tool-b', name: 'Search products', type_key: 'search_products' }] });
-  api.getToolTenants.mockImplementation((id) => Promise.resolve({ data: { tenants: [{ tenant_id: 't-1', granted: id === 'tool-a' }] } }));
-  api.getTenantReadiness.mockResolvedValue({ data: { items: [{ key: 'tool_grants', status: 'missing', severity: 'recommended',
-    message: 'Grant these tools: search_products.', fix: {} }] } });
-  api.setManyToolsTenants.mockResolvedValue({ data: { tools: [{ tool_id: 'tool-b', changed: true }] } });
-  open('/admin/tenants/t-1/setup');
-  expect(await screen.findByTestId('tool-grants-hint')).toHaveTextContent('Grant these tools: search_products.');
-  const granted = within(screen.getByTestId('setup-tool-tool-a'));
-  expect(granted.getByText('Granted')).toBeInTheDocument();
-  expect(granted.getByRole('checkbox')).toBeDisabled();
-  fireEvent.click(within(screen.getByTestId('setup-tool-tool-b')).getByRole('checkbox'));
-  const give = screen.getByRole('button', { name: /Give access/ });
-  expect(give).toBeDisabled(); // a reason first
-  fireEvent.change(screen.getByLabelText('Reason for giving access'), { target: { value: ' New customer setup ' } });
-  fireEvent.click(give);
-  await waitFor(() => expect(api.setManyToolsTenants).toHaveBeenCalledWith(['tool-b'], ['t-1'], true, 'New customer setup'));
 });
 
 test('the review shows the plan read-only and the readiness list, blocking first; Finish records it', async () => {
@@ -114,21 +91,18 @@ test('the review shows the plan read-only and the readiness list, blocking first
 
 test('an NVIP tenant gets no tool selection: everything is included', async () => {
   api.getTenantOnboarding.mockResolvedValue({ data: { ...info({ step: 'tools', completed: ['details'], finished: false }).data, nvip: true } });
-  api.listTools.mockResolvedValue({ data: [{ id: 'tool-a', name: 'Book meeting', type_key: 'book_meeting' }] });
   open('/admin/tenants/t-1/setup');
-  expect(await screen.findByTestId('nvip-included')).toHaveTextContent('Included: every tool, Outbound SDR and Inbound SDR.');
+  expect(await screen.findByTestId('tools-included')).toHaveTextContent('Included: every tool, Outbound SDR and Inbound SDR.');
   expect(screen.queryByRole('checkbox')).toBeNull();
   expect(screen.queryByRole('button', { name: /Give access/ })).toBeNull();
   expect(api.listTools).not.toHaveBeenCalled();
-  expect(api.setManyToolsTenants).not.toHaveBeenCalled();
 });
 
-test('a legacy tenant keeps the tool selection step', async () => {
+test('any other tenant gets no tool selection either: tools come with its agents', async () => {
   api.getTenantOnboarding.mockResolvedValue({ data: { ...info({ step: 'tools', completed: ['details'], finished: false }).data, nvip: false } });
-  api.listTools.mockResolvedValue({ data: [{ id: 'tool-a', name: 'Book meeting', type_key: 'book_meeting' }] });
-  api.getToolTenants.mockResolvedValue({ data: { tenants: [] } });
-  api.getTenantReadiness.mockResolvedValue({ data: { items: [] } });
   open('/admin/tenants/t-1/setup');
-  expect(await screen.findByTestId('setup-tool-tool-a')).toBeInTheDocument();
-  expect(screen.queryByTestId('nvip-included')).toBeNull();
+  expect(await screen.findByTestId('tools-included')).toHaveTextContent('Included: every tool of the agents this tenant may use.');
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  expect(screen.queryByText(/Tenant access/)).toBeNull();
+  expect(api.listTools).not.toHaveBeenCalled();
 });

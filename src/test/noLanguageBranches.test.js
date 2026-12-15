@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 
 const SRC = path.resolve(__dirname, '..');
-const I18N = path.resolve(SRC, '..', '..', 'smartsdr-platform', 'app', 'features', 'assistant_builder', 'i18n');
+const I18N = path.resolve(SRC, '..', '..', 'NVAP_Backend', 'app', 'features', 'agent_instances', 'i18n');
 const ALLOWED = 'PLAIN_WORD_LANGUAGE';
 // When the backend is not next to the frontend (a frontend-only checkout): the packs as of this check, and the legacy
 // stored values ("hinglish", "multi").

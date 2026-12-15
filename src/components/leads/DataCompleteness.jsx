@@ -13,7 +13,16 @@ export default function DataCompleteness({ recorded, level, capReason, suffix = 
       <span className="text-muted-foreground">Data Completeness{suffix}: </span>
       {known ? (
         <span className="font-medium">
-          <span aria-hidden="true" className="mr-1 tracking-tighter">{COMPLETENESS_DOTS[level]}</span>
+          <span aria-hidden="true" className="mr-1 inline-flex items-center gap-1 align-middle">
+            {[...COMPLETENESS_DOTS[level]].map((dot, index) => (
+              <span
+                key={index}
+                className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full border border-current ${
+                  dot === '●' ? 'bg-current' : 'bg-transparent'
+                }`}
+              />
+            ))}
+          </span>
           {COMPLETENESS_LABELS[level]}
         </span>
       ) : (

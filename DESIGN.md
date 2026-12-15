@@ -108,7 +108,7 @@ components:
 
 Scope: this document governs the public site only, meaning everything rendered inside the public layout's `.nv-public` scope: `/`, `/marketplace/:slug`, `/pricing`, `/how-it-works`, `/request-demo` and `/request-quote`. The public tokens are scoped overrides of the same `--nv-*` names (src/index.css, "NVIP public site" block), so shared primitives read correctly in both places.
 
-The signed-in workspace (2026-11-25) wears the same NVIP look: its shadcn HSL tokens, `.mk` tokens and `:root` `--nv-*` tokens use this palette (cream / white / navy ink in light, #0B0C11 lit with orange in dark), Inter throughout, pill buttons with navy labels on orange, and the Netsmartz logo with the N·VIP wordmark in the sidebar. Its shell styles (sidebar, top bar, page glow, agent cards) are the `nvw-*` classes in src/index.css, "NVIP signed-in workspace" block. The NVIP wordmark remains only as `product="smartsdr"` on BrandLockup.
+The signed-in workspace (2026-11-25) wears the same NVIP look: its shadcn HSL tokens, `.mk` tokens and `:root` `--nv-*` tokens use this palette (cream / white / navy ink in light, #0B0C11 lit with orange in dark), Inter throughout, pill buttons with navy labels on orange, and the Netsmartz logo with the N·VIP wordmark in the sidebar. Its shell styles (sidebar, top bar, page glow, agent cards) are the `nvw-*` classes in src/index.css, "NVIP signed-in workspace" block. The NVIP wordmark remains only as `product="nvip"` on BrandLockup.
 
 ## Overview
 

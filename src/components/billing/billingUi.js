@@ -1,7 +1,7 @@
 import { DEFAULT_TIME_ZONE } from '@/lib/ops';
 
 /** Window event the Billing page sends when the organisation's plan is known or changes; the sidebar listens. */
-export const BILLING_CHANGED = 'smartsdr:billing-changed';
+export const BILLING_CHANGED = 'nvip:billing-changed';
 
 /** Sends the browser to a Stripe-hosted page (Checkout, Customer Portal, an invoice). A function so tests can replace it. */
 export const redirectTo = (url) => window.location.assign(url);

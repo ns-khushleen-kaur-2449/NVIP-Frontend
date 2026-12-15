@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button';
 import { suggestOpeningLine } from '@/lib/api';
 import { directionOf, voiceStatus } from '@/lib/builderLanguages';
 import {
-  DEFAULT_RECOMMENDED_VARIABLES, insertVariable, languageName, loadOpeningLineGuide, looksDefault, unknownVariables,
+  DEFAULT_BLOCKED_VARIABLES, DEFAULT_RECOMMENDED_VARIABLES, blockedVariables, insertVariable, languageName,
+  loadOpeningLineGuide, looksDefault, unknownVariables,
 } from '@/lib/openingLines';
 import { TextField } from './fields';
 
@@ -209,7 +210,9 @@ export function OpeningLineField({ agentType, field, languages, language, sugges
   const guide = guides[language] || null;
   const recommended = guide?.recommended_variables || DEFAULT_RECOMMENDED_VARIABLES;
   const max = guide?.max_length || OPENING_LINE_MAX;
-  const unknown = unknownVariables(field.value, allowed);
+  const blockedNames = guide?.blocked_variables || DEFAULT_BLOCKED_VARIABLES;
+  const unknown = unknownVariables(field.value, allowed, blockedNames);
+  const blocked = blockedVariables(field.value, blockedNames);
 
   const edit = (value) => {
     setNoRoom(false);
@@ -264,6 +267,13 @@ export function OpeningLineField({ agentType, field, languages, language, sugges
         <p role="alert" className="text-xs text-red-600" data-testid="opening-line-error">
           Couldn't get a suggested opening line for this language.{' '}
           <button type="button" className="underline underline-offset-2" onClick={suggestion.retry}>Try again</button>
+        </p>
+      )}
+      {blocked.length > 0 && (
+        <p role="alert" className="flex items-start gap-1 text-xs text-red-600" data-testid="opening-line-blocked">
+          <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          Remove {blocked.map((v) => `{{${v}}}`).join(', ')}: what earlier calls found out is background for the agent,
+          not something to say when the call starts. The line can't be saved or published until {blocked.length === 1 ? 'it is' : 'they are'} removed.
         </p>
       )}
       {unknown.length > 0 && (

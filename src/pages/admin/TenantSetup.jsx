@@ -1,13 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ArrowLeft, Building2, Check, Loader2, UserPlus } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Textarea } from '@/components/ui/textarea';
 import { TenantSettingsPanel } from '@/components/admin/TenantSettingsDialog';
 import TimezoneSelect from '@/components/shared/TimezoneSelect';
 import { NEW_TENANT_TIME_ZONE } from '@/lib/ops';
@@ -16,8 +13,7 @@ import ReadinessList from '@/components/admin/ReadinessList';
 import { errorText } from '@/components/admin/userBits';
 import { PhoneNumbersPanel, PlanCell } from '@/pages/admin/Tenants';
 import {
-  createTenant, getTenantOnboarding, getTenantReadiness, getToolTenants, listTools, saveTenantOnboarding,
-  setManyToolsTenants,
+  createTenant, getTenantOnboarding, getTenantReadiness, saveTenantOnboarding,
 } from '@/lib/api';
 
 export const STEPS = [
@@ -25,7 +21,7 @@ export const STEPS = [
   { key: 'admin', label: 'First admin' },
   { key: 'settings', label: 'Features and limits' },
   { key: 'phone', label: 'Phone number' },
-  { key: 'tools', label: 'Tool grants' },
+  { key: 'tools', label: 'Tools' },
   { key: 'review', label: 'Review' },
 ];
 const KEYS = STEPS.map((s) => s.key);
@@ -106,81 +102,16 @@ function AdminStep({ info }) {
   );
 }
 
-/** An NVIP tenant: nothing to choose. Every tool and both SDR agent types come with it (backend tenants/nvip.py). */
-export function IncludedStep() {
+/** Tools: nothing to choose.  Tools belong to agents: a tenant that may use an agent may use its tools, a tool added
+ * to the platform later included (backend tools/runtime/dispatcher.py). */
+export function IncludedStep({ nvip }) {
   return (
-    <div className="space-y-2" data-testid="nvip-included">
-      <p className="text-sm font-medium">Included: every tool, Outbound SDR and Inbound SDR.</p>
-      <p className="text-xs text-muted-foreground">This is an NVIP organisation: it calls through NVIP's shared
-        assistants, and a tool added to the platform later is included too. Nothing to choose here.</p>
-    </div>
-  );
-}
-
-/** Grants for this tenant through the bulk Tenant access route (the Tools page's): tick tools, give a reason. */
-export function ToolGrantsStep({ info }) {
-  const [tools, setTools] = useState(null);
-  const [hint, setHint] = useState(null);
-  const [selected, setSelected] = useState(new Set());
-  const [reason, setReason] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const list = (await listTools()).data || [];
-      const granted = await Promise.all(list.map((tool) => Promise.resolve().then(() => getToolTenants(tool.id))
-        .then((r) => Boolean(r?.data?.tenants?.find((t) => t.tenant_id === info.tenant_id)?.granted)).catch(() => false)));
-      setTools(list.map((tool, i) => ({ ...tool, granted: granted[i] })));
-    } catch (e) {
-      toast.error(errorText(e, 'Could not load the tools'));
-      setTools([]);
-    }
-    Promise.resolve().then(() => getTenantReadiness(info.tenant_id))
-      .then((r) => setHint((r?.data?.items || []).find((i) => i.key === 'tool_grants' && i.status === 'missing') || null))
-      .catch(() => setHint(null));
-  }, [info.tenant_id]);
-  useEffect(() => { load(); }, [load]);
-
-  const toggle = (id, on) => setSelected((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
-  const give = async () => {
-    setSaving(true);
-    try {
-      const res = await setManyToolsTenants([...selected], [info.tenant_id], true, reason.trim());
-      const failed = (res.data?.tools || []).reduce((n, t) => n + (t.detach_errors?.length || 0), 0);
-      if (failed) toast.warning(`Access given, but Vapi did not update ${failed} agent(s). Run tool sync for this tenant.`);
-      else toast.success(`Access given on ${selected.size} tool(s)`);
-      setSelected(new Set()); setReason('');
-      await load();
-    } catch (e) {
-      toast.error(errorText(e, 'Could not give access'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (!tools) return <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>;
-  return (
-    <div className="space-y-3">
-      {hint && <p className="text-sm text-amber-700" data-testid="tool-grants-hint">{hint.message}</p>}
-      {tools.length === 0 ? <p className="text-sm text-muted-foreground">No tools yet (Tools page).</p> : (
-        <div className="max-h-80 overflow-y-auto divide-y divide-border rounded-lg border border-border">
-          {tools.map((tool) => (
-            <label key={tool.id} className="flex items-center gap-3 px-3 py-2.5 text-sm" data-testid={`setup-tool-${tool.id}`}>
-              <Checkbox aria-label={tool.name} disabled={tool.granted} checked={tool.granted || selected.has(tool.id)}
-                onCheckedChange={(v) => toggle(tool.id, Boolean(v))} />
-              <span className="flex-1">{tool.name}<span className="block text-xs text-muted-foreground">{tool.type_key}</span></span>
-              {tool.granted && <Badge variant="outline" className="text-[11px]">Granted</Badge>}
-            </label>
-          ))}
-        </div>
-      )}
-      <label className="block text-xs font-medium text-muted-foreground">Reason for giving access
-        <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} rows={2} className="mt-1" />
-      </label>
-      <Button onClick={give} disabled={saving || !selected.size || reason.trim().length < 3}>
-        {saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />} Give access
-      </Button>
-      <p className="text-xs text-muted-foreground">To remove access, use Tools → Tenant access.</p>
+    <div className="space-y-2" data-testid="tools-included">
+      <p className="text-sm font-medium">
+        {nvip ? 'Included: every tool, Outbound SDR and Inbound SDR.' : 'Included: every tool of the agents this tenant may use.'}
+      </p>
+      <p className="text-xs text-muted-foreground">Tools come with the agents: a tool added to the platform later is
+        included too. Nothing to choose here.</p>
     </div>
   );
 }
@@ -279,7 +210,7 @@ export default function TenantSetupPage() {
         {step === 'admin' && info && <AdminStep info={info} />}
         {step === 'settings' && info && <TenantSettingsPanel tenant={info} hideAdmins />}
         {step === 'phone' && info && <PhoneNumbersPanel tenant={info} />}
-        {step === 'tools' && info && (info.nvip ? <IncludedStep /> : <ToolGrantsStep info={info} />)}
+        {step === 'tools' && info && <IncludedStep nvip={Boolean(info.nvip)} />}
         {step === 'review' && info && <ReviewStep info={info} />}
         {info && (
           <div className="flex justify-between pt-2 border-t border-border">

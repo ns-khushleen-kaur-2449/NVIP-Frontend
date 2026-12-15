@@ -16,15 +16,24 @@ import { describeSupabaseError, holdAccessToken, signInWithPassword, supabaseCon
 // "Remember me" keeps the email address on this device so the field is filled
 // in next time. Sign-in itself always persists (see AuthContext), so this
 // never stores the password or the session.
-const REMEMBERED_EMAIL_KEY = 'smartsdr_login_email';
+const REMEMBERED_EMAIL_KEY = 'nvip_login_email';
+const LEGACY_REMEMBERED_EMAIL_KEY = 'smartsdr_login_email';
 
 const readRememberedEmail = () => {
-  try { return localStorage.getItem(REMEMBERED_EMAIL_KEY) || ''; } catch { return ''; }
+  try {
+    const email = localStorage.getItem(REMEMBERED_EMAIL_KEY) || localStorage.getItem(LEGACY_REMEMBERED_EMAIL_KEY) || '';
+    if (email) {
+      localStorage.setItem(REMEMBERED_EMAIL_KEY, email);
+      localStorage.removeItem(LEGACY_REMEMBERED_EMAIL_KEY);
+    }
+    return email;
+  } catch { return ''; }
 };
 const writeRememberedEmail = (email) => {
   try {
     if (email) localStorage.setItem(REMEMBERED_EMAIL_KEY, email);
     else localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+    localStorage.removeItem(LEGACY_REMEMBERED_EMAIL_KEY);
   } catch { /* storage unavailable: nothing to remember */ }
 };
 

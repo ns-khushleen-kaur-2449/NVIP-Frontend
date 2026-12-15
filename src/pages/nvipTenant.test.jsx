@@ -1,16 +1,16 @@
-// An NVIP tenant (agent_instances + shared_assistants + all_tools, backend tenants/nvip.py) never reaches the legacy
+// An NVIP tenant (agent_instances + shared_assistants, backend tenants/nvip.py) never reaches the legacy
 // Assistant builder: not in the menu, and its old address sends them to agent setup.
 import { screen } from '@testing-library/react';
 import { Route, useLocation } from 'react-router-dom';
 import { WorkspaceHeader } from '@/components/layout/WorkspaceHeader';
 import { VoiceAgentModeRedirect } from '@/components/auth/ModeRoutes';
-import { featureOn } from '@/lib/rbac';
+import { OFF_BY_DEFAULT_FEATURES, featureOn } from '@/lib/rbac';
 import * as api from '@/lib/api';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
 
 jest.mock('@/lib/api');
 
-const NVIP = { features: { agent_instances: true, shared_assistants: true, all_tools: true } };
+const NVIP = { features: { agent_instances: true, shared_assistants: true } };
 
 function Where() {
   const location = useLocation();
@@ -35,7 +35,7 @@ test("the builder's old address sends an NVIP tenant to agent setup", () => {
   expect(screen.getByTestId('where')).toHaveTextContent('/agents/sdr_outbound');
 });
 
-test('all_tools is an off-by-default feature: on only when the session says true', () => {
-  expect(featureOn({ ...USERS.tenant_admin, ...NVIP }, 'all_tools')).toBe(true);
-  expect(featureOn({ ...USERS.tenant_admin, features: {} }, 'all_tools')).toBe(false);
+test('all_tools is retired: no longer an off-by-default feature (tools belong to agents)', () => {
+  expect(OFF_BY_DEFAULT_FEATURES).not.toContain('all_tools');
+  expect(featureOn({ ...USERS.tenant_admin, features: {} }, 'agent_instances')).toBe(false);
 });
