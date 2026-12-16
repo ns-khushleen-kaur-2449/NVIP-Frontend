@@ -82,13 +82,26 @@ export default function BrochureRequests({ canOperate, agentType = '' }) {
       ) : (
         <div className="divide-y divide-border rounded-lg border border-border">
           {rows.map((r) => (
-            <div key={r.id} data-testid={`brochure-request-${r.id}`} className="p-3 flex items-start gap-3 text-xs">
+            <div key={r.id} data-testid={`brochure-request-${r.id}`}
+              className={`p-3 flex items-start gap-3 text-xs${r.superseded ? ' opacity-50' : ''}`}>
               <div className="flex-1 min-w-0 space-y-0.5">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm font-medium" dir="auto">{r.lead_name || 'A lead'}</span>
                   <Badge variant="outline" className="text-[11px]">{STATUS_LABELS[r.status] || r.status}</Badge>
                   {r.needs_follow_up && (
                     <Badge variant="outline" className="text-[11px] bg-amber-500/10 text-amber-700 border-amber-500/25">Needs follow-up</Badge>
+                  )}
+                  {r.confirmation_missing && (
+                    <Badge variant="outline" className="text-[11px] bg-amber-500/10 text-amber-700 border-amber-500/25"
+                      title="Sent to an address the lead never clearly said yes to on the call.">Sent without a clear yes</Badge>
+                  )}
+                  {r.heard_failure && (
+                    <Badge variant="outline" className="text-[11px] bg-amber-500/10 text-amber-700 border-amber-500/25"
+                      title="The lead was told it could not be sent, but it was.">Lead was told it failed</Badge>
+                  )}
+                  {r.superseded && (
+                    <Badge variant="outline" className="text-[11px] text-muted-foreground"
+                      title="A later request on the same call is the one to follow up.">Superseded by a later request</Badge>
                   )}
                   <span className="text-muted-foreground">{r.created_at ? new Date(r.created_at).toLocaleString() : ''}</span>
                 </div>

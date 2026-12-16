@@ -61,6 +61,33 @@ it('confirms and sends an unconfirmed request, with a corrected email', async ()
     { email: 'aditi.new@gmail.com' }));
 });
 
+it('greys a request a later one on the same call superseded, and offers it no action', async () => {
+  const earlier = { ...held, id: 'r-5', status: 'email_not_confirmed', superseded: true, needs_follow_up: false,
+    can_confirm_send: false, can_approve: false };
+  const latest = { ...earlier, id: 'r-6', superseded: false, needs_follow_up: true, can_confirm_send: true };
+  api.listBrochureRequests.mockResolvedValue({ data: [latest, earlier] });
+  render(<BrochureRequests canOperate />);
+  const old = await screen.findByTestId('brochure-request-r-5');
+  expect(old).toHaveClass('opacity-50');
+  expect(within(old).getByText('Superseded by a later request')).toBeInTheDocument();
+  expect(within(old).queryByRole('button', { name: 'Confirm and send' })).not.toBeInTheDocument();
+  const current = screen.getByTestId('brochure-request-r-6');
+  expect(current).not.toHaveClass('opacity-50');
+  expect(within(current).getByText('Needs follow-up')).toBeInTheDocument();
+});
+
+it('marks a send the end-of-call check flagged, and nothing else', async () => {
+  const unclear = { ...sent, id: 'r-7', confirmation_missing: true, heard_failure: false };
+  const failedHeard = { ...sent, id: 'r-8', confirmation_missing: false, heard_failure: true };
+  api.listBrochureRequests.mockResolvedValue({ data: [unclear, failedHeard, held] });
+  render(<BrochureRequests canOperate />);
+  expect(within(await screen.findByTestId('brochure-request-r-7')).getByText('Sent without a clear yes')).toBeInTheDocument();
+  expect(within(screen.getByTestId('brochure-request-r-8')).getByText('Lead was told it failed')).toBeInTheDocument();
+  const plain = screen.getByTestId('brochure-request-r-1');
+  expect(within(plain).queryByText('Sent without a clear yes')).not.toBeInTheDocument();
+  expect(within(plain).queryByText('Lead was told it failed')).not.toBeInTheDocument();
+});
+
 describe('a suggestion the lead never confirmed', () => {
   const suggested = { ...held, id: 'r-4', status: 'email_not_confirmed', needs_follow_up: true, can_confirm_send: true,
     can_approve: false, brochure: null, email: 'aditi@gmail.com', email_given: 'aditi@gmial.com',
