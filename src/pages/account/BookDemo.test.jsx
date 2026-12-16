@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { Route } from 'react-router-dom';
 import BookDemo, { POLL_MS } from './BookDemo';
 import * as api from '@/lib/api';
 import { WorkspaceHeader } from '@/components/layout/WorkspaceHeader';
@@ -483,5 +484,75 @@ describe('Book a Demo in the account menu', () => {
     renderWithAuth(<WorkspaceHeader />, { user: USERS.super_admin, path: '/dashboard' });
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
     expect(screen.queryByRole('link', { name: /Book a Demo/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('demo results (after a completed demo call)', () => {
+  const demo = (agent_key, name) => ({ id: `d-${agent_key}`, slug: name.toLowerCase(), name, demo_minutes: 6, agent_key });
+  const completed = (agent_key, name, id = `b-${agent_key}`) => booking({
+    id, status: 'completed', demo_agent: demo(agent_key, name), cancellable: false,
+    demo_call: { status: 'ended', outcome: 'answered', attempt_number: 1, attempts: 1, has_transcript: false },
+  });
+  const results = () => screen.findByRole('region', { name: 'Demo results' });
+
+  it('says it was a demo, what a plan gives and how to get it, with Buy a plan going to Billing', async () => {
+    respond({ bookings: [completed('demo_sdr_outbound', 'Outbound SDR')] });
+    renderPage();
+    const card = within(await results()).getByRole('article', { name: 'Outbound SDR demo result' });
+    expect(within(card).getByText('Your Outbound SDR demo is complete')).toBeInTheDocument();
+    expect(within(card).getByText(/This was a demo call\. It used sample details, not your real data/)).toBeInTheDocument();
+    expect(within(card).getByText(/calls your real leads, qualifies them and books meetings/)).toBeInTheDocument();
+    expect(within(card).getByText('Choose a plan on the Billing page.')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: /Buy a plan/ })).toHaveAttribute('href', '/billing');
+    expect(within(card).queryByRole('region', { name: 'Example candidate score' })).not.toBeInTheDocument();
+  });
+
+  it('shows HireSmartz an example score card, clearly not a score of the call', async () => {
+    respond({ bookings: [completed('demo_hiring', 'HireSmartz')] });
+    renderPage();
+    const card = within(await results()).getByRole('article', { name: 'HireSmartz demo result' });
+    const scores = within(card).getByRole('region', { name: 'Example candidate score' });
+    expect(within(scores).getByText('Example')).toBeInTheDocument();
+    expect(within(scores).getByText(/This is an example, not a score of your call/)).toBeInTheDocument();
+    expect(within(card).getByText(/scores every answer with AI/)).toBeInTheDocument();
+    expect(within(card).getByText('Add your job descriptions and candidates.')).toBeInTheDocument();
+  });
+
+  it('tells each demo apart by its key, not its name, with a safe text for an unknown one', async () => {
+    respond({ bookings: [completed('demo_real_estate', 'Property tour'), completed('something_new', 'New agent')] });
+    renderPage();
+    const region = await results();
+    const estate = within(region).getByRole('article', { name: 'Property tour demo result' });
+    expect(within(estate).getByText(/books site visits on your calendar/)).toBeInTheDocument();
+    expect(within(estate).queryByRole('region', { name: 'Example candidate score' })).not.toBeInTheDocument();
+    const unknown = within(region).getByRole('article', { name: 'New agent demo result' });
+    expect(within(unknown).getByText(/Your own AI agent working on your real business/)).toBeInTheDocument();
+  });
+
+  it('shows no result for a demo that has not been completed', async () => {
+    const rows = ['booked', 'in_progress', 'no_show', 'failed', 'voided', 'cancelled'].map((status, index) => booking({
+      id: `b-${index}`, status, demo_agent: demo('demo_hiring', 'HireSmartz'), cancellable: false }));
+    respond({ bookings: rows });
+    renderPage();
+    expect(await screen.findByRole('region', { name: 'Demo bookings' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Demo results' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/demo is complete/)).not.toBeInTheDocument();
+  });
+
+  it('opens the Billing page from Buy a plan', async () => {
+    respond({ bookings: [completed('demo_real_estate', 'Real Estate')] });
+    renderWithAuth(<BookDemo />, { user: USERS.tenant_admin, path: '/book-demo',
+      routes: <Route path="/billing" element={<p>Billing page</p>} /> });
+    fireEvent.click(within(await results()).getByRole('link', { name: /Buy a plan/ }));
+    expect(await screen.findByText('Billing page')).toBeInTheDocument();
+  });
+});
+
+describe('Real Estate project name hint', () => {
+  it('tells the customer the project name goes in "What do you sell?"', async () => {
+    renderPage();
+    await screen.findByText('No demos booked yet.');
+    expect(screen.getByLabelText('What do you sell?'))
+      .toHaveAccessibleDescription('For the Real Estate demo, enter your project name: the demo call then uses it.');
   });
 });

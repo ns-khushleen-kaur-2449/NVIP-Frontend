@@ -63,3 +63,14 @@ it('opens the requests from the link', async () => {
   renderInbox(USERS.tenant_admin, '/inbox?view=requests');
   expect(await screen.findByText('No brochure requests yet.')).toBeInTheDocument();
 });
+
+it('shows the address the lead gave beside an unconfirmed suggestion', async () => {
+  const suggested = { ...brochure, id: 'e-4', status: 'needs_follow_up', status_label: 'Needs follow-up',
+    to_email: 'aditi@gmail.com', email_given: 'aditi@gmial.com', suggestion_unconfirmed: true };
+  api.listLeadEmails.mockResolvedValue({ data: [suggested, brochure] });
+  renderInbox();
+  const row = await screen.findByTestId('lead-email-e-4');
+  expect(row).toHaveTextContent('To Aditi <aditi@gmail.com>');
+  expect(row).toHaveTextContent("The lead said aditi@gmial.com; aditi@gmail.com is the agent's suggestion, not confirmed by the lead.");
+  expect(screen.getByTestId('lead-email-e-1')).not.toHaveTextContent('not confirmed by the lead');
+});

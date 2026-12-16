@@ -44,6 +44,11 @@ function EmailRow({ row, onOpenRequests }) {
             To {row.to_name || 'the lead'}{row.to_email ? ` <${row.to_email}>` : ''}
             {row.from_name ? ` · from ${row.from_name}'s mailbox` : ''}
           </p>
+          {row.suggestion_unconfirmed && (
+            <p className="text-xs text-amber-700 mt-0.5" dir="auto">
+              The lead said {row.email_given}; {row.to_email} is the agent&apos;s suggestion, not confirmed by the lead.
+            </p>
+          )}
         </div>
         <div className="text-right shrink-0">
           <Badge variant="outline" className={STATUS_TONES[row.status] || ''}>{row.status_label}</Badge>
