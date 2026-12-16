@@ -60,3 +60,50 @@ it('confirms and sends an unconfirmed request, with a corrected email', async ()
   await waitFor(() => expect(api.decideBrochureRequest).toHaveBeenCalledWith('r-3', 'confirm-send', 'Called back',
     { email: 'aditi.new@gmail.com' }));
 });
+
+describe('a suggestion the lead never confirmed', () => {
+  const suggested = { ...held, id: 'r-4', status: 'email_not_confirmed', needs_follow_up: true, can_confirm_send: true,
+    can_approve: false, brochure: null, email: 'aditi@gmail.com', email_given: 'aditi@gmial.com',
+    suggestion_unconfirmed: true };
+
+  const openConfirm = async () => {
+    api.listBrochureRequests.mockResolvedValue({ data: [suggested] });
+    api.decideBrochureRequest.mockResolvedValue({ data: {} });
+    render(<BrochureRequests canOperate />);
+    const row = await screen.findByTestId('brochure-request-r-4');
+    fireEvent.click(within(row).getByRole('button', { name: 'Confirm and send' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getAllByRole('textbox').find((t) => t.tagName === 'TEXTAREA'), { target: { value: 'Called back' } });
+    return { row, dialog };
+  };
+
+  it('shows both addresses and marks the suggestion', async () => {
+    api.listBrochureRequests.mockResolvedValue({ data: [suggested] });
+    render(<BrochureRequests canOperate />);
+    const addresses = await screen.findByTestId('addresses-r-4');
+    expect(addresses).toHaveTextContent('Lead said aditi@gmial.com');
+    expect(addresses).toHaveTextContent('Suggested aditi@gmail.com');
+    expect(within(addresses).getByText('Not confirmed by the lead')).toBeInTheDocument();
+  });
+
+  it('preselects nothing and cannot confirm until an address is chosen', async () => {
+    const { dialog } = await openConfirm();
+    within(dialog).getAllByRole('radio').forEach((radio) => expect(radio).not.toBeChecked());
+    expect(within(dialog).queryByLabelText('Corrected email')).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Confirm and send' })).toBeDisabled();
+    fireEvent.click(within(dialog).getByLabelText('The address the lead gave: aditi@gmial.com'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm and send' }));
+    await waitFor(() => expect(api.decideBrochureRequest).toHaveBeenCalledWith('r-4', 'confirm-send', 'Called back',
+      { address_choice: 'given' }));
+  });
+
+  it('needs an address typed for "another address"', async () => {
+    const { dialog } = await openConfirm();
+    fireEvent.click(within(dialog).getByLabelText('Another address'));
+    expect(within(dialog).getByRole('button', { name: 'Confirm and send' })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText('Email to send to'), { target: { value: 'aditi.new@example.com' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm and send' }));
+    await waitFor(() => expect(api.decideBrochureRequest).toHaveBeenCalledWith('r-4', 'confirm-send', 'Called back',
+      { address_choice: 'typed', email: 'aditi.new@example.com' }));
+  });
+});

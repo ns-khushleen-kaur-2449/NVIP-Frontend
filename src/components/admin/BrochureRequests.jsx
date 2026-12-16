@@ -34,6 +34,8 @@ export default function BrochureRequests({ canOperate, agentType = '' }) {
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(null);
   const [newEmail, setNewEmail] = useState('');
+  // Only for a request whose suggested address the lead never confirmed: which address to send to (none preselected).
+  const [choice, setChoice] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -49,7 +51,11 @@ export default function BrochureRequests({ canOperate, agentType = '' }) {
 
   const act = async (reason) => {
     try {
-      const extra = acting.action === 'confirm-send' && newEmail.trim() ? { email: newEmail.trim() } : {};
+      const typed = newEmail.trim();
+      let extra = acting.action === 'confirm-send' && typed ? { email: typed } : {};
+      if (acting.action === 'confirm-send' && acting.row.suggestion_unconfirmed) {
+        extra = { address_choice: choice, ...(choice === 'typed' ? { email: typed } : {}) };
+      }
       await decideBrochureRequest(acting.row.id, acting.action, reason, extra);
       toast.success(`${ACTIONS[acting.action].label}: done`);
       await load();
@@ -90,7 +96,17 @@ export default function BrochureRequests({ canOperate, agentType = '' }) {
                   Asked for “{r.product_name_spoken}” · {MATCH_LABELS[r.match_type] || r.match_type}
                   {r.matched_product ? ` (${r.matched_product})` : ''}{r.brochure ? ` · ${r.brochure}` : ''}
                 </p>
-                {r.email && <p className="text-muted-foreground">To {r.email}</p>}
+                {r.suggestion_unconfirmed ? (
+                  <div className="text-muted-foreground space-y-0.5" data-testid={`addresses-${r.id}`}>
+                    <p dir="auto">Lead said {r.email_given}</p>
+                    <p dir="auto" className="flex items-center gap-1.5 flex-wrap">
+                      Suggested {r.email}
+                      <Badge variant="outline" className="text-[11px] bg-amber-500/10 text-amber-700 border-amber-500/25">
+                        Not confirmed by the lead
+                      </Badge>
+                    </p>
+                  </div>
+                ) : r.email && <p className="text-muted-foreground">To {r.email}</p>}
                 {r.detail && <p className="text-muted-foreground">{r.detail}</p>}
                 {r.decision_reason && <p className="text-muted-foreground">Reason: {r.decision_reason}</p>}
               </div>
@@ -99,7 +115,7 @@ export default function BrochureRequests({ canOperate, agentType = '' }) {
                   {Object.entries(ACTIONS).filter(([, a]) => r[a.flag]).map(([action, a]) => (
                     <Button key={action} size="sm" variant={action === 'approve' || action === 'confirm-send' ? 'default' : 'ghost'}
                       className={`h-7 px-2 ${a.danger ? 'text-red-600' : ''}`}
-                      onClick={() => { setNewEmail(''); setActing({ action, row: r }); }}>
+                      onClick={() => { setNewEmail(''); setChoice(''); setActing({ action, row: r }); }}>
                       {a.label}
                     </Button>
                   ))}
@@ -111,10 +127,33 @@ export default function BrochureRequests({ canOperate, agentType = '' }) {
       )}
       {acting && (
         <ReasonDialog open onOpenChange={(open) => !open && setActing(null)} title={ACTIONS[acting.action].title}
-          changes={[`${acting.row.lead_name || 'The lead'}: ${acting.row.brochure || 'the brochure'}${acting.row.email ? ` to ${acting.row.email}` : ''}`]}
+          changes={[`${acting.row.lead_name || 'The lead'}: ${acting.row.brochure || 'the brochure'}${
+            acting.row.email && !acting.row.suggestion_unconfirmed ? ` to ${acting.row.email}` : ''}`]}
           confirmLabel={ACTIONS[acting.action].confirm} danger={ACTIONS[acting.action].danger}
+          canConfirm={!(acting.action === 'confirm-send' && acting.row.suggestion_unconfirmed)
+            || (choice !== '' && (choice !== 'typed' || newEmail.trim() !== ''))}
           onConfirm={async (reason) => { const ok = await act(reason); if (ok) setActing(null); return ok; }}>
-          {acting.action === 'confirm-send' && (
+          {acting.action === 'confirm-send' && acting.row.suggestion_unconfirmed && (
+            <fieldset className="space-y-1.5 text-xs">
+              <legend className="font-medium text-muted-foreground mb-1">
+                The agent suggested an address the lead never confirmed. Send to:
+              </legend>
+              {[['given', `The address the lead gave: ${acting.row.email_given}`],
+                ['suggested', `The suggestion: ${acting.row.email} (not confirmed by the lead)`],
+                ['typed', 'Another address']].map(([value, label]) => (
+                <label key={value} className="flex items-center gap-2" dir="auto">
+                  <input type="radio" name="address-choice" value={value} checked={choice === value}
+                    onChange={() => setChoice(value)} />
+                  {label}
+                </label>
+              ))}
+              {choice === 'typed' && (
+                <Input dir="auto" type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} maxLength={320}
+                  aria-label="Email to send to" className="mt-1" />
+              )}
+            </fieldset>
+          )}
+          {acting.action === 'confirm-send' && !acting.row.suggestion_unconfirmed && (
             <label className="block text-xs font-medium text-muted-foreground">
               Corrected email (leave empty to use {acting.row.email || 'the one on file'})
               <Input dir="auto" type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} maxLength={320}
