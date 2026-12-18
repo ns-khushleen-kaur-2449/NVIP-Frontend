@@ -63,6 +63,18 @@ export const valueLabel = (feature, value) => {
   return VALUE_LABELS[text.toLowerCase()] || humanize(text);
 };
 
+const SCORED_SENIORITIES = new Set([
+  'owner/founder', 'c-level', 'vp', 'director', 'manager', 'senior', 'entry',
+]);
+
+export const factorValueLabel = (feature, value) => {
+  const text = String(value ?? '').trim();
+  if (feature === 'seniority' && text && !SCORED_SENIORITIES.has(text.toLowerCase())) {
+    return 'Others';
+  }
+  return valueLabel(feature, value);
+};
+
 // How a factor without a value was counted (explanation factor "treatment").
 export const TREATMENT_TEXT = {
   left_out_rescaled: 'Left out: the other factors in this group share its points.',

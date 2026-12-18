@@ -3,6 +3,7 @@ import {
   INDICATORS,
   TREATMENT_TEXT,
   featureLabel,
+  factorValueLabel,
   groupLabel,
   summarizeScore,
   valueLabel,
@@ -26,7 +27,7 @@ const NOT_SCORED = { has_email: 'email on file', verified_email: 'email verified
 
 function FactorRow({ factor }) {
   const indicator = INDICATORS[factor.indicator];
-  const value = valueLabel(factor.feature, factor.value);
+  const value = factorValueLabel(factor.feature, factor.value);
   const unavailable = factor.indicator === 'unavailable';
   const share = factor.possible ? Math.max(0, Math.min(100, ((factor.earned || 0) / factor.possible) * 100)) : 0;
   const fresh = freshnessText(factor.freshness);
@@ -37,7 +38,7 @@ function FactorRow({ factor }) {
           {indicator && <span aria-label={indicator.label} title={indicator.label} className="mr-1">{indicator.icon}</span>}
           <span className="font-medium">{featureLabel(factor.feature)}</span>
           <span className="block text-muted-foreground break-words">
-            {unavailable ? 'Information unavailable' : value}
+            {unavailable ? (factor.feature === 'seniority' ? 'Seniority not set' : 'Information unavailable') : value}
             {factor.indicator === 'inconclusive' && ' · inconclusive assessment, not evidence of buying interest'}
             {fresh && ` · ${fresh}`}
           </span>

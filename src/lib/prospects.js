@@ -20,6 +20,16 @@ export const toLeadRow = (p) => ({
 // Left empty, the backend reads the department from the job title when it names one.
 export const DEPARTMENTS = ['Sales', 'Marketing', 'Operations', 'IT', 'Engineering', 'Finance', 'HR'];
 
+export const SENIORITIES = [
+  'Owner/Founder', 'C-level', 'VP', 'Director', 'Manager', 'Senior', 'Entry', 'Others',
+];
+
+export const seniorityOption = (value) => {
+  const text = String(value ?? '').trim();
+  if (!text) return '';
+  return SENIORITIES.find((option) => option.toLowerCase() === text.toLowerCase()) || 'Others';
+};
+
 // What the Leads list asks the prospect API to add to each row.
 export const LIST_INCLUDE = 'score_summary,assessment_status';
 

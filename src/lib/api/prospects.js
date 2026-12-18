@@ -3,6 +3,7 @@ import { api } from './client';
 
 // ── Prospects (the only person record; "leads" are prospects with leads_only=true) ──
 export const getProspects = (params) => api.get('/api/v1/prospects', { params });
+export const getTitleInference = (job_title) => api.get('/api/v1/prospects/title-inference', { params: { job_title } });
 /** One page of prospects for the campaign builder: { page, page_size, search?, sources?: [], last_contacted?,
  * leads_only } -> { prospects, total, ready_to_call }. `sources` repeats (sources=a&sources=b), as the API takes it. */
 export const getProspectsPage = (params) => {

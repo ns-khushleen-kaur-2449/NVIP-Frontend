@@ -6,7 +6,8 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { updateProspect } from '@/lib/api';
 import { DETAIL_FIELDS, detailFieldsFor } from '@/lib/leadDetails';
-import { DEPARTMENTS } from '@/lib/prospects';
+import { DEPARTMENTS, SENIORITIES, seniorityOption } from '@/lib/prospects';
+import SenioritySelect from './SenioritySelect';
 
 export { DETAIL_FIELDS };
 
@@ -17,6 +18,7 @@ export const COLUMN_FIELDS = [
   { key: 'email', label: 'Email', type: 'email' },
   { key: 'phone', label: 'Phone', placeholder: '+91 98765 43210' },
   { key: 'job_title', label: 'Job title' },
+  { key: 'seniority', label: 'Seniority', options: SENIORITIES },
   // Empty: the backend reads it from the job title.  Chosen here, a title change never replaces it.
   { key: 'department', label: 'Department', options: DEPARTMENTS },
   { key: 'source', label: 'Source' },
@@ -34,7 +36,12 @@ const text = (value) => (value === null || value === undefined ? '' : String(val
 export function formFor(lead, details = detailFieldsFor(lead)) {
   const custom = lead?.custom_fields || {};
   return Object.fromEntries([
-    ...COLUMN_FIELDS.map((f) => [f.key, text(f.key === 'full_name' ? (lead?.full_name ?? lead?.name) : lead?.[f.key])]),
+    ...COLUMN_FIELDS.map((f) => [
+      f.key,
+      f.key === 'seniority'
+        ? (lead?.seniority_source === 'job_title' ? '' : seniorityOption(lead?.seniority))
+        : text(f.key === 'full_name' ? (lead?.full_name ?? lead?.name) : lead?.[f.key]),
+    ]),
     ...details.map((f) => [f.key, text(custom[f.key] ?? lead?.[f.key])]),
   ]);
 }
@@ -92,7 +99,10 @@ export default function EditLeadDialog({ open, onOpenChange, lead, onSaved }) {
     }
   };
 
-  const field = (f) => (
+  const field = (f) => f.key === 'seniority' ? (
+    <SenioritySelect key={f.key} value={form.seniority} jobTitle={form.job_title}
+      onChange={(seniority) => setForm({ ...form, seniority })} />
+  ) : (
     <label key={f.key} className={`block text-xs font-medium text-muted-foreground ${f.wide ? 'col-span-2' : ''}`}>
       {f.label}{f.required ? ' *' : ''}
       {f.options ? (
