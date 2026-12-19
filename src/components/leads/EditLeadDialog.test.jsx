@@ -3,7 +3,7 @@ import { updateProspect } from '@/lib/api';
 import { detailLabel, leadDetailEntries } from '@/lib/leadDetails';
 import EditLeadDialog, { changesFor, formFor } from './EditLeadDialog';
 
-jest.mock('@/lib/api', () => ({ updateProspect: jest.fn() }));
+jest.mock('@/lib/api', () => ({ updateProspect: jest.fn(), getTitleInference: jest.fn().mockResolvedValue({ data: { seniority: null } }) }));
 jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
 // A lead imported from a CSV: its extra columns were kept as details.
@@ -79,4 +79,37 @@ it('sends "From job title" as no department, so the backend reads it from the ti
   fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'Marketing' } });
   fireEvent.click(screen.getByRole('button', { name: /Save changes/ }));
   await waitFor(() => expect(updateProspect).toHaveBeenLastCalledWith('p-1', { department: 'Marketing' }));
+});
+
+it('saves a chosen seniority without sending the job title', async () => {
+  updateProspect.mockResolvedValue({ data: {} });
+  const lead = { ...ZOYA, seniority: 'director', job_title: 'Sales Manager' };
+  render(<EditLeadDialog open onOpenChange={jest.fn()} lead={lead} onSaved={jest.fn()} />);
+  expect(screen.getByLabelText('Seniority')).toHaveValue('Director');
+  expect(screen.getByLabelText('Job title')).toHaveValue('Sales Manager');
+  fireEvent.change(screen.getByLabelText('Seniority'), { target: { value: 'VP' } });
+  fireEvent.click(screen.getByRole('button', { name: /Save changes/ }));
+  await waitFor(() => expect(updateProspect).toHaveBeenLastCalledWith('p-1', { seniority: 'VP' }));
+});
+
+it('shows an unknown seniority as Others without changing it on an unrelated edit', () => {
+  const before = formFor({ ...ZOYA, seniority: 'Plant Head' });
+  expect(before.seniority).toBe('Others');
+  expect(changesFor(before, { ...before, city: 'Mumbai' })).toEqual({ city: 'Mumbai' });
+});
+
+it('lets a manual selection return to automatic inference', async () => {
+  updateProspect.mockResolvedValue({ data: {} });
+  const lead = { ...ZOYA, job_title: 'Sales Manager', seniority: 'VP', seniority_source: 'manual' };
+  render(<EditLeadDialog open onOpenChange={jest.fn()} lead={lead} onSaved={jest.fn()} />);
+  expect(screen.getByRole('option', { name: 'Automatic from job title' })).not.toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Seniority'), { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: /Save changes/ }));
+  await waitFor(() => expect(updateProspect).toHaveBeenLastCalledWith('p-1', { seniority: null }));
+});
+
+it('keeps inferred seniority in automatic mode when the job title changes', () => {
+  const before = formFor({ ...ZOYA, job_title: 'Sales Manager', seniority: 'Manager', seniority_source: 'job_title' });
+  expect(before.seniority).toBe('');
+  expect(changesFor(before, { ...before, job_title: 'Sales Director' })).toEqual({ job_title: 'Sales Director' });
 });

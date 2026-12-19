@@ -4,6 +4,15 @@ import { PRE_SNAPSHOT_EXPLANATION, S7_EXPLANATION, UNKNOWN_EXPLANATION } from '@
 
 const factor = (feature) => screen.getByTestId(`factor-${feature}`);
 
+it.each(['Others', 'Plant Head'])('shows %s as Others and preserves its recorded points', (value) => {
+  render(<WhyThisScore explanation={{
+    available: true,
+    factors: [{ feature: 'seniority', value, indicator: 'weak', earned: 6, possible: 30 }],
+  }} />);
+  expect(factor('seniority')).toHaveTextContent('Others');
+  expect(factor('seniority')).toHaveTextContent('+6 of 30');
+});
+
 it('shows each factor with the earned and possible points exactly as recorded', () => {
   render(<WhyThisScore explanation={S7_EXPLANATION} />);
   expect(within(factor('seniority')).getByText('+32')).toBeInTheDocument();
@@ -190,4 +199,13 @@ it('shows an explanation without groups as its recorded rows', () => {
   expect(factor('seniority')).toHaveTextContent('VP');
   expect(factor('seniority')).toHaveTextContent('+30');
   expect(screen.getByTestId('data-completeness')).toHaveTextContent('Not recorded');
+});
+
+it('shows unset seniority alongside points from other fields', () => {
+  render(<WhyThisScore explanation={{ available: true, factors: [
+    { feature: 'seniority', value: null, indicator: 'unavailable', earned: 0, possible: 40 },
+    { feature: 'department', value: 'Sales', indicator: 'strong', earned: 20, possible: 20 },
+  ] }} />);
+  expect(factor('seniority')).toHaveTextContent('Seniority not set');
+  expect(factor('department')).toHaveTextContent('+20 of 20');
 });
