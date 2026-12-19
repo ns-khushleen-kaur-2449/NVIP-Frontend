@@ -134,3 +134,69 @@ describe('a suggestion the lead never confirmed', () => {
       { address_choice: 'typed', email: 'aditi.new@example.com' }));
   });
 });
+
+describe('editing the address and resending to another one', () => {
+  const editable = { ...held, id: 'r-5', can_edit_email: true, can_approve: true };
+  const sentOnce = { ...sent, id: 'r-6', can_resend_to: true, email_confirmed_by: 'lead' };
+  const resent = { ...sent, id: 'r-7', can_resend: false, email: 'aditi@work.org', email_confirmed_by: 'team',
+    resent_from_id: 'r-6',
+    history: [{ action: 'resent_as', at: '2030-01-06T07:00:00Z', user_name: 'Priya', old_email: 'aditi@gmail.com',
+      new_email: 'aditi@work.org', prospect_updated: true }] };
+
+  const open = async (rowId, button) => {
+    render(<BrochureRequests canOperate />);
+    const row = await screen.findByTestId(`brochure-request-${rowId}`);
+    fireEvent.click(within(row).getByRole('button', { name: button }));
+    return screen.findByRole('dialog');
+  };
+  const fill = (dialog, email, reason) => {
+    fireEvent.change(within(dialog).getByLabelText('New email'), { target: { value: email } });
+    fireEvent.change(within(dialog).getAllByRole('textbox').find((t) => t.tagName === 'TEXTAREA'), { target: { value: reason } });
+  };
+
+  it('shows each button only with its flag', async () => {
+    api.listBrochureRequests.mockResolvedValue({ data: [editable, sentOnce, { ...held, id: 'r-8' }] });
+    render(<BrochureRequests canOperate />);
+    const edit = await screen.findByTestId('brochure-request-r-5');
+    expect(within(edit).getByRole('button', { name: 'Edit email' })).toBeInTheDocument();
+    expect(within(edit).queryByRole('button', { name: 'Resend to another address' })).not.toBeInTheDocument();
+    const once = screen.getByTestId('brochure-request-r-6');
+    expect(within(once).getByRole('button', { name: 'Resend to another address' })).toBeInTheDocument();
+    expect(within(once).queryByRole('button', { name: 'Edit email' })).not.toBeInTheDocument();
+    const neither = screen.getByTestId('brochure-request-r-8');
+    expect(within(neither).queryByRole('button', { name: /Edit email|Resend to another address/ })).not.toBeInTheDocument();
+  });
+
+  it('edits the email with a reason, not updating the lead unless ticked', async () => {
+    api.listBrochureRequests.mockResolvedValue({ data: [editable] });
+    api.decideBrochureRequest.mockResolvedValue({ data: {} });
+    const dialog = await open('r-5', 'Edit email');
+    expect(within(dialog).getByRole('button', { name: 'Save email' })).toBeDisabled();
+    fill(dialog, 'aditi@work.org', 'Lead emailed us');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save email' }));
+    await waitFor(() => expect(api.decideBrochureRequest).toHaveBeenCalledWith('r-5', 'edit-email', 'Lead emailed us',
+      { email: 'aditi@work.org', update_prospect: false }));
+  });
+
+  it('resends to another address and can update the lead on file', async () => {
+    api.listBrochureRequests.mockResolvedValue({ data: [sentOnce] });
+    api.decideBrochureRequest.mockResolvedValue({ data: {} });
+    const dialog = await open('r-6', 'Resend to another address');
+    fill(dialog, 'aditi@work.org', 'Wants it at work');
+    fireEvent.click(within(dialog).getByRole('checkbox'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send to this address' }));
+    await waitFor(() => expect(api.decideBrochureRequest).toHaveBeenCalledWith('r-6', 'resend-to', 'Wants it at work',
+      { email: 'aditi@work.org', update_prospect: true }));
+  });
+
+  it('shows who confirmed it, the link to the original and the history', async () => {
+    api.listBrochureRequests.mockResolvedValue({ data: [sentOnce, resent] });
+    render(<BrochureRequests canOperate />);
+    const row = await screen.findByTestId('brochure-request-r-7');
+    expect(within(row).getByText('Confirmed by team')).toBeInTheDocument();
+    expect(within(row).getByRole('link', { name: 'Resent from an earlier request' })).toHaveAttribute('href', '#brochure-request-r-6');
+    const history = within(row).getByTestId('history-r-7');
+    expect(history).toHaveTextContent("Created by a resend by Priya: aditi@gmail.com → aditi@work.org (lead's email on file updated)");
+    expect(within(screen.getByTestId('brochure-request-r-6')).queryByText('Confirmed by team')).not.toBeInTheDocument();
+  });
+});

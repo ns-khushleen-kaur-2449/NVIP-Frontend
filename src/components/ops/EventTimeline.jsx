@@ -49,11 +49,17 @@ export function campaignEventItems(events) {
   }));
 }
 
+/** Appointment event types whose plain name reads wrong in the history (`appointment_events.type`). */
+export const APPOINTMENT_EVENT_TITLES = {
+  // A meeting booked without an invite got the lead as attendee later on the call (backend appointments/invite.py).
+  invite_added: 'Invite sent',
+};
+
 /** Appointment events (detail.events) -> items; times are shown in `zone`. */
 export function appointmentEventItems(events, zone) {
   return (events || []).map((e) => ({
     id: e.id, at: e.created_at, reason: e.reason,
-    title: e.summary || humanize(e.type),
+    title: e.summary || APPOINTMENT_EVENT_TITLES[e.type] || humanize(e.type),
     change: e.old_start_at && e.new_start_at
       ? `${formatDateTime(e.old_start_at, zone)} → ${formatDateTime(e.new_start_at, zone)}`
       : (e.from_label && e.to_label && e.from_label !== e.to_label ? `${e.from_label} → ${e.to_label}` : null),

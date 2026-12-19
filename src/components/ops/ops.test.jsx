@@ -1,6 +1,7 @@
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import usePolling from '@/hooks/usePolling';
 import ReasonDialog from './ReasonDialog';
+import { appointmentEventItems } from './EventTimeline';
 import { contactMenuItems } from '@/components/voice/VoiceCampaignDetail';
 import { campaignBanner, insideWindow } from '@/lib/campaignView';
 import { formatDateTime, maskPhone, notificationLink, planToasts, relativeTime, toastText } from '@/lib/ops';
@@ -164,5 +165,17 @@ describe('settings validation and revert summary', () => {
   it('says what a revert changed', () => {
     expect(revertSummary({ restored_stage: 'ENGAGED', requeued_contact_ids: [1, 2], requeued_scheduled_call_ids: [] }))
       .toBe('Stage restored to ENGAGED · 2 campaign contacts requeued');
+  });
+});
+
+describe('appointment history titles', () => {
+  it('labels invite_added "Invite sent" and humanizes types with no label', () => {
+    const items = appointmentEventItems([
+      { id: 1, type: 'invite_added', created_at: '2026-12-18T10:00:00Z', actor: { kind: 'lead_call' } },
+      { id: 2, type: 'email_sent', created_at: '2026-12-18T10:00:02Z', actor: { kind: 'system' } },
+      { id: 3, type: 'invite_added', summary: 'From the server', created_at: '2026-12-18T10:00:03Z' },
+    ], 'UTC');
+    expect(items.map((i) => i.title)).toEqual(['Invite sent', 'Email sent', 'From the server']);
+    expect(items[0].actor).toBe('by the lead, on a call');
   });
 });
