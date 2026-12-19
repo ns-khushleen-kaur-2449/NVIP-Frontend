@@ -26,6 +26,7 @@ import { leadsToCsv, leadsCsvFilename } from '@/lib/leadsCsv';
 import { useAuth } from '@/lib/AuthContext';
 import { formatCurrency, STAGE_OPTIONS } from '@/lib/utils';
 import { DEPARTMENTS, LIST_INCLUDE, toLeadRow } from '@/lib/prospects';
+import SenioritySelect from '@/components/leads/SenioritySelect';
 import { StageBadge, PriorityBadge, StatusBadge } from '@/components/shared/StatusBadges';
 import LeadScorePanel from '@/components/leads/LeadScorePanel';
 import QualificationCard from '@/components/leads/QualificationCard';
@@ -119,7 +120,7 @@ export default function LeadsPage({ agentType = '' }) {
   const [bulkStage, setBulkStage] = useState('');
   const [bulkRunning, setBulkRunning] = useState(false);
   const [showBulkDialog, setShowBulkDialog] = useState(false);
-  const [newLead, setNewLead] = useState({ name: '', email: '', phone: '', job_title: '', department: '', source: 'website', project: '', category: '', sub_category: '', budget_min: '', budget_max: '', location_preference: '', timeline: '', employment: '' });
+  const [newLead, setNewLead] = useState({ name: '', email: '', phone: '', job_title: '', seniority: '', department: '', source: 'website', project: '', category: '', sub_category: '', budget_min: '', budget_max: '', location_preference: '', timeline: '', employment: '' });
   const [countryCode, setCountryCode] = useState('+91');
 
   // Leads are prospects with a lead mapping or at QUALIFIED/CONVERTED. The list and the CSV export share these filters.
@@ -174,7 +175,44 @@ export default function LeadsPage({ agentType = '' }) {
   const [rechecks, setRechecks] = useState(0);
   // The lead just edited: its queued recalculation is waited for too (other "due" scores have no job to wait for).
   const [edited, setEdited] = useState(null);
-  const awaited = (lead) => isPending(lead) || (lead.id === edited && isDue(lead));
+  const waitingForEdited = selectedLead?.id === edited
+    && (isPending(selectedLead) || isDue(selectedLead));
+  const awaited = (lead) =>
+    (isPending(lead) || (lead.id === edited && isDue(lead)))
+    && !(waitingForEdited && lead.id === edited);
+
+  useEffect(() => {
+    if (!waitingForEdited) return undefined;
+    let cancelled = false;
+    let timer;
+    let checks = 0;
+
+    const check = async () => {
+      checks += 1;
+      let finished = false;
+      try {
+        const response = await getProspect(edited);
+        if (cancelled) return;
+        const row = toLeadRow(response.data);
+        finished = !isPending(row) && !isDue(row);
+        setLeads((rows) => rows.map((lead) =>
+          lead.id === row.id ? { ...lead, ...row } : lead));
+        setSelectedLead((open) =>
+          open?.id === row.id ? { ...open, ...row } : open);
+      } catch {
+        // A temporary request failure can be retried within this limit.
+      }
+      if (!cancelled && !finished && checks < 30) {
+        timer = setTimeout(check, 1000);
+      }
+    };
+
+    check();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [edited, selectedLead?.updated_at, waitingForEdited]);
   usePolling(() => { setRechecks((n) => n + 1); return fetchLeads(); }, PENDING_RECHECK_MS, [],
     { enabled: leads.some(awaited) && rechecks < PENDING_RECHECKS });
 
@@ -203,7 +241,7 @@ export default function LeadsPage({ agentType = '' }) {
 
   const handleCreate = async () => {
     try {
-      const { name, email, phone, job_title, department, source, budget_min, budget_max, ...rest } = newLead;
+      const { name, email, phone, job_title, seniority, department, source, budget_min, budget_max, ...rest } = newLead;
       const trimmed = (phone || '').trim();
       // Details with no prospect column are kept in custom_fields.
       const custom_fields = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== ''));
@@ -213,8 +251,9 @@ export default function LeadsPage({ agentType = '' }) {
         full_name: name.trim(),
         email: email || null,
         phone: trimmed ? (trimmed.startsWith('+') ? trimmed : `${countryCode}${trimmed}`) : null,
-        // Columns the lead score reads (seniority comes from the job title), not custom_fields.
+        // Columns the lead score reads, not custom_fields.
         job_title: job_title.trim() || null,
+        seniority: seniority || null,
         department: department || null,
         source: source || 'manual',
         custom_fields,
@@ -222,7 +261,7 @@ export default function LeadsPage({ agentType = '' }) {
       toast.success('Lead created');
       setRechecks(0);
       setShowCreate(false);
-      setNewLead({ name: '', email: '', phone: '', job_title: '', department: '', source: 'website', project: '', category: '', sub_category: '', budget_min: '', budget_max: '', location_preference: '', timeline: '', employment: '' });
+      setNewLead({ name: '', email: '', phone: '', job_title: '', seniority: '', department: '', source: 'website', project: '', category: '', sub_category: '', budget_min: '', budget_max: '', location_preference: '', timeline: '', employment: '' });
       fetchLeads();
     } catch (e) {
       toast.error('Failed to create lead');
@@ -374,9 +413,11 @@ export default function LeadsPage({ agentType = '' }) {
                     className="bg-[hsl(var(--surface-2))] border-border flex-1"
                   />
                 </div>
-                <Input placeholder="Job Title" value={newLead.job_title} onChange={e => setNewLead({...newLead, job_title: e.target.value})} className="bg-[hsl(var(--surface-2))] border-border" />
+                <Input placeholder="Job Title" aria-label="Job title" value={newLead.job_title} onChange={e => setNewLead({...newLead, job_title: e.target.value})} className="bg-[hsl(var(--surface-2))] border-border" />
+                <SenioritySelect value={newLead.seniority} jobTitle={newLead.job_title}
+                  onChange={seniority => setNewLead({...newLead, seniority})} />
                 <select aria-label="Department" value={newLead.department} onChange={e => setNewLead({...newLead, department: e.target.value})} className="h-9 rounded-md border border-border bg-[hsl(var(--surface-2))] px-3 text-sm">
-                  <option value="">Department (from job title)</option>
+                  <option value="">Department</option>
                   {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
                 <Input placeholder="Source" value={newLead.source} onChange={e => setNewLead({...newLead, source: e.target.value})} className="bg-[hsl(var(--surface-2))] border-border" />
@@ -532,7 +573,7 @@ export default function LeadsPage({ agentType = '' }) {
                 </div>
 
                 <LeadScorePanel
-                  key={`${selectedLead.id}:${scoreVersion(selectedLead)}`}
+                  key={`${selectedLead.id}:${selectedLead.updated_at || ''}:${scoreVersion(selectedLead)}`}
                   prospectId={selectedLead.id}
                   onScored={(s) => setLeads((rows) => rows.map((r) => (r.id === selectedLead.id ? {
                     ...r,
@@ -558,7 +599,7 @@ export default function LeadsPage({ agentType = '' }) {
                         <div><span className="text-muted-foreground">Location:</span> <span>{[selectedLead.city, selectedLead.state, selectedLead.country].filter(Boolean).join(', ')}</span></div>
                       )}
                       {selectedLead.job_title && <div><span className="text-muted-foreground">Job title:</span> <span>{selectedLead.job_title}</span></div>}
-                      {selectedLead.seniority && <div><span className="text-muted-foreground">Seniority:</span> <span>{selectedLead.seniority}</span></div>}
+                      <div><span className="text-muted-foreground">Seniority:</span> <span>{selectedLead.seniority || 'Not set'}</span></div>
                       {selectedLead.department && <div><span className="text-muted-foreground">Department:</span> <span>{selectedLead.department}</span></div>}
                       {/* Every other detail the lead has (imported columns, CRM extras), by its own name. */}
                       {leadDetailEntries(selectedLead, { except: ['budget_min', 'budget_max', 'timeline', 'project', 'category', 'sub_category'] }).map((d) => (

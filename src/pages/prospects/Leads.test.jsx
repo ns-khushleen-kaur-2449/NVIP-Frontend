@@ -187,19 +187,36 @@ describe('Archiving and deleting a lead (Tenant Admins)', () => {
 });
 
 describe('Adding a lead', () => {
-  it('sends the job title and department as lead columns, not details', async () => {
+  it('sends job title, seniority override and department as lead columns', async () => {
     renderWithAuth(<LeadsPage />, { user: USERS.rep, path: '/leads' });
     fireEvent.click(await screen.findByTestId('add-lead-button'));
     fireEvent.change(screen.getByTestId('lead-name-input'), { target: { value: 'Asha Rao' } });
     fireEvent.change(screen.getByPlaceholderText('Phone'), { target: { value: '9876543210' } });
-    fireEvent.change(screen.getByPlaceholderText('Job Title'), { target: { value: 'Sales Manager' } });
+    fireEvent.change(screen.getByPlaceholderText('Job Title'), { target: { value: 'Sales Director' } });
+    fireEvent.change(screen.getByLabelText('Seniority'), { target: { value: 'Manager' } });
     fireEvent.change(screen.getByLabelText('Department'), { target: { value: 'Sales' } });
     fireEvent.click(screen.getByTestId('create-lead-submit'));
     await waitFor(() => expect(api.createProspect).toHaveBeenCalledTimes(1));
     const body = api.createProspect.mock.calls[0][0];
-    expect(body).toMatchObject({ full_name: 'Asha Rao', phone: '+919876543210', job_title: 'Sales Manager', department: 'Sales' });
+    expect(body).toMatchObject({ full_name: 'Asha Rao', phone: '+919876543210', job_title: 'Sales Director', seniority: 'Manager', department: 'Sales' });
+    expect(body).toHaveProperty('job_title');
+    expect(body.custom_fields).not.toHaveProperty('seniority');
     expect(body.custom_fields).not.toHaveProperty('job_title');
     expect(body.custom_fields).not.toHaveProperty('department');
+  });
+
+  it('allows automatic seniority inference from a job title', async () => {
+    renderWithAuth(<LeadsPage />, { user: USERS.rep, path: '/leads' });
+    fireEvent.click(await screen.findByTestId('add-lead-button'));
+    fireEvent.change(screen.getByTestId('lead-name-input'), { target: { value: 'Asha Rao' } });
+    fireEvent.change(screen.getByPlaceholderText('Job Title'), { target: { value: 'Sales Director' } });
+    fireEvent.click(screen.getByTestId('create-lead-submit'));
+    await waitFor(() => expect(api.createProspect).toHaveBeenCalledTimes(1));
+    const body = api.createProspect.mock.calls[0][0];
+    expect(body.seniority).toBeNull();
+    expect(body.job_title).toBe('Sales Director');
+    expect(body).toHaveProperty('job_title');
+    expect(body.custom_fields).not.toHaveProperty('seniority');
   });
 });
 
@@ -269,7 +286,9 @@ describe('A lead whose score is being calculated', () => {
     const dialog = within(await screen.findByRole('dialog'));
     fireEvent.change(dialog.getByLabelText('Job title'), { target: { value: 'Sales Director' } });
     // The worker has not finished at the first re-read; it has by the next.
-    api.getProspects.mockResolvedValueOnce(listOf(lead(DUE))).mockResolvedValue(listOf(lead(AFTER)));
+    api.getProspect
+      .mockResolvedValueOnce({ data: lead(DUE) })
+      .mockResolvedValue({ data: lead(AFTER) });
     fireEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(screen.getByTestId('score-status')).toHaveTextContent('Recalculation due'));
     // In the open panel only: the list row no longer shows freshness chips.
@@ -277,10 +296,14 @@ describe('A lead whose score is being calculated', () => {
       .toEqual(['RECALCULATION DUE']);
     expect(within(screen.getByTestId('score-cell-p9')).queryByTestId('freshness-chip')).not.toBeInTheDocument();
 
-    await act(async () => { jest.advanceTimersByTime(10000); });
+    await waitFor(() => expect(api.getProspect).toHaveBeenCalledTimes(2));
+    await act(async () => { jest.advanceTimersByTime(1000); });
     await waitFor(() => expect(screen.getByTestId('score-status')).toHaveTextContent('Current'));
     expect(api.getLeadScore).toHaveBeenCalledTimes(3);
     expect(within(screen.getByTestId('score-cell-p9')).getByText('52')).toBeInTheDocument();
+    const detailReads = api.getProspect.mock.calls.length;
+    await act(async () => { jest.advanceTimersByTime(120000); });
+    expect(api.getProspect).toHaveBeenCalledTimes(detailReads);
   });
 
   it('waits for the recalculation of the lead just edited, but not for other scores due one', async () => {
@@ -296,8 +319,11 @@ describe('A lead whose score is being calculated', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Edit/ }));
     const dialog = within(await screen.findByRole('dialog'));
     fireEvent.change(dialog.getByLabelText('Name'), { target: { value: 'Asha R.' } });
-    api.getProspects.mockResolvedValue(listOf(lead({ ...SCORED, lead_score: 52, calculated_at: '2026-11-06T11:00:00Z' })));
+    api.getProspect.mockResolvedValue({
+      data: lead({ ...SCORED, lead_score: 52, calculated_at: '2026-11-06T11:00:00Z' }),
+    });
     fireEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(within(screen.getByTestId('score-cell-p9')).getByText('52')).toBeInTheDocument());
   });
 });
