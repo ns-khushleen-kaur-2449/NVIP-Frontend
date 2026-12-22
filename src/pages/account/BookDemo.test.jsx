@@ -4,6 +4,7 @@ import BookDemo, { POLL_MS } from './BookDemo';
 import * as api from '@/lib/api';
 import { WorkspaceHeader } from '@/components/layout/WorkspaceHeader';
 import { formatClock, toE164 } from '@/components/demos/demoUi';
+import { transcriptTurns } from '@/components/demos/DemoTranscript';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
 
 jest.mock('@/lib/api');
@@ -43,6 +44,13 @@ const fill = (phone, consent = true) => {
   fireEvent.change(screen.getByLabelText('Phone number to call'), { target: { value: phone } });
   if (consent) fireEvent.click(within(form()).getByRole('checkbox'));
 };
+// The demos and calls sit under tabs, and a demo's details open in its row.
+const openTab = async (name) => fireEvent.click(await screen.findByRole('tab', { name: new RegExp(name) }));
+const callHistory = async () => {
+  await openTab('Receptionist calls');
+  return screen.getByRole('tabpanel', { name: /Receptionist calls/ });
+};
+const openDetails = (row) => fireEvent.click(within(row).getByRole('button', { name: /Details/ }));
 
 describe('phone numbers', () => {
   it('accepts international numbers in common formats and refuses the rest', () => {
@@ -57,7 +65,7 @@ describe('Book a Demo page', () => {
   it('shows empty lists and the profile the request will use', async () => {
     renderPage();
     expect(await screen.findByText('No demos booked yet.')).toBeInTheDocument();
-    expect(screen.getByText('No demo requests yet.')).toBeInTheDocument();
+    expect(within(await callHistory()).getByText('No demo requests yet.')).toBeInTheDocument();
     expect(within(form()).getByText(USERS.tenant_admin.name)).toBeInTheDocument();
     expect(within(form()).getByText(USERS.tenant_admin.email)).toBeInTheDocument();
     expect(within(form()).queryByLabelText(/email/i)).not.toBeInTheDocument(); // never asked again
@@ -68,7 +76,7 @@ describe('Book a Demo page', () => {
     const renderAs = (tenant) => renderWithAuth(<BookDemo />,
       { user: { ...USERS.tenant_admin, tenant }, path: '/book-demo' });
     const shown = async () => {
-      await screen.findByText('No demo requests yet.');
+      await screen.findByText('No demos booked yet.');
       return within(form()).getByTestId('demo-timezone');
     };
     // The browser reports India under its old name, whatever machine runs the tests.
@@ -109,7 +117,7 @@ describe('Book a Demo page', () => {
 
   it('refuses a number without a country code without calling the backend', async () => {
     renderPage();
-    await screen.findByText('No demo requests yet.');
+    await screen.findByText('No demos booked yet.');
     fill('98765 43210');
     fireEvent.click(within(form()).getByRole('button', { name: /Request a call/ }));
     expect(await within(form()).findByRole('alert')).toHaveTextContent(/country code/);
@@ -118,7 +126,7 @@ describe('Book a Demo page', () => {
 
   it('sends E.164, consent, the browser timezone and a key, then shows the request as queued (not booked)', async () => {
     renderPage();
-    await screen.findByText('No demo requests yet.');
+    await screen.findByText('No demos booked yet.');
     api.createDemoRequest.mockResolvedValue({ data: request() });
     respond({ requests: [request()] });
     fill('+91 98765 43210');
@@ -138,7 +146,7 @@ describe('Book a Demo page', () => {
 
   it('sends no business context when none is filled (the optional fields stay optional)', async () => {
     renderPage();
-    await screen.findByText('No demo requests yet.');
+    await screen.findByText('No demos booked yet.');
     expect(within(form()).getByText(/personalise the demo call to your business/)).toBeInTheDocument();
     api.createDemoRequest.mockResolvedValue({ data: request() });
     fill('+91 98765 43210');
@@ -150,7 +158,7 @@ describe('Book a Demo page', () => {
 
   it('sends only the business context fields that are filled, trimmed', async () => {
     renderPage();
-    await screen.findByText('No demo requests yet.');
+    await screen.findByText('No demos booked yet.');
     api.createDemoRequest.mockResolvedValue({ data: request() });
     fill('+91 98765 43210');
     fireEvent.change(screen.getByLabelText('What do you sell?'), { target: { value: '  Clinic booking app ' } });
@@ -164,7 +172,7 @@ describe('Book a Demo page', () => {
 
   it('shows the backend refusal and never a success', async () => {
     renderPage();
-    await screen.findByText('No demo requests yet.');
+    await screen.findByText('No demos booked yet.');
     api.createDemoRequest.mockRejectedValue({ response: { status: 422, data: { detail: {
       code: 'invalid_phone', message: 'Enter a valid phone number, including the country code.' } } } });
     fill('+91 12345 67890');
@@ -176,7 +184,7 @@ describe('Book a Demo page', () => {
 
   it('explains a request already in progress and shows it', async () => {
     renderPage();
-    await screen.findByText('No demo requests yet.');
+    await screen.findByText('No demos booked yet.');
     api.createDemoRequest.mockRejectedValue({ response: { status: 409, data: { detail: {
       code: 'request_in_progress', message: "You already have a demo request in progress. We'll call you shortly." } } } });
     respond({ requests: [request({ status: 'calling' })] });
@@ -189,7 +197,7 @@ describe('Book a Demo page', () => {
 
   it('retries a request that got no answer with the same idempotency key', async () => {
     renderPage();
-    await screen.findByText('No demo requests yet.');
+    await screen.findByText('No demos booked yet.');
     api.createDemoRequest.mockRejectedValueOnce(new Error('Network Error')).mockResolvedValueOnce({ data: request() });
     fill('+919876543210');
     fireEvent.click(within(form()).getByRole('button', { name: /Request a call/ }));
@@ -222,22 +230,41 @@ describe('Book a Demo page', () => {
       ],
     });
     renderPage();
-    const requests = await screen.findByRole('region', { name: 'Demo requests table' });
-    expect(within(requests).getByText('Ended without booking')).toBeInTheDocument();
-    expect(within(requests).getByText('Answered')).toBeInTheDocument();
-    expect(within(requests).getByText('2 min 5 s')).toBeInTheDocument();
-    expect(within(requests).getByText('Failed')).toBeInTheDocument();
-    expect(within(requests).getByText('Our AI receptionist is not set up yet.')).toBeInTheDocument();
+    // A demo going on now is what the page opens on.
+    expect(within(await screen.findByTestId('booking-b-live-00000')).getByText('In progress')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Upcoming/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('next-demo')).toHaveTextContent('Your demo is live now');
+    await openTab('Past');
     const done = screen.getByTestId('booking-b-done-00000');
     expect(within(done).getByText('Completed')).toBeInTheDocument();
     expect(within(done).getByText('15 min 0 s')).toBeInTheDocument();
+    expect(within(done).queryByText('Delivered')).not.toBeInTheDocument(); // details stay closed until asked for
+    openDetails(done);
     expect(within(done).getByText('Logged only (not sent)')).toBeInTheDocument();
     expect(within(done).getByText('Delivered')).toBeInTheDocument();
     expect(within(done).queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
     const noShow = screen.getByTestId('booking-b-noshow-000');
     expect(within(noShow).getByText('No show')).toBeInTheDocument();
+    openDetails(noShow);
     expect(within(noShow).getByText('Attempt 3 of 3')).toBeInTheDocument();
-    expect(within(screen.getByTestId('booking-b-live-00000')).getByText('In progress')).toBeInTheDocument();
+    const requests = await callHistory();
+    expect(within(requests).getByText('Ended without booking')).toBeInTheDocument();
+    expect(within(requests).getByText('Answered')).toBeInTheDocument();
+    expect(within(requests).getByText('2 min 5 s')).toBeInTheDocument();
+    expect(within(requests).getByText('Failed')).toBeInTheDocument();
+    expect(within(requests).getByText('Our AI receptionist is not set up yet.')).toBeInTheDocument();
+  });
+
+  it('opens on the tab that has something to show and moves between tabs with the arrow keys', async () => {
+    respond({ requests: [request({ id: 'r-only', status: 'failed' })] });
+    renderPage();
+    const history = await screen.findByRole('tab', { name: /Receptionist calls/ });
+    expect(history).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(history, { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: /Upcoming/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('No demos booked yet.')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('tab', { name: /Upcoming/ }), { key: 'ArrowLeft' });
+    expect(await screen.findByTestId('request-r-only')).toBeInTheDocument();
   });
 
   it('follows an open request until the backend says it is booked', async () => {
@@ -250,8 +277,10 @@ describe('Book a Demo page', () => {
       respond({ requests: [request({ status: 'booked', booking_id: 'b1' })], bookings: [booking()] });
       await act(async () => { jest.advanceTimersByTime(POLL_MS); });
       await waitFor(() => expect(screen.queryByRole('region', { name: 'Your demo request' })).not.toBeInTheDocument());
-      expect(within(screen.getByRole('region', { name: 'Demo requests table' })).getByText('Booked')).toBeInTheDocument();
       expect(screen.getByTestId(`booking-${booking().id}`)).toBeInTheDocument();
+      expect(screen.getByTestId('next-demo')).toHaveTextContent('Your next demo');
+      fireEvent.click(screen.getByRole('tab', { name: /Receptionist calls/ }));
+      expect(within(screen.getByRole('tabpanel', { name: /Receptionist calls/ })).getByText('Booked')).toBeInTheDocument();
       const calls = api.getDemoRequests.mock.calls.length;
       await act(async () => { jest.advanceTimersByTime(POLL_MS * 3); });
       expect(api.getDemoRequests.mock.calls.length).toBe(calls); // settled: no more polling
@@ -266,7 +295,7 @@ describe('Book a Demo page', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('could not be loaded');
     fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByText('No demo requests yet.')).toBeInTheDocument();
+    expect(await screen.findByText('No demos booked yet.')).toBeInTheDocument();
   });
 
   it('cancels a booked demo only after the warning that it stays used', async () => {
@@ -290,7 +319,7 @@ describe('Book a Demo page', () => {
     const card = await screen.findByRole('region', { name: 'Your demo request' });
     const said = `The call couldn't be connected (phone line problem). We'll try again at ${formatClock(retryAt)}.`;
     expect(within(card).getByText(said)).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Demo requests table' })).getByText(said)).toBeInTheDocument();
+    expect(within(screen.getByRole('tabpanel', { name: /Receptionist calls/ })).getByText(said)).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Cancel request' })).toBeInTheDocument(); // queued again: cancellable
   });
 
@@ -406,9 +435,35 @@ describe('call transcripts', () => {
     api.getDemoBookingTranscript.mockResolvedValue({ data: { calls: [call({ transcript: "AI: Hi, I'm the Outbound SDR agent." })] } });
     renderPage();
     const row = await screen.findByTestId(`booking-${booking().id}`);
-    fireEvent.click(within(row).getByRole('button', { name: 'Show transcript' }));
-    expect(await within(row).findByText("AI: Hi, I'm the Outbound SDR agent.")).toBeInTheDocument();
+    expect(api.getDemoBookingTranscript).not.toHaveBeenCalled();
+    openDetails(row);
+    expect(await within(row).findByText("Hi, I'm the Outbound SDR agent.")).toBeInTheDocument();
     expect(api.getDemoBookingTranscript).toHaveBeenCalledWith(booking().id);
+  });
+
+  it('lays the transcript out as turns, keeping lines without a speaker in the turn above', () => {
+    expect(transcriptTurns('AI: Hello.\nUser: Hi there.\nstill me\n\nAssistant: Great.')).toEqual([
+      { speaker: 'agent', text: 'Hello.' }, { speaker: 'caller', text: 'Hi there.\nstill me' }, { speaker: 'agent', text: 'Great.' },
+    ]);
+    expect(transcriptTurns('No speaker here')).toEqual([{ speaker: null, text: 'No speaker here' }]);
+  });
+
+  it('keeps a place for the call recording, and plays it once the call carries one', async () => {
+    respond({ bookings: [booking({ status: 'completed', demo_call: ended, call_duration_seconds: 720, cancellable: false })] });
+    api.getDemoBookingTranscript.mockResolvedValue({ data: { calls: [call({ transcript: 'AI: Hello.' })] } });
+    renderPage();
+    let row = await screen.findByTestId(`booking-${booking().id}`);
+    openDetails(row);
+    const placeholder = await within(row).findByRole('region', { name: 'Call recording' });
+    expect(placeholder).toHaveTextContent('The call recording will be available here soon.');
+    expect(within(placeholder).queryByTestId('call-recording-audio')).not.toBeInTheDocument();
+    cleanup();
+    api.getDemoBookingTranscript.mockResolvedValue({ data: { calls: [call({ transcript: 'AI: Hello.',
+      recording_url: 'https://example.test/rec.mp3' })] } });
+    renderPage();
+    row = await screen.findByTestId(`booking-${booking().id}`);
+    openDetails(row);
+    expect(await within(row).findByTestId('call-recording-audio')).toHaveAttribute('src', 'https://example.test/rec.mp3');
   });
 
   it('says so when no transcript has arrived yet', async () => {
@@ -425,13 +480,16 @@ describe('call transcripts', () => {
       () => `request-${request().id}`],
     ['booking', (callView) => ({ bookings: [booking({ status: 'completed', cancellable: false, demo_call: callView })] }),
       () => `booking-${booking().id}`],
-  ])('the transcript option on a %s', (_kind, rows, testId) => {
+  ])('the transcript option on a %s', (kind, rows, testId) => {
     const shown = async (callView) => {
       cleanup();                                   // each check sees only its own render
       respond(rows(callView));
+      api.getDemoBookingTranscript.mockClear();
       renderPage();
       const row = await screen.findByTestId(testId());
-      return Boolean(within(row).queryByRole('button', { name: 'Show transcript' }));
+      if (kind === 'request') return Boolean(within(row).queryByRole('button', { name: 'Show transcript' }));
+      openDetails(row);                            // a demo's recording and transcript load with its details
+      return api.getDemoBookingTranscript.mock.calls.length > 0;
     };
 
     it('1. is offered for a connected, completed call with a transcript', async () => {
@@ -469,7 +527,7 @@ describe('call transcripts', () => {
       call({ attempt_number: 2, attempts: 2, transcript: 'AI: Second try.' }),
     ] } });
     fireEvent.click(within(row).getByRole('button', { name: 'Try again' }));
-    expect(await within(row).findByText('AI: Second try.')).toBeInTheDocument();
+    expect(await within(row).findByText('Second try.')).toBeInTheDocument();
     expect(within(row).getByText(/Call 2/)).toBeInTheDocument();
   });
 });
@@ -494,11 +552,19 @@ describe('demo results (after a completed demo call)', () => {
     demo_call: { status: 'ended', outcome: 'answered', attempt_number: 1, attempts: 1, has_transcript: false },
   });
   const results = () => screen.findByRole('region', { name: 'Demo results' });
+  const resultOf = async (id, name) => {
+    const row = await screen.findByTestId(`booking-${id}`);
+    openDetails(row);
+    return within(row).getByRole('article', { name: `${name} demo result` });
+  };
 
   it('says it was a demo, what a plan gives and how to get it, with Buy a plan going to Billing', async () => {
     respond({ bookings: [completed('demo_sdr_outbound', 'Outbound SDR')] });
     renderPage();
-    const card = within(await results()).getByRole('article', { name: 'Outbound SDR demo result' });
+    const banner = await results();
+    expect(banner).toHaveTextContent("You've tried Outbound SDR. Ready for the real thing?");
+    expect(within(banner).getByRole('link', { name: /Buy a plan/ })).toHaveAttribute('href', '/billing');
+    const card = await resultOf('b-demo_sdr_outbound', 'Outbound SDR');
     expect(within(card).getByText('Your Outbound SDR demo is complete')).toBeInTheDocument();
     expect(within(card).getByText(/This was a demo call\. It used sample details, not your real data/)).toBeInTheDocument();
     expect(within(card).getByText(/calls your real leads, qualifies them and books meetings/)).toBeInTheDocument();
@@ -510,7 +576,7 @@ describe('demo results (after a completed demo call)', () => {
   it('shows HireSmartz an example score card, clearly not a score of the call', async () => {
     respond({ bookings: [completed('demo_hiring', 'HireSmartz')] });
     renderPage();
-    const card = within(await results()).getByRole('article', { name: 'HireSmartz demo result' });
+    const card = await resultOf('b-demo_hiring', 'HireSmartz');
     const scores = within(card).getByRole('region', { name: 'Example candidate score' });
     expect(within(scores).getByText('Example')).toBeInTheDocument();
     expect(within(scores).getByText(/This is an example, not a score of your call/)).toBeInTheDocument();
@@ -521,11 +587,11 @@ describe('demo results (after a completed demo call)', () => {
   it('tells each demo apart by its key, not its name, with a safe text for an unknown one', async () => {
     respond({ bookings: [completed('demo_real_estate', 'Property tour'), completed('something_new', 'New agent')] });
     renderPage();
-    const region = await results();
-    const estate = within(region).getByRole('article', { name: 'Property tour demo result' });
+    expect(await results()).toHaveTextContent("You've tried Property tour and New agent.");
+    const estate = await resultOf('b-demo_real_estate', 'Property tour');
     expect(within(estate).getByText(/books site visits on your calendar/)).toBeInTheDocument();
     expect(within(estate).queryByRole('region', { name: 'Example candidate score' })).not.toBeInTheDocument();
-    const unknown = within(region).getByRole('article', { name: 'New agent demo result' });
+    const unknown = await resultOf('b-something_new', 'New agent');
     expect(within(unknown).getByText(/Your own AI agent working on your real business/)).toBeInTheDocument();
   });
 
@@ -534,9 +600,13 @@ describe('demo results (after a completed demo call)', () => {
       id: `b-${index}`, status, demo_agent: demo('demo_hiring', 'HireSmartz'), cancellable: false }));
     respond({ bookings: rows });
     renderPage();
-    expect(await screen.findByRole('region', { name: 'Demo bookings' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Your demos and calls' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Demo results' })).not.toBeInTheDocument();
-    expect(screen.queryByText(/demo is complete/)).not.toBeInTheDocument();
+    for (const tab of ['Upcoming', 'Past']) {
+      await openTab(tab);
+      screen.getAllByRole('button', { name: /Details/ }).forEach((button) => fireEvent.click(button));
+      expect(screen.queryByText(/demo is complete/)).not.toBeInTheDocument();
+    }
   });
 
   it('opens the Billing page from Buy a plan', async () => {
