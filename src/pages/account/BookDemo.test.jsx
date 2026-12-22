@@ -14,7 +14,7 @@ const request = (overrides = {}) => ({
   id: 'a1b2c3d4-0000-4000-8000-000000000001', status: 'queued', status_reason: null, phone_e164: '+919876543210',
   timezone: 'Asia/Kolkata', timezone_source: 'browser', call_consent_at: NOW, demo_agent_id: null, demo_agent: null,
   receptionist_attempts: 0, next_attempt_at: NOW, receptionist_call: null, call_started_at: null, call_ended_at: null,
-  call_duration_seconds: null, booking_id: null, created_at: NOW, updated_at: NOW, ...overrides,
+  call_duration_seconds: null, booking_id: null, booked_demo_agents: [], created_at: NOW, updated_at: NOW, ...overrides,
 });
 const booking = (overrides = {}) => ({
   id: 'b1b2c3d4-0000-4000-8000-000000000001', demo_request_id: 'a1b2c3d4-0000-4000-8000-000000000001',
@@ -32,10 +32,15 @@ const respond = ({ requests = [], bookings = [] } = {}) => {
   api.getDemoRequests.mockResolvedValue(listed(requests));
   api.getDemoBookings.mockResolvedValue(listed(bookings));
 };
+const ALL_USED = 'All demos for your workspace have been booked or used. To try a product further, choose a plan.';
+const allowance = (can_request = true) => api.getDemoAllowance.mockResolvedValue({ data: {
+  can_request, all_demos_used: !can_request, offered: 4, remaining: can_request ? 2 : 0,
+  message: can_request ? null : ALL_USED } });
 
 beforeEach(() => {
   jest.resetAllMocks();
   respond();
+  allowance();
 });
 
 const renderPage = () => renderWithAuth(<BookDemo />, { user: USERS.tenant_admin, path: '/book-demo' });
@@ -448,22 +453,73 @@ describe('call transcripts', () => {
     expect(transcriptTurns('No speaker here')).toEqual([{ speaker: null, text: 'No speaker here' }]);
   });
 
-  it('keeps a place for the call recording, and plays it once the call carries one', async () => {
-    respond({ bookings: [booking({ status: 'completed', demo_call: ended, call_duration_seconds: 720, cancellable: false })] });
-    api.getDemoBookingTranscript.mockResolvedValue({ data: { calls: [call({ transcript: 'AI: Hello.' })] } });
-    renderPage();
-    let row = await screen.findByTestId(`booking-${booking().id}`);
-    openDetails(row);
-    const placeholder = await within(row).findByRole('region', { name: 'Call recording' });
-    expect(placeholder).toHaveTextContent('The call recording will be available here soon.');
-    expect(within(placeholder).queryByTestId('call-recording-audio')).not.toBeInTheDocument();
-    cleanup();
-    api.getDemoBookingTranscript.mockResolvedValue({ data: { calls: [call({ transcript: 'AI: Hello.',
-      recording_url: 'https://example.test/rec.mp3' })] } });
-    renderPage();
-    row = await screen.findByTestId(`booking-${booking().id}`);
-    openDetails(row);
-    expect(await within(row).findByTestId('call-recording-audio')).toHaveAttribute('src', 'https://example.test/rec.mp3');
+  describe('demo call recordings', () => {
+    const completedWith = (calls) => {
+      respond({ bookings: [booking({ status: 'completed', demo_call: ended, call_duration_seconds: 720, cancellable: false })] });
+      api.getDemoBookingTranscript.mockResolvedValue({ data: { calls } });
+    };
+    const recordingOf = async () => {
+      renderPage();
+      const row = await screen.findByTestId(`booking-${booking().id}`);
+      openDetails(row);
+      return within(row).findByRole('region', { name: 'Call recording' });
+    };
+    const notFound = { response: { status: 404, data: { detail: { code: 'recording_not_found',
+      message: 'No recording for this demo call.' } } } };
+
+    it('offers Play recording only when the call has one, and fetches the link only on play', async () => {
+      completedWith([call({ transcript: 'AI: Hello.', has_recording: true })]);
+      api.getDemoBookingRecording.mockResolvedValue({ data: { url: 'https://example.test/rec.mp3', expires_at: NOW } });
+      const region = await recordingOf();
+      expect(api.getDemoBookingRecording).not.toHaveBeenCalled();
+      fireEvent.click(within(region).getByRole('button', { name: /Play recording/ }));
+      expect(await within(region).findByTestId('call-recording-audio')).toHaveAttribute('src', 'https://example.test/rec.mp3');
+      expect(api.getDemoBookingRecording).toHaveBeenCalledWith(booking().id, 1);
+    });
+
+    it('says a call without a recording was not recorded, and never asks for it', async () => {
+      completedWith([call({ transcript: 'AI: Hello.', has_recording: false })]);
+      const region = await recordingOf();
+      expect(region).toHaveTextContent('This call was not recorded.');
+      expect(within(region).queryByRole('button', { name: /Play recording/ })).not.toBeInTheDocument();
+      expect(api.getDemoBookingRecording).not.toHaveBeenCalled();
+    });
+
+    it('treats a 404 recording_not_found as no recording', async () => {
+      completedWith([call({ transcript: 'AI: Hello.', has_recording: true })]);
+      api.getDemoBookingRecording.mockRejectedValue(notFound);
+      const region = await recordingOf();
+      fireEvent.click(within(region).getByRole('button', { name: /Play recording/ }));
+      expect(await within(region).findByText(/This call was not recorded/)).toBeInTheDocument();
+      expect(within(region).queryByTestId('call-recording-audio')).not.toBeInTheDocument();
+    });
+
+    it('fetches a fresh link when the old one fails, once, and then offers to try again', async () => {
+      completedWith([call({ transcript: 'AI: Hello.', has_recording: true })]);
+      api.getDemoBookingRecording
+        .mockResolvedValueOnce({ data: { url: 'https://example.test/old.mp3', expires_at: NOW } })
+        .mockResolvedValueOnce({ data: { url: 'https://example.test/new.mp3', expires_at: NOW } });
+      const region = await recordingOf();
+      fireEvent.click(within(region).getByRole('button', { name: /Play recording/ }));
+      fireEvent.error(await within(region).findByTestId('call-recording-audio'));   // the link expired
+      await waitFor(() => expect(within(region).getByTestId('call-recording-audio'))
+        .toHaveAttribute('src', 'https://example.test/new.mp3'));
+      expect(api.getDemoBookingRecording).toHaveBeenCalledTimes(2);
+      fireEvent.error(within(region).getByTestId('call-recording-audio'));           // fails again: stop asking
+      expect(await within(region).findByRole('alert')).toHaveTextContent('The recording could not be played.');
+      expect(within(region).getByRole('button', { name: /Try again/ })).toBeInTheDocument();
+      expect(api.getDemoBookingRecording).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows no recording section for a Receptionist call', async () => {
+      respond({ requests: [request({ status: 'booked', receptionist_call: ended })] });
+      api.getDemoRequestTranscript.mockResolvedValue({ data: { calls: [call({ transcript: 'AI: Hello.' })] } });
+      renderPage();
+      const row = await screen.findByTestId(`request-${request().id}`);
+      fireEvent.click(within(row).getByRole('button', { name: 'Show transcript' }));
+      expect(await within(row).findByText('Hello.')).toBeInTheDocument();
+      expect(within(row).queryByRole('region', { name: 'Call recording' })).not.toBeInTheDocument();
+    });
   });
 
   it('says so when no transcript has arrived yet', async () => {
@@ -529,6 +585,84 @@ describe('call transcripts', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'Try again' }));
     expect(await within(row).findByText('Second try.')).toBeInTheDocument();
     expect(within(row).getByText(/Call 2/)).toBeInTheDocument();
+  });
+});
+
+describe('all demos used', () => {
+  const dialog = () => screen.findByRole('dialog', { name: 'All demos used' });
+  // The footer's Close (the dialog's corner X is also named Close).
+  const closeDialog = (popup) => fireEvent.click(within(popup).getAllByRole('button', { name: 'Close' })
+    .find((button) => button.textContent === 'Close'));
+
+  it('on arrival, turns Request a call off and explains why, with Choose a plan and Close', async () => {
+    allowance(false);
+    renderPage();
+    const popup = await dialog();
+    expect(popup).toHaveTextContent(ALL_USED);
+    expect(within(popup).getByRole('link', { name: /Choose a plan/ })).toHaveAttribute('href', '/billing');
+    closeDialog(popup);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    fill('+919876543210');
+    expect(within(form()).getByRole('button', { name: /Request a call/ })).toBeDisabled();
+    expect(within(form()).getByRole('link', { name: 'Choose a plan' })).toHaveAttribute('href', '/billing');
+  });
+
+  it('keeps the form usable while demos remain, or when the allowance cannot be read', async () => {
+    renderPage();
+    await screen.findByText('No demos booked yet.');
+    fill('+919876543210');
+    expect(within(form()).getByRole('button', { name: /Request a call/ })).toBeEnabled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    cleanup();
+    api.getDemoAllowance.mockRejectedValue(new Error('down'));
+    renderPage();
+    await screen.findByText('No demos booked yet.');
+    fill('+919876543210');
+    expect(within(form()).getByRole('button', { name: /Request a call/ })).toBeEnabled();
+  });
+
+  it('shows the same pop-up when the backend refuses the request with all_demos_used', async () => {
+    renderPage();
+    await screen.findByText('No demos booked yet.');
+    api.createDemoRequest.mockRejectedValue({ response: { status: 409, data: { detail: {
+      code: 'all_demos_used', message: ALL_USED } } } });
+    fill('+919876543210');
+    fireEvent.click(within(form()).getByRole('button', { name: /Request a call/ }));
+    const popup = await dialog();
+    expect(popup).toHaveTextContent(ALL_USED);
+    closeDialog(popup);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(within(form()).getByRole('button', { name: /Request a call/ })).toBeDisabled();
+    expect(within(form()).queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('opens Billing from Choose a plan', async () => {
+    allowance(false);
+    renderWithAuth(<BookDemo />, { user: USERS.tenant_admin, path: '/book-demo',
+      routes: <Route path="/billing" element={<p>Billing page</p>} /> });
+    fireEvent.click(within(await dialog()).getByRole('link', { name: /Choose a plan/ }));
+    expect(await screen.findByText('Billing page')).toBeInTheDocument();
+  });
+});
+
+describe('agents chosen on a Receptionist call', () => {
+  const agent = (slug, name) => ({ id: `d-${slug}`, slug, name, demo_minutes: 6, agent_key: `demo_${slug}` });
+
+  it('lists every agent the request booked', async () => {
+    respond({ requests: [request({ status: 'booked',
+      booked_demo_agents: [agent('sdr_outbound', 'Outbound SDR'), agent('hiring', 'HireSmartz')] })] });
+    renderPage();
+    const row = within(await callHistory()).getByTestId(`request-${request().id}`);
+    expect(within(row).getByText('Agents chosen')).toBeInTheDocument();
+    expect(within(row).getByTestId('agents-chosen')).toHaveTextContent('Outbound SDR and HireSmartz');
+  });
+
+  it('says none is chosen while the list is empty', async () => {
+    respond({ requests: [request({ status: 'ended_no_booking', booked_demo_agents: [] })] });
+    renderPage();
+    const row = within(await callHistory()).getByTestId(`request-${request().id}`);
+    expect(within(row).getByText('Agent chosen')).toBeInTheDocument();
+    expect(within(row).getByText('Not chosen yet')).toBeInTheDocument();
   });
 });
 

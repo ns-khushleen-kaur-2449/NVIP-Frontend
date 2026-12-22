@@ -23,37 +23,81 @@ export function transcriptTurns(text) {
   return turns;
 }
 
-const BARS = [6, 10, 16, 9, 20, 13, 7, 18, 24, 12, 8, 15, 22, 11, 6, 14, 19, 9, 16, 10, 7, 13, 21, 12, 8, 17, 11, 6];
+const notFound = (failure) => failure?.response?.status === 404
+  && failure.response.data?.detail?.code === 'recording_not_found';
 
 /**
- * The call recording.  The API does not send recordings yet: until a call carries `recording_url`, this is a
- * placeholder in the player's place.  When it does, the same spot becomes a real player.
+ * A demo call's recording.  It exists only when the person agreed to be recorded on the call (`has_recording`).
+ * Pressing play asks the backend for a playback link (`load()` → `{ url, expires_at }`).  The link lasts about
+ * 30 minutes and is never cached: it lives only in this player, and a link that fails (usually expired) is fetched
+ * again once.  A 404 `recording_not_found` means the call has no recording.
  */
-export function CallRecording({ url, duration }) {
+export function CallRecording({ load, hasRecording, duration }) {
+  const [state, setState] = useState('idle'); // idle | loading | ready | missing | failed
+  const [url, setUrl] = useState(null);
+  const retried = useRef(false);
+  const loader = useRef(load);
+  loader.current = load;
+
+  const fetchLink = useCallback(async () => {
+    setState('loading');
+    try {
+      const { data } = await loader.current();
+      if (!data?.url) throw new Error('no link');
+      setUrl(data.url);
+      setState('ready');
+    } catch (failure) {
+      setUrl(null);
+      setState(notFound(failure) ? 'missing' : 'failed');
+    }
+  }, []);
+
+  const play = () => {
+    retried.current = false;
+    fetchLink();
+  };
+
+  // The audio could not load its link (it expired, or storage refused it): fetch a fresh link once, then give up.
+  const onAudioError = () => {
+    if (retried.current) {
+      setUrl(null);
+      setState('failed');
+      return;
+    }
+    retried.current = true;
+    fetchLink();
+  };
+
+  const missing = !hasRecording || state === 'missing';
   return (
     <section aria-label="Call recording" className="rounded-xl border border-border bg-card p-3">
       <h5 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         <Headphones className="h-3.5 w-3.5" aria-hidden="true" /> Recording
       </h5>
-      {url ? (
-        <audio controls preload="none" src={url} className="mt-2 w-full" data-testid="call-recording-audio" />
-      ) : (
-        <>
-          <div className="mt-2 flex items-center gap-3" aria-hidden="true">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[hsl(var(--surface-2))] text-muted-foreground">
-              <Play className="ml-0.5 h-4 w-4" />
-            </span>
-            <span className="flex h-8 flex-1 items-center gap-[3px] overflow-hidden">
-              {BARS.map((height, index) => (
-                <span key={index} className="w-[3px] shrink-0 rounded-full bg-border" style={{ height }} />
-              ))}
-            </span>
-            <span className="ops-num shrink-0 text-xs text-muted-foreground">
-              {duration != null ? formatDuration(duration) : '—'}
-            </span>
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">The call recording will be available here soon.</p>
-        </>
+      {missing && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          This call was not recorded. Demo calls are recorded only when you agree to it on the call.
+        </p>
+      )}
+      {!missing && url && (
+        // A fresh link right after a press of play: it starts on its own; the controls stay for pausing and seeking.
+        <audio key={url} controls autoPlay preload="auto" src={url} className="mt-2 w-full"
+          data-testid="call-recording-audio" onError={onAudioError}
+          onLoadedData={() => { retried.current = false; }} />
+      )}
+      {!missing && !url && (
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <OpsButton size="sm" variant="outline" onClick={play} busy={state === 'loading'}>
+            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+            {state === 'loading' ? 'Loading…' : state === 'failed' ? 'Try again' : 'Play recording'}
+          </OpsButton>
+          {duration != null && (
+            <span className="ops-num text-xs text-muted-foreground">{formatDuration(duration)}</span>
+          )}
+          {state === 'failed' && (
+            <p role="alert" className="w-full text-xs text-[color:var(--ops-bad)]">The recording could not be played.</p>
+          )}
+        </div>
       )}
     </section>
   );
@@ -97,8 +141,10 @@ function CopyButton({ text }) {
   );
 }
 
-function CallDetails({ call, numbered }) {
+function CallDetails({ call, numbered, loadRecording }) {
   const turns = call.transcript ? transcriptTurns(call.transcript) : [];
+  // Recordings exist for demo calls only: a Receptionist call's panel has no recording section.
+  const side = Boolean(call.summary || loadRecording);
   return (
     <section aria-label={`Call ${call.attempt_number} transcript`} className="space-y-3">
       {numbered && (
@@ -106,16 +152,19 @@ function CallDetails({ call, numbered }) {
           Call {call.attempt_number}{call.duration_seconds != null ? ` · ${formatDuration(call.duration_seconds)}` : ''}
         </h4>
       )}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <div className="space-y-3">
+      <div className={cn('grid gap-4', side && 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')}>
+        {side && <div className="space-y-3">
           {call.summary && (
             <div className="rounded-xl border border-border bg-card p-3">
               <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Summary</h5>
               <p className="mt-1.5 text-sm leading-relaxed">{call.summary}</p>
             </div>
           )}
-          <CallRecording url={call.recording_url} duration={call.duration_seconds} />
-        </div>
+          {loadRecording && (
+            <CallRecording load={() => loadRecording(call.attempt_number)} hasRecording={Boolean(call.has_recording)}
+              duration={call.duration_seconds} />
+          )}
+        </div>}
         <div className="rounded-xl border border-border bg-card">
           <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
             <h5 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -137,9 +186,10 @@ function CallDetails({ call, numbered }) {
 /**
  * The recordings, summaries and transcripts of a request's Receptionist calls or a booking's demo calls, loaded when
  * the panel appears.  `load()` returns the API answer `{ calls: [{ attempt_number, status, outcome, duration_seconds,
- * transcript, summary, recording_url? }] }`.
+ * transcript, summary, has_recording }] }`.  `loadRecording(attempt_number)` (demo calls only) fetches one call's
+ * playback link; without it no recording section is shown.
  */
-export function TranscriptPanel({ load }) {
+export function TranscriptPanel({ load, loadRecording }) {
   const [loading, setLoading] = useState(true);
   const [calls, setCalls] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -161,7 +211,7 @@ export function TranscriptPanel({ load }) {
 
   useEffect(() => { fetchCalls(); }, [fetchCalls]);
 
-  const withText = (calls || []).filter((call) => call.transcript || call.summary || call.recording_url);
+  const withText = (calls || []).filter((call) => call.transcript || call.summary || call.has_recording);
 
   return (
     <div className="space-y-5">
@@ -176,7 +226,7 @@ export function TranscriptPanel({ load }) {
         <p className="text-sm text-muted-foreground">No transcript for this call yet.</p>
       )}
       {!loading && !failed && withText.map((call) => (
-        <CallDetails key={call.attempt_number} call={call} numbered={calls.length > 1} />
+        <CallDetails key={call.attempt_number} call={call} numbered={calls.length > 1} loadRecording={loadRecording} />
       ))}
     </div>
   );

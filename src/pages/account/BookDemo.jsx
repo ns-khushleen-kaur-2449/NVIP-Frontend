@@ -5,10 +5,11 @@ import {
   Timer,
 } from 'lucide-react';
 import {
-  cancelDemoBooking, cancelDemoRequest, createDemoRequest, getDemoBookingTranscript, getDemoBookings,
-  getDemoRequestTranscript, getDemoRequests,
+  cancelDemoBooking, cancelDemoRequest, createDemoRequest, getDemoAllowance, getDemoBookingRecording,
+  getDemoBookingTranscript, getDemoBookings, getDemoRequestTranscript, getDemoRequests,
 } from '@/lib/api';
-import DemoResultCard, { BuyPlanLink } from '@/components/demos/DemoResultCard';
+import DemoResultCard, { BILLING_PATH, BuyPlanLink } from '@/components/demos/DemoResultCard';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import DemoTranscript, { TranscriptPanel } from '@/components/demos/DemoTranscript';
 import { useAuth } from '@/lib/AuthContext';
 import { clearIntent } from '@/lib/afterSignIn';
@@ -76,8 +77,14 @@ export function demoContextOf(values) {
   return Object.keys(filled).length ? filled : null;
 }
 
-/** The request form: number and consent (name and email are the signed-in profile's), plus optional business context. */
-function RequestForm({ user, onCreated, onInProgress }) {
+// What the page says when every demo is booked or used, if the backend sent no message of its own.
+export const ALL_DEMOS_USED_TEXT = 'All demos for your workspace have been booked or used. To try a product further, choose a plan.';
+
+/**
+ * The request form: number and consent (name and email are the signed-in profile's), plus optional business context.
+ * `blocked` (every demo booked or used): the button stays off, so no Receptionist call is wasted.
+ */
+function RequestForm({ user, blocked, onCreated, onInProgress, onAllDemosUsed }) {
   const [phone, setPhone] = useState('');
   const [consent, setConsent] = useState(false);
   const [context, setContext] = useState(EMPTY_CONTEXT);
@@ -117,8 +124,11 @@ function RequestForm({ user, onCreated, onInProgress }) {
       onCreated(data);
     } catch (failure) {
       const detail = failure?.response?.data?.detail;
+      // Branch on the code: each 409 keeps its own message.
       if (failure?.response?.status === 409 && detail?.code === 'request_in_progress') {
         onInProgress(detail.message);
+      } else if (failure?.response?.status === 409 && detail?.code === 'all_demos_used') {
+        onAllDemosUsed(detail.message);
       } else if (!failure?.response) {
         // Nothing came back: the same key is kept, so trying again can never make a second request.
         setError('We could not reach NVIP. Check your connection and try again.');
@@ -226,11 +236,16 @@ function RequestForm({ user, onCreated, onInProgress }) {
         )}
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <OpsButton type="submit" variant="primary" busy={busy} disabled={!consent} className="h-10 px-5">
+          <OpsButton type="submit" variant="primary" busy={busy} disabled={!consent || blocked} className="h-10 px-5">
             <PhoneCall className="h-4 w-4" /> {busy ? 'Sending…' : 'Request a call'}
           </OpsButton>
           <p className="text-xs text-muted-foreground">
-            {consent ? 'Nothing is booked until you choose a time on the call.' : 'Tick the box above to request the call.'}
+            {blocked
+              ? <>All demos for your workspace have been booked or used.{' '}
+                  <Link to={BILLING_PATH} className="font-medium text-[color:var(--ops-accent-ink)] underline underline-offset-2">
+                    Choose a plan
+                  </Link></>
+              : consent ? 'Nothing is booked until you choose a time on the call.' : 'Tick the box above to request the call.'}
           </p>
         </div>
       </div>
@@ -345,6 +360,8 @@ function OpenRequest({ request, onCancel }) {
 /** One receptionist call request, as a compact row; its transcript opens below it. */
 function RequestItem({ row }) {
   const reason = requestReason(row);
+  // One Receptionist call may book several demos: every agent it booked, the first booked first.
+  const chosen = row.booked_demo_agents || [];
   return (
     <li className="ops-card p-3 sm:px-4" data-testid={`request-${row.id}`}>
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-6">
@@ -361,8 +378,12 @@ function RequestItem({ row }) {
             <dd className="mt-1 truncate">{row.phone_e164}</dd>
           </div>
           <div className="min-w-0">
-            <dt className={EYEBROW}>Agent chosen</dt>
-            <dd className="mt-1">{row.demo_agent?.name || <span className="text-muted-foreground">Not chosen yet</span>}</dd>
+            <dt className={EYEBROW}>{chosen.length > 1 ? 'Agents chosen' : 'Agent chosen'}</dt>
+            <dd className="mt-1">
+              {chosen.length
+                ? <span data-testid="agents-chosen">{listOf(chosen.map((agent) => agent.name))}</span>
+                : <span className="text-muted-foreground">Not chosen yet</span>}
+            </dd>
           </div>
           <div className="min-w-0">
             <dt className={EYEBROW}>Receptionist call</dt>
@@ -496,7 +517,10 @@ function BookingItem({ row, onCancel }) {
               <div className="mt-1.5"><Notifications items={row.notifications} /></div>
             </div>
           </div>
-          {transcriptAvailable(row.demo_call) && <TranscriptPanel load={() => getDemoBookingTranscript(row.id)} />}
+          {transcriptAvailable(row.demo_call) && (
+            <TranscriptPanel load={() => getDemoBookingTranscript(row.id)}
+              loadRecording={(attempt) => getDemoBookingRecording(row.id, attempt)} />
+          )}
           {row.status === 'completed' && <DemoResultCard booking={row} />}
         </div>
       )}
@@ -569,6 +593,27 @@ function UpgradeBanner({ completed }) {
   );
 }
 
+/** Every demo is booked or used: the backend's message, a way to a plan and a way out. */
+function AllDemosUsedDialog({ message, onClose }) {
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="ops max-w-md rounded-[14px]">
+        <DialogHeader>
+          <DialogTitle>All demos used</DialogTitle>
+          <DialogDescription>{message || ALL_DEMOS_USED_TEXT}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2 sm:gap-2">
+          <OpsButton variant="quiet" onClick={onClose}>Close</OpsButton>
+          <Link to={BILLING_PATH}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-[var(--ops-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--ops-accent-hover)]">
+            <Sparkles className="h-4 w-4" aria-hidden="true" /> Choose a plan
+          </Link>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function BookDemo() {
   const { user } = useAuth();
   // Arrived (possibly via the public "Book a demo" button and sign-in): the next sign-in goes to the usual home page.
@@ -581,7 +626,24 @@ export default function BookDemo() {
   const [confirm, setConfirm] = useState(null);
   const [more, setMore] = useState(null);
   const [tab, setTab] = useState(null);
+  // Every demo booked or used ({ message }), from GET /demo-agents/allowance or a 409 all_demos_used; null otherwise.
+  const [allUsed, setAllUsed] = useState(null);
+  const [allUsedOpen, setAllUsedOpen] = useState(false);
   const loaded = useRef({ requests: PAGE, bookings: PAGE });
+
+  // Asked once on arrival.  If it cannot be read, the form stays usable: the backend refuses the request anyway.
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const allowance = (await getDemoAllowance())?.data;
+        if (!active || !allowance || allowance.can_request !== false) return;
+        setAllUsed({ message: allowance.message || ALL_DEMOS_USED_TEXT });
+        setAllUsedOpen(true);
+      } catch { /* unknown: the form stays usable */ }
+    })();
+    return () => { active = false; };
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -713,7 +775,8 @@ export default function BookDemo() {
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           {openRequest
             ? <OpenRequest request={openRequest} onCancel={(row) => setConfirm({ kind: 'request', row })} />
-            : <RequestForm user={user}
+            : <RequestForm user={user} blocked={Boolean(allUsed)}
+                onAllDemosUsed={(message) => { setAllUsed({ message: message || ALL_DEMOS_USED_TEXT }); setAllUsedOpen(true); }}
                 onCreated={(row) => {
                   setNotice({ tone: 'good', text: `Request ${shortId(row.id)} received. Our AI receptionist will call ${row.phone_e164} shortly. Nothing is booked until you choose a time on the call.` });
                   load();
@@ -768,6 +831,7 @@ export default function BookDemo() {
         </section>
       </>}
     </main>
+    {allUsed && allUsedOpen && <AllDemosUsedDialog message={allUsed.message} onClose={() => setAllUsedOpen(false)} />}
     {confirmProps && <ConfirmDialog open onOpenChange={(open) => { if (!open) setConfirm(null); }} {...confirmProps} />}
   </>;
 }
