@@ -1,25 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarPlus, PhoneCall } from 'lucide-react';
+import {
+  Building2, CalendarCheck, CalendarPlus, ChevronDown, Clock, Globe, Mail, MessageSquare, Phone, PhoneCall, Sparkles,
+  Timer,
+} from 'lucide-react';
 import {
   cancelDemoBooking, cancelDemoRequest, createDemoRequest, getDemoBookingTranscript, getDemoBookings,
   getDemoRequestTranscript, getDemoRequests,
 } from '@/lib/api';
-import DemoResultCard from '@/components/demos/DemoResultCard';
-import DemoTranscript from '@/components/demos/DemoTranscript';
+import DemoResultCard, { BuyPlanLink } from '@/components/demos/DemoResultCard';
+import DemoTranscript, { TranscriptPanel } from '@/components/demos/DemoTranscript';
 import { useAuth } from '@/lib/AuthContext';
 import { clearIntent } from '@/lib/afterSignIn';
 import { timeZoneLabel } from '@/lib/signup';
 import { errorMessage } from '@/hooks/useApiAction';
+import { cn } from '@/lib/utils';
 import ConfirmDialog from '@/components/ops/ConfirmDialog';
 import OpsButton from '@/components/ops/OpsButton';
 import StatusBadge from '@/components/ops/StatusBadge';
 import BackLink from '@/components/shared/BackLink';
-import { EmptyState, ErrorState, ScrollTable, SkeletonRows } from '@/components/ops/States';
+import { EmptyState, ErrorState, SkeletonRows } from '@/components/ops/States';
 import {
   ACTIVE_BOOKING_STATUSES, CONSENT_TEXT, CONSENT_TEXT_VERSION, NOTIFICATION_KIND, OPEN_REQUEST_STATUSES,
   bookingStatus, browserTimezone, callStatus, formatDuration, formatWhen, newIdempotencyKey, notificationStatus,
-  bookingReason, requestReason, requestStatus, shortId, toE164, transcriptAvailable,
+  bookingReason, fromNow, listOf, requestReason, requestStatus, shortId, toE164, transcriptAvailable,
 } from '@/components/demos/demoUi';
 
 const PAGE = 20;
@@ -31,6 +35,13 @@ const total = (response, fallback) => {
   return Number.isFinite(value) ? value : fallback;
 };
 
+// One look for every text field on the page: the label always sits above its box, never beside it.
+const INPUT = 'block h-10 w-full rounded-lg border border-border bg-card px-3 text-sm text-foreground '
+  + 'placeholder:text-muted-foreground transition-colors hover:border-[color:color-mix(in_srgb,var(--ops-accent)_40%,hsl(var(--border)))] '
+  + 'focus:border-[color:var(--ops-accent)] aria-[invalid=true]:border-[color:var(--ops-bad)]';
+const LABEL = 'block text-sm font-medium text-foreground';
+const EYEBROW = 'text-xs font-semibold uppercase tracking-wide text-muted-foreground';
+
 function Status({ value, map }) {
   const [label, tone] = map(value);
   return <StatusBadge label={label} tone={tone} />;
@@ -38,9 +49,9 @@ function Status({ value, map }) {
 
 function CallBadge({ call, empty = 'Not started' }) {
   const shown = callStatus(call);
-  if (!shown) return <span className="text-muted-foreground">{empty}</span>;
+  if (!shown) return <span className="text-sm text-muted-foreground">{empty}</span>;
   return (
-    <span className="inline-flex flex-col gap-0.5">
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
       <StatusBadge label={shown[0]} tone={shown[1]} />
       {call.attempts > 1 && <span className="text-xs text-muted-foreground">Attempt {call.attempt_number} of {call.attempts}</span>}
     </span>
@@ -52,7 +63,8 @@ export const CONTEXT_FIELDS = [
   { name: 'product_name', label: 'What do you sell?', max: 120, placeholder: 'e.g. Appointment booking app for clinics',
     hint: 'For the Real Estate demo, enter your project name: the demo call then uses it.' },
   { name: 'target_audience', label: 'Who do you sell to?', max: 200, placeholder: 'e.g. Independent dental clinics' },
-  { name: 'sales_pitch', label: 'Your one-line pitch', max: 300, placeholder: 'e.g. Fewer no-shows with automatic reminders' },
+  { name: 'sales_pitch', label: 'Your one-line pitch', max: 300, placeholder: 'e.g. Fewer no-shows with automatic reminders',
+    wide: true },
 ];
 const EMPTY_CONTEXT = Object.fromEntries(CONTEXT_FIELDS.map(({ name }) => [name, '']));
 
@@ -76,6 +88,7 @@ function RequestForm({ user, onCreated, onInProgress }) {
   const timezone = browserTimezone();
   // Shown: the zone the demo calls really use (the workspace's, chosen at sign-up), else the browser's.
   const shownTimezone = timeZoneLabel(user?.tenant?.default_timezone || timezone);
+  const filledContext = CONTEXT_FIELDS.filter(({ name }) => context[name].trim()).length;
 
   const submit = async (event) => {
     event.preventDefault();
@@ -118,143 +131,276 @@ function RequestForm({ user, onCreated, onInProgress }) {
   };
 
   return (
-    <form onSubmit={submit} aria-label="Request a demo call" className="ops-card space-y-4 p-5" noValidate>
-      <div>
-        <h2 className="text-lg font-semibold">Talk to our AI receptionist</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          It calls you, explains the AI agents you can try and books a demo at a time that suits you. You do not need to
-          choose an agent first.
-        </p>
-      </div>
-      <dl className="grid gap-2 text-sm sm:grid-cols-3">
-        <div><dt className="text-muted-foreground">Name</dt><dd className="font-medium">{user?.name || '—'}</dd></div>
-        <div><dt className="text-muted-foreground">Email</dt><dd className="font-medium break-all">{user?.email || '—'}</dd></div>
+    <form onSubmit={submit} aria-label="Request a demo call" className="ops-card overflow-hidden" noValidate>
+      <div className="flex items-start gap-3 border-b border-border px-5 py-4 sm:px-6">
+        <span aria-hidden="true" className="ops-tone ops-tone-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+          <PhoneCall className="h-5 w-5" />
+        </span>
         <div>
-          <dt className="text-muted-foreground">Your timezone</dt>
-          <dd className="font-medium" data-testid="demo-timezone">{shownTimezone || 'Your workspace default'}</dd>
-          <dd className="text-xs text-muted-foreground">
-            Change it in <Link to="/settings" className="underline underline-offset-2">Settings</Link>
-          </dd>
+          <h2 className="text-lg font-semibold leading-tight">Talk to our AI receptionist</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            It calls you, explains the AI agents you can try and books a demo at a time that suits you. You do not need to
+            choose an agent first.
+          </p>
         </div>
-      </dl>
-      <div className="space-y-1">
-        <label htmlFor="demo-phone" className="text-sm font-medium">Phone number to call</label>
-        <input id="demo-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone}
-          onChange={(event) => setPhone(event.target.value)} placeholder="+91 98765 43210"
-          aria-describedby="demo-phone-help" aria-invalid={Boolean(error) || undefined}
-          className="h-10 w-full max-w-sm rounded-lg border border-border bg-card px-3 text-sm" />
-        <p id="demo-phone-help" className="text-xs text-muted-foreground">Include the country code.</p>
       </div>
-      <details className="rounded-lg border border-border p-3">
-        <summary className="cursor-pointer text-sm font-medium">Tell us about your business (optional)</summary>
-        <p className="mt-2 text-xs text-muted-foreground">
-          We use this to personalise the demo call to your business. It is optional: leave it empty and the demo
-          follows its standard script.
-        </p>
-        <div className="mt-3 space-y-3">
-          {CONTEXT_FIELDS.map(({ name, label, max, placeholder, hint }) => (
-            <div key={name} className="space-y-1">
-              <label htmlFor={`demo-${name}`} className="text-sm font-medium">{label}</label>
-              <input id={`demo-${name}`} type="text" maxLength={max} value={context[name]} placeholder={placeholder}
-                aria-describedby={hint ? `demo-${name}-hint` : undefined}
-                onChange={(event) => setContext((current) => ({ ...current, [name]: event.target.value }))}
-                className="h-10 w-full max-w-lg rounded-lg border border-border bg-card px-3 text-sm" />
-              {hint && <p id={`demo-${name}-hint`} className="text-xs text-muted-foreground">{hint}</p>}
-            </div>
-          ))}
+
+      <div className="space-y-5 px-5 py-5 sm:px-6">
+        <dl className="grid gap-3 rounded-xl bg-[hsl(var(--surface-2))] p-4 text-sm sm:grid-cols-3">
+          <div className="min-w-0">
+            <dt className={EYEBROW}>Name</dt>
+            <dd className="mt-0.5 truncate font-medium">{user?.name || '—'}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className={EYEBROW}>Email</dt>
+            <dd className="mt-0.5 break-all font-medium">{user?.email || '—'}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className={EYEBROW}>Your timezone</dt>
+            <dd className="mt-0.5 font-medium" data-testid="demo-timezone">{shownTimezone || 'Your workspace default'}</dd>
+            <dd className="text-xs text-muted-foreground">
+              Change it in <Link to="/settings" className="font-medium text-[color:var(--ops-accent-ink)] underline underline-offset-2">Settings</Link>
+            </dd>
+          </div>
+        </dl>
+
+        <div className="space-y-1.5">
+          <label htmlFor="demo-phone" className={LABEL}>Phone number to call</label>
+          <div className="relative max-w-sm">
+            <Phone aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input id="demo-phone" type="tel" inputMode="tel" autoComplete="tel" value={phone}
+              onChange={(event) => setPhone(event.target.value)} placeholder="+91 98765 43210"
+              aria-describedby="demo-phone-help" aria-invalid={Boolean(error) || undefined}
+              className={cn(INPUT, 'pl-9')} />
+          </div>
+          <p id="demo-phone-help" className="text-xs text-muted-foreground">Include the country code.</p>
         </div>
-      </details>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-1" />
-        <span>{CONSENT_TEXT}</span>
-      </label>
-      {error && <p role="alert" className="text-sm text-[color:var(--ops-bad)]">{error}</p>}
-      <OpsButton type="submit" variant="primary" busy={busy} disabled={!consent}>
-        <PhoneCall className="h-4 w-4" /> {busy ? 'Sending…' : 'Request a call'}
-      </OpsButton>
+
+        <details className="group rounded-xl border border-border">
+          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 hover:bg-[hsl(var(--surface-2))] [&::-webkit-details-marker]:hidden">
+            <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="flex-1 text-sm font-medium">
+              Tell us about your business <span className="font-normal text-muted-foreground">(optional)</span>
+            </span>
+            {filledContext > 0 && (
+              <span className="text-xs text-muted-foreground">{filledContext} of {CONTEXT_FIELDS.length} filled</span>
+            )}
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+              aria-hidden="true" />
+          </summary>
+          <div className="space-y-4 border-t border-border px-4 pb-4 pt-3">
+            <p className="text-xs text-muted-foreground">
+              We use this to personalise the demo call to your business. It is optional: leave it empty and the demo
+              follows its standard script.
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {CONTEXT_FIELDS.map(({ name, label, max, placeholder, hint, wide }) => (
+                <div key={name} className={cn('min-w-0 space-y-1.5', wide && 'sm:col-span-2')}>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <label htmlFor={`demo-${name}`} className={LABEL}>{label}</label>
+                    <span aria-hidden="true" className="ops-num text-[11px] text-muted-foreground">
+                      {context[name].length}/{max}
+                    </span>
+                  </div>
+                  <input id={`demo-${name}`} type="text" maxLength={max} value={context[name]} placeholder={placeholder}
+                    aria-describedby={hint ? `demo-${name}-hint` : undefined}
+                    onChange={(event) => setContext((current) => ({ ...current, [name]: event.target.value }))}
+                    className={INPUT} />
+                  {hint && <p id={`demo-${name}-hint`} className="text-xs text-muted-foreground">{hint}</p>}
+                </div>
+              ))}
+            </div>
+          </div>
+        </details>
+
+        <label className={cn('flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm transition-colors',
+          consent ? 'border-[color:color-mix(in_srgb,var(--ops-accent)_50%,transparent)] bg-[hsl(var(--surface-2))]' : 'border-border')}>
+          <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--ops-accent)]" />
+          <span className="leading-relaxed">{CONSENT_TEXT}</span>
+        </label>
+
+        {error && (
+          <p role="alert" className="ops-tone ops-tone-bad rounded-lg px-3 py-2 text-sm">{error}</p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <OpsButton type="submit" variant="primary" busy={busy} disabled={!consent} className="h-10 px-5">
+            <PhoneCall className="h-4 w-4" /> {busy ? 'Sending…' : 'Request a call'}
+          </OpsButton>
+          <p className="text-xs text-muted-foreground">
+            {consent ? 'Nothing is booked until you choose a time on the call.' : 'Tick the box above to request the call.'}
+          </p>
+        </div>
+      </div>
     </form>
   );
 }
+
+/** What happens after a request, beside the form. */
+function HowItWorks({ active }) {
+  const next = active[0];
+  const live = next?.status === 'in_progress';
+  const steps = [
+    ['Our AI receptionist calls you', 'Usually a few moments after you ask, on the number you give.'],
+    ['Pick a demo and a time', 'Tell it what you need: it recommends an AI agent and books the demo.'],
+    ['The AI agent calls you', 'At the booked time, the agent you chose calls you for a live demo.'],
+  ];
+  return (
+    <aside aria-label="How it works" className="ops-card space-y-4 p-5">
+      <h2 className="text-base font-semibold">How it works</h2>
+      <ol className="space-y-4">
+        {steps.map(([title, body], index) => (
+          <li key={title} className="relative flex gap-3">
+            {index < steps.length - 1 && (
+              <span aria-hidden="true" className="absolute left-[13px] top-8 h-[calc(100%-12px)] w-px bg-border" />
+            )}
+            <span aria-hidden="true"
+              className="ops-tone ops-tone-accent relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
+              {index + 1}
+            </span>
+            <div>
+              <p className="text-sm font-medium">{title}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {next && (
+        <div className="ops-tone ops-tone-info flex items-start gap-2.5 rounded-lg p-3 text-sm" data-testid="next-demo">
+          <CalendarCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="font-semibold">{live ? 'Your demo is live now' : 'Your next demo'}</p>
+            <p className="mt-0.5">
+              {next.demo_agent?.name || 'AI agent'} · {formatWhen(next.scheduled_at, next.timezone)}
+              {!live && fromNow(next.scheduled_at) ? ` (${fromNow(next.scheduled_at)})` : ''}
+            </p>
+            <p className="mt-1 text-xs opacity-90">
+              {active.length > 1 ? `${active.length} demos booked. ` : ''}The AI agent calls you at the booked time.
+            </p>
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+const PROGRESS = ['Request received', 'Receptionist call', 'Demo booked'];
 
 /** The request in progress: what has really happened so far (never "booked" before the backend says so). */
 function OpenRequest({ request, onCancel }) {
   const [label, tone] = requestStatus(request.status);
   const reason = requestReason(request);
   const callOpen = ['dialing', 'placed', 'uncertain', 'live'].includes(request.receptionist_call?.status);
+  const ringing = request.status === 'calling' || callOpen;
   // While calling, the backend asks the calling provider first and cancels only a call that ended or never started
   // (a ringing or live call is refused with its reason); a call still being placed is never offered.
   const cancellable = (request.status === 'queued' && !callOpen)
     || (request.status === 'calling' && ['placed', 'live'].includes(request.receptionist_call?.status));
   return (
-    <section aria-label="Your demo request" className="ops-card space-y-3 p-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-lg font-semibold">Request {shortId(request.id)}</h2>
-        <StatusBadge label={label} tone={tone} />
+    <section aria-label="Your demo request" className="ops-card overflow-hidden">
+      <div className="flex flex-wrap items-start gap-4 px-5 py-5 sm:px-6">
+        <span aria-hidden="true" className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+          {ringing && <span className="absolute inset-0 animate-ping rounded-full bg-[var(--ops-accent)] opacity-20" />}
+          <span className="ops-tone ops-tone-accent relative flex h-12 w-12 items-center justify-center rounded-full">
+            <PhoneCall className="h-5 w-5" />
+          </span>
+        </span>
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-semibold">Request <span className="font-mono">{shortId(request.id)}</span></h2>
+            <StatusBadge label={label} tone={tone} />
+          </div>
+          <p className="text-sm">
+            {request.status === 'queued' && !callOpen && `We received your request. Our AI receptionist will call ${request.phone_e164} shortly.`}
+            {request.status === 'queued' && callOpen && `We are placing the call to ${request.phone_e164}.`}
+            {request.status === 'calling' && `Our AI receptionist is calling ${request.phone_e164}.`}
+          </p>
+          {reason && <p className="text-sm text-muted-foreground">{reason}</p>}
+        </div>
+        {cancellable && (
+          <OpsButton size="sm" variant="outline" onClick={() => onCancel(request)}>Cancel request</OpsButton>
+        )}
       </div>
-      <p className="text-sm">
-        {request.status === 'queued' && !callOpen && `We received your request. Our AI receptionist will call ${request.phone_e164} shortly.`}
-        {request.status === 'queued' && callOpen && `We are placing the call to ${request.phone_e164}.`}
-        {request.status === 'calling' && `Our AI receptionist is calling ${request.phone_e164}.`}
-      </p>
-      {reason && <p className="text-sm text-muted-foreground">{reason}</p>}
-      {cancellable && (
-        <OpsButton size="sm" variant="quiet" onClick={() => onCancel(request)}>Cancel request</OpsButton>
-      )}
+      <ol aria-label="Progress" className="grid grid-cols-3 border-t border-border bg-[hsl(var(--surface-2))] text-xs">
+        {PROGRESS.map((step, index) => {
+          const state = index === 0 ? 'done' : index === 1 ? 'current' : 'next';
+          return (
+            <li key={step} aria-current={state === 'current' ? 'step' : undefined}
+              className="flex items-center gap-2 px-3 py-3 sm:px-6">
+              <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full',
+                state === 'done' && 'bg-[var(--ops-good)]',
+                state === 'current' && 'bg-[var(--ops-accent)]',
+                state === 'next' && 'bg-border')} />
+              <span className={cn(state === 'next' ? 'text-muted-foreground' : 'font-medium')}>{step}</span>
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }
 
-function RequestsTable({ rows }) {
+/** One receptionist call request, as a compact row; its transcript opens below it. */
+function RequestItem({ row }) {
+  const reason = requestReason(row);
   return (
-    <ScrollTable label="Demo requests table">
-      <thead>
-        <tr className="text-left text-xs text-muted-foreground">
-          <th className="px-4 py-2 font-medium">Reference</th>
-          <th className="px-4 py-2 font-medium">Phone</th>
-          <th className="px-4 py-2 font-medium">Agent chosen</th>
-          <th className="px-4 py-2 font-medium">Status</th>
-          <th className="px-4 py-2 font-medium">Receptionist call</th>
-          <th className="px-4 py-2 font-medium">Requested</th>
-          <th className="px-4 py-2 font-medium">Last update</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.id} className="border-t border-border align-top" data-testid={`request-${row.id}`}>
-            <td className="px-4 py-3 font-mono text-xs">{shortId(row.id)}</td>
-            <td className="px-4 py-3">{row.phone_e164}</td>
-            <td className="px-4 py-3">{row.demo_agent?.name || <span className="text-muted-foreground">Not chosen yet</span>}</td>
-            <td className="px-4 py-3">
-              <Status value={row.status} map={requestStatus} />
-              {requestReason(row) && <p className="mt-1 max-w-[220px] text-xs text-muted-foreground">{requestReason(row)}</p>}
-            </td>
-            <td className="px-4 py-3">
-              <CallBadge call={row.receptionist_call} empty="Not called yet" />
-              {row.call_duration_seconds !== null && row.call_duration_seconds !== undefined && (
-                <p className="mt-1 text-xs text-muted-foreground">{formatDuration(row.call_duration_seconds)}</p>
-              )}
-              {transcriptAvailable(row.receptionist_call) && (
-                <DemoTranscript load={() => getDemoRequestTranscript(row.id)} />
-              )}
-            </td>
-            <td className="px-4 py-3">{formatWhen(row.created_at)}</td>
-            <td className="px-4 py-3">{formatWhen(row.updated_at)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </ScrollTable>
+    <li className="ops-card p-3 sm:px-4" data-testid={`request-${row.id}`}>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-6">
+        <div className="min-w-0 lg:w-60 lg:shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-sm font-semibold">{shortId(row.id)}</span>
+            <Status value={row.status} map={requestStatus} />
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">Requested {formatWhen(row.created_at)}</p>
+        </div>
+        <dl className="grid flex-1 grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          <div className="min-w-0">
+            <dt className={EYEBROW}>Phone</dt>
+            <dd className="mt-1 truncate">{row.phone_e164}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className={EYEBROW}>Agent chosen</dt>
+            <dd className="mt-1">{row.demo_agent?.name || <span className="text-muted-foreground">Not chosen yet</span>}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className={EYEBROW}>Receptionist call</dt>
+            <dd className="mt-1"><CallBadge call={row.receptionist_call} empty="Not called yet" /></dd>
+          </div>
+          <div className="min-w-0">
+            <dt className={EYEBROW}>Duration</dt>
+            <dd className="mt-1">
+              {row.call_duration_seconds !== null && row.call_duration_seconds !== undefined
+                ? <span>{formatDuration(row.call_duration_seconds)}</span>
+                : <span className="text-muted-foreground">—</span>}
+            </dd>
+          </div>
+        </dl>
+      </div>
+      {reason && <p className="mt-2 text-xs text-muted-foreground">{reason}</p>}
+      {transcriptAvailable(row.receptionist_call) && (
+        <div className="mt-3 border-t border-border pt-3">
+          <DemoTranscript load={() => getDemoRequestTranscript(row.id)} />
+        </div>
+      )}
+    </li>
   );
 }
 
 function Notifications({ items }) {
-  if (!items?.length) return <span className="text-muted-foreground">None yet</span>;
+  if (!items?.length) return <span className="text-sm text-muted-foreground">None yet</span>;
   return (
-    <ul className="space-y-1">
+    <ul className="flex flex-wrap gap-2">
       {items.map((item) => {
         const [label, tone] = notificationStatus(item.status);
+        const sms = item.channel === 'sms';
+        const Icon = sms ? MessageSquare : Mail;
         return (
-          <li key={item.id} className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span>{NOTIFICATION_KIND[item.kind] || item.kind}{item.channel === 'sms' ? ' (SMS)' : ''}:</span>
+          <li key={item.id}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card py-1 pl-2 pr-1 text-xs">
+            <Icon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            <span>{NOTIFICATION_KIND[item.kind] || item.kind}{sms ? ' (SMS)' : ''}</span>
             <StatusBadge label={label} tone={tone} title={item.last_error || undefined} />
           </li>
         );
@@ -263,49 +409,163 @@ function Notifications({ items }) {
   );
 }
 
-function BookingsTable({ rows, onCancel }) {
+/** A booking's date as a small calendar leaf, in the booking's own zone. */
+function DateLeaf({ value, timeZone }) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return null;
+  let parts;
+  try {
+    parts = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', ...(timeZone ? { timeZone } : {}) })
+      .formatToParts(date);
+  } catch {
+    return null;
+  }
+  const get = (type) => parts.find((part) => part.type === type)?.value;
   return (
-    <ScrollTable label="Demo bookings table">
-      <thead>
-        <tr className="text-left text-xs text-muted-foreground">
-          <th className="px-4 py-2 font-medium">AI agent</th>
-          <th className="px-4 py-2 font-medium">Date and time</th>
-          <th className="px-4 py-2 font-medium">Timezone</th>
-          <th className="px-4 py-2 font-medium">Status</th>
-          <th className="px-4 py-2 font-medium">Demo call</th>
-          <th className="px-4 py-2 font-medium">Duration</th>
-          <th className="px-4 py-2 font-medium">Notifications</th>
-          <th className="px-4 py-2 font-medium"><span className="sr-only">Actions</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.id} className="border-t border-border align-top" data-testid={`booking-${row.id}`}>
-            <td className="px-4 py-3 font-medium">{row.demo_agent?.name || '—'}</td>
-            <td className="px-4 py-3">{formatWhen(row.scheduled_at, row.timezone)}</td>
-            <td className="px-4 py-3">{row.timezone}</td>
-            <td className="px-4 py-3">
-              <Status value={row.status} map={bookingStatus} />
-              {bookingReason(row) && <p className="mt-1 max-w-[220px] text-xs text-muted-foreground">{bookingReason(row)}</p>}
-            </td>
-            <td className="px-4 py-3">
-              <CallBadge call={row.demo_call} empty={row.status === 'booked' ? 'Scheduled' : '—'} />
-              {row.status === 'booked' && row.next_attempt_at && row.demo_call?.status === 'ended' && (
-                <p className="mt-1 text-xs text-muted-foreground">Next try {formatWhen(row.next_attempt_at, row.timezone)}</p>
-              )}
-              {transcriptAvailable(row.demo_call) && (
-                <DemoTranscript load={() => getDemoBookingTranscript(row.id)} />
-              )}
-            </td>
-            <td className="px-4 py-3">{row.status === 'completed' ? formatDuration(row.call_duration_seconds) : '—'}</td>
-            <td className="px-4 py-3"><Notifications items={row.notifications} /></td>
-            <td className="px-4 py-3">
-              {row.cancellable && <OpsButton size="sm" variant="quiet" onClick={() => onCancel(row)}>Cancel</OpsButton>}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </ScrollTable>
+    <span aria-hidden="true"
+      className="flex h-12 w-12 shrink-0 flex-col items-center overflow-hidden rounded-xl border border-border bg-card">
+      <span className="w-full bg-[var(--ops-accent)] py-px text-center text-[10px] font-semibold uppercase tracking-wide text-white">
+        {get('month')}
+      </span>
+      <span className="flex flex-1 items-center text-lg font-semibold leading-none">{get('day')}</span>
+    </span>
+  );
+}
+
+/**
+ * One demo as a row: date, agent, status and when, always shown.  "Details" opens the rest in place: the demo call,
+ * its notifications, its recording and transcript (loaded on opening) and, once completed, what a plan gives.
+ */
+function BookingItem({ row, onCancel }) {
+  const [open, setOpen] = useState(false);
+  const reason = bookingReason(row);
+  const soon = row.status === 'booked' ? fromNow(row.scheduled_at) : null;
+  const showNextTry = row.status === 'booked' && row.next_attempt_at && row.demo_call?.status === 'ended';
+  const panel = `booking-details-${row.id}`;
+  return (
+    <li className="ops-card overflow-hidden" data-testid={`booking-${row.id}`}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3 sm:px-4">
+        <DateLeaf value={row.scheduled_at} timeZone={row.timezone} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-semibold sm:text-base">{row.demo_agent?.name || '—'}</h3>
+            <Status value={row.status} map={bookingStatus} />
+            {soon && <span className="text-xs font-medium text-[color:var(--ops-accent-ink)]">{soon}</span>}
+          </div>
+          <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1">
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" /> {formatWhen(row.scheduled_at, row.timezone)}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Globe className="h-3.5 w-3.5" aria-hidden="true" /> {row.timezone}
+            </span>
+            {row.status === 'completed' && (
+              <span className="inline-flex items-center gap-1">
+                <Timer className="h-3.5 w-3.5" aria-hidden="true" /> <span>{formatDuration(row.call_duration_seconds)}</span>
+              </span>
+            )}
+          </p>
+          {reason && <p className="mt-1 text-xs text-muted-foreground">{reason}</p>}
+        </div>
+        <div className="flex items-center gap-1">
+          {row.cancellable && (
+            <OpsButton size="sm" variant="quiet" className="text-[color:var(--ops-bad)]" onClick={() => onCancel(row)}>
+              Cancel
+            </OpsButton>
+          )}
+          <OpsButton size="sm" variant="outline" aria-expanded={open} aria-controls={panel} onClick={() => setOpen(!open)}>
+            {open ? 'Hide details' : 'Details'}
+            <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-180')} aria-hidden="true" />
+          </OpsButton>
+        </div>
+      </div>
+      {open && (
+        <div id={panel} className="space-y-4 border-t border-border bg-[hsl(var(--surface-2))] p-3 sm:p-4">
+          <div className="grid gap-4 rounded-xl border border-border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
+            <div>
+              <h4 className={EYEBROW}>Demo call</h4>
+              <div className="mt-1.5">
+                <CallBadge call={row.demo_call} empty={row.status === 'booked' ? 'Scheduled' : '—'} />
+                {showNextTry && (
+                  <p className="mt-1 text-xs text-muted-foreground">Next try {formatWhen(row.next_attempt_at, row.timezone)}</p>
+                )}
+              </div>
+            </div>
+            <div>
+              <h4 className={EYEBROW}>Notifications</h4>
+              <div className="mt-1.5"><Notifications items={row.notifications} /></div>
+            </div>
+          </div>
+          {transcriptAvailable(row.demo_call) && <TranscriptPanel load={() => getDemoBookingTranscript(row.id)} />}
+          {row.status === 'completed' && <DemoResultCard booking={row} />}
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** Accessible tabs: arrow keys move between them, only the chosen one is in the tab order. */
+function Tabs({ label, tabs, current, onChange }) {
+  const refs = useRef({});
+  const move = (event, index) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = tabs[(index + step + tabs.length) % tabs.length];
+    onChange(next.id);
+    refs.current[next.id]?.focus();
+  };
+  return (
+    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-border">
+      {tabs.map((tab, index) => {
+        const selected = tab.id === current;
+        return (
+          <button key={tab.id} ref={(node) => { refs.current[tab.id] = node; }} type="button" role="tab"
+            id={`demo-tab-${tab.id}`} aria-selected={selected} aria-controls={`demo-panel-${tab.id}`}
+            tabIndex={selected ? 0 : -1} onClick={() => onChange(tab.id)} onKeyDown={(event) => move(event, index)}
+            className={cn('-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium transition-colors',
+              selected ? 'border-[color:var(--ops-accent)] text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground')}>
+            {tab.label}
+            <span className={cn('rounded-full px-1.5 text-xs',
+              selected ? 'ops-tone ops-tone-accent' : 'bg-[hsl(var(--surface-2))]')}>{tab.count}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function TabPanel({ id, current, children }) {
+  if (id !== current) return null;
+  return (
+    <div role="tabpanel" id={`demo-panel-${id}`} aria-labelledby={`demo-tab-${id}`} className="space-y-3 pt-1">
+      {children}
+    </div>
+  );
+}
+
+/** Once a demo is done: one invitation to get the real agents, instead of the same steps on every demo. */
+function UpgradeBanner({ completed }) {
+  const names = [...new Set(completed.map((row) => row.demo_agent?.name).filter(Boolean))];
+  return (
+    <section aria-label="Demo results"
+      className="ops-card flex flex-wrap items-center gap-4 p-5"
+      style={{ background: 'linear-gradient(120deg, hsl(var(--card)) 40%, color-mix(in srgb, var(--ops-accent) 10%, hsl(var(--card))))' }}>
+      <span aria-hidden="true" className="ops-tone ops-tone-accent flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
+        <Sparkles className="h-5 w-5" />
+      </span>
+      <div className="min-w-[14rem] flex-1">
+        <h2 className="text-base font-semibold">
+          {names.length ? `You've tried ${listOf(names)}. Ready for the real thing?` : 'Ready for the real thing?'}
+        </h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          Demos use sample details. With a plan, your agents work on your real leads, calendar and data. Open a completed
+          demo under Past demos to see what each one gives you.
+        </p>
+      </div>
+      <BuyPlanLink />
+    </section>
   );
 }
 
@@ -320,6 +580,7 @@ export default function BookDemo() {
   const [notice, setNotice] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [more, setMore] = useState(null);
+  const [tab, setTab] = useState(null);
   const loaded = useRef({ requests: PAGE, bookings: PAGE });
 
   const load = useCallback(async () => {
@@ -406,12 +667,27 @@ export default function BookDemo() {
         description: 'Each demo can be booked once per workspace: a cancelled demo cannot be booked again. Contact NVIP support if you need it back.' }
       : null;
 
-  const activeBookings = bookings?.filter((row) => ACTIVE_BOOKING_STATUSES.includes(row.status)) || [];
+  const byTime = (direction) => (a, b) => direction * (new Date(a.scheduled_at) - new Date(b.scheduled_at));
+  const activeBookings = (bookings?.filter((row) => ACTIVE_BOOKING_STATUSES.includes(row.status)) || []).sort(byTime(1));
+  const pastBookings = (bookings?.filter((row) => !ACTIVE_BOOKING_STATUSES.includes(row.status)) || []).sort(byTime(-1));
   // Every finished demo call: what it was, and how to get the real agent (decided 04 Dec 2026).
-  const completedBookings = bookings?.filter((row) => row.status === 'completed') || [];
+  const completedBookings = pastBookings.filter((row) => row.status === 'completed');
+  const cancelBookingOf = (row) => setConfirm({ kind: 'booking', row });
+
+  // The tab that has something to show, until the customer picks one.
+  const fallbackTab = activeBookings.length ? 'upcoming' : pastBookings.length ? 'past' : requests?.length ? 'history' : 'upcoming';
+  const currentTab = tab || fallbackTab;
+  const tabs = [
+    { id: 'upcoming', label: 'Upcoming demos', count: activeBookings.length },
+    { id: 'past', label: 'Past demos', count: pastBookings.length },
+    { id: 'history', label: 'Receptionist calls', count: totals.requests },
+  ];
+  const moreDemos = bookings && bookings.length < totals.bookings && (
+    <OpsButton size="sm" busy={more === 'bookings'} onClick={() => showMore('bookings')}>Show more demos</OpsButton>
+  );
 
   return <>
-    <main className="ops mx-auto max-w-[1280px] space-y-6 p-4 sm:p-6">
+    <main className="ops mx-auto max-w-[1280px] space-y-8 p-4 sm:p-6">
       <header>
         <BackLink className="mb-3" />
         <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight">
@@ -434,46 +710,61 @@ export default function BookDemo() {
       {!loadError && requests === null && <SkeletonRows rows={3} label="Loading your demo requests" />}
 
       {requests !== null && !loadError && <>
-        {openRequest
-          ? <OpenRequest request={openRequest} onCancel={(row) => setConfirm({ kind: 'request', row })} />
-          : <RequestForm user={user}
-              onCreated={(row) => {
-                setNotice({ tone: 'good', text: `Request ${shortId(row.id)} received. Our AI receptionist will call ${row.phone_e164} shortly. Nothing is booked until you choose a time on the call.` });
-                load();
-              }}
-              onInProgress={(message) => { setNotice({ tone: 'warn', text: message }); load(); }} />}
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          {openRequest
+            ? <OpenRequest request={openRequest} onCancel={(row) => setConfirm({ kind: 'request', row })} />
+            : <RequestForm user={user}
+                onCreated={(row) => {
+                  setNotice({ tone: 'good', text: `Request ${shortId(row.id)} received. Our AI receptionist will call ${row.phone_e164} shortly. Nothing is booked until you choose a time on the call.` });
+                  load();
+                }}
+                onInProgress={(message) => { setNotice({ tone: 'warn', text: message }); load(); }} />}
+          <HowItWorks active={activeBookings} />
+        </div>
 
-        {activeBookings.length > 0 && (
-          <p className="text-sm text-muted-foreground">
-            You have {activeBookings.length === 1 ? 'a demo' : `${activeBookings.length} demos`} booked. The AI agent calls you at the booked time.
-          </p>
-        )}
+        {completedBookings.length > 0 && <UpgradeBanner completed={completedBookings} />}
 
-        {completedBookings.length > 0 && (
-          <section aria-label="Demo results" className="space-y-3">
-            <h2 className="text-xl font-semibold tracking-tight">Your demo results</h2>
-            {completedBookings.map((row) => <DemoResultCard key={row.id} booking={row} />)}
-          </section>
-        )}
+        <section aria-label="Your demos and calls" className="space-y-4">
+          <h2 className="text-xl font-semibold tracking-tight">Your demos and calls</h2>
+          <Tabs label="Your demos and calls" tabs={tabs} current={currentTab} onChange={setTab} />
 
-        <section aria-label="Demo bookings" className="space-y-3">
-          <h2 className="text-xl font-semibold tracking-tight">Your demos</h2>
-          {bookings.length === 0
-            ? <EmptyState title="No demos booked yet." body="When you book a demo on the call, it appears here with its status." />
-            : <BookingsTable rows={bookings} onCancel={(row) => setConfirm({ kind: 'booking', row })} />}
-          {bookings.length < totals.bookings && (
-            <OpsButton size="sm" busy={more === 'bookings'} onClick={() => showMore('bookings')}>Show more demos</OpsButton>
-          )}
-        </section>
+          <TabPanel id="upcoming" current={currentTab}>
+            <p className="text-sm text-muted-foreground">Demos you have booked. The AI agent you chose calls you at the booked time.</p>
+            {activeBookings.length === 0
+              ? <EmptyState title="No demos booked yet."
+                  body="When you book a demo on the call with our AI receptionist, it appears here." />
+              : <ul className="space-y-3">
+                  {activeBookings.map((row) => <BookingItem key={row.id} row={row} onCancel={cancelBookingOf} />)}
+                </ul>}
+            {moreDemos}
+          </TabPanel>
 
-        <section aria-label="Demo requests" className="space-y-3">
-          <h2 className="text-xl font-semibold tracking-tight">Your requests</h2>
-          {requests.length === 0
-            ? <EmptyState title="No demo requests yet." body="Request a call above and it appears here." />
-            : <RequestsTable rows={requests} />}
-          {requests.length < totals.requests && (
-            <OpsButton size="sm" busy={more === 'requests'} onClick={() => showMore('requests')}>Show more requests</OpsButton>
-          )}
+          <TabPanel id="past" current={currentTab}>
+            <p className="text-sm text-muted-foreground">
+              Demos whose time has passed: completed, missed or cancelled. Open a completed demo for its recording,
+              transcript and what a plan gives you.
+            </p>
+            {pastBookings.length === 0
+              ? <EmptyState title="No past demos yet."
+                  body="Finished, missed and cancelled demos appear here, with their recordings and transcripts." />
+              : <ul className="space-y-3">
+                  {pastBookings.map((row) => <BookingItem key={row.id} row={row} onCancel={cancelBookingOf} />)}
+                </ul>}
+            {moreDemos}
+          </TabPanel>
+
+          <TabPanel id="history" current={currentTab}>
+            <p className="text-sm text-muted-foreground">
+              Each time you click Request a call, our AI receptionist calls you to help you choose and book a demo. Every
+              call is listed here with what came of it.
+            </p>
+            {requests.length === 0
+              ? <EmptyState title="No demo requests yet." body="Request a call above and it appears here." />
+              : <ul className="space-y-3">{requests.map((row) => <RequestItem key={row.id} row={row} />)}</ul>}
+            {requests.length < totals.requests && (
+              <OpsButton size="sm" busy={more === 'requests'} onClick={() => showMore('requests')}>Show more requests</OpsButton>
+            )}
+          </TabPanel>
         </section>
       </>}
     </main>

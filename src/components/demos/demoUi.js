@@ -203,3 +203,26 @@ export function formatDuration(seconds) {
 }
 
 export const shortId = (id) => (id ? String(id).slice(0, 8).toUpperCase() : '—');
+
+/** How far away a moment is, in words ("in 2 days", "in 3 hours", "5 minutes ago"); null when there is none. */
+export function fromNow(value, now = Date.now()) {
+  if (!value) return null;
+  const time = new Date(value).getTime();
+  if (Number.isNaN(time)) return null;
+  const diff = time - now;
+  const abs = Math.abs(diff);
+  try {
+    const words = new Intl.RelativeTimeFormat('en-GB', { numeric: 'auto' });
+    if (abs < 3600000) return words.format(Math.round(diff / 60000), 'minute');
+    if (abs < 86400000) return words.format(Math.round(diff / 3600000), 'hour');
+    return words.format(Math.round(diff / 86400000), 'day');
+  } catch {
+    return null;
+  }
+}
+
+/** Names as one phrase: "A", "A and B", "A, B and C". */
+export function listOf(names) {
+  if (names.length < 2) return names[0] || '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Info, Sparkles } from 'lucide-react';
 import StatusBadge from '@/components/ops/StatusBadge';
 
 /**
@@ -68,36 +68,69 @@ function ExampleScoreCard() {
   );
 }
 
+/** Buy a plan, as a link to Billing. */
+export function BuyPlanLink({ className }) {
+  return (
+    <Link to={BILLING_PATH}
+      className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-[var(--ops-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--ops-accent-hover)] ${className || ''}`}>
+      <Sparkles className="h-4 w-4" aria-hidden="true" /> Buy a plan <ArrowRight className="h-4 w-4" aria-hidden="true" />
+    </Link>
+  );
+}
+
+/** A completed demo's result: shown inside the demo's row once it is opened. */
 export default function DemoResultCard({ booking }) {
   const name = booking.demo_agent?.name || 'AI agent';
   const key = booking.demo_agent?.agent_key;
   const { gets, setup } = resultFor(key);
+  const steps = ['Choose a plan on the Billing page.', setup, 'Your agent then works with your real data, live.'];
   return (
-    <article aria-label={`${name} demo result`} className="ops-card space-y-4 p-5" data-testid={`demo-result-${booking.id}`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-lg font-semibold">Your {name} demo is complete</h3>
-        <StatusBadge label="Demo call" tone="info" />
+    <article aria-label={`${name} demo result`} data-testid={`demo-result-${booking.id}`}
+      className="ops-card overflow-hidden">
+      <div className="flex items-start gap-3 border-b border-border px-4 py-3">
+        <span aria-hidden="true" className="ops-tone ops-tone-good flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
+          <CheckCircle2 className="h-4 w-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="text-sm font-semibold leading-tight">Your {name} demo is complete</h4>
+            <StatusBadge label="Demo call" tone="info" />
+          </div>
+          <p className="mt-1 flex gap-1.5 text-xs text-muted-foreground">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              This was a demo call. It used sample details, not your real data, and nothing from it was added to your
+              workspace.
+            </span>
+          </p>
+        </div>
       </div>
-      <p className="text-sm">
-        This was a demo call. It used sample details, not your real data, and nothing from it was added to your workspace.
-      </p>
-      {key === 'demo_hiring' && <ExampleScoreCard />}
-      <div>
-        <h4 className="text-sm font-semibold">With a plan, you get</h4>
-        <p className="mt-1 text-sm text-muted-foreground">{gets}</p>
+      <div className="space-y-4 p-4">
+        {key === 'demo_hiring' && <ExampleScoreCard />}
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-3">
+            <div>
+              <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">With a plan, you get</h5>
+              <p className="mt-1.5 text-sm leading-relaxed">{gets}</p>
+            </div>
+            <BuyPlanLink />
+          </div>
+          <div>
+            <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">How to get it</h5>
+            <ol className="mt-2 space-y-2">
+              {steps.map((step, index) => (
+                <li key={index} className="flex items-start gap-2.5 text-sm">
+                  <span aria-hidden="true"
+                    className="ops-tone ops-tone-accent flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold">
+                    {index + 1}
+                  </span>
+                  <span className="text-muted-foreground">{step}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
       </div>
-      <div>
-        <h4 className="text-sm font-semibold">How to get it</h4>
-        <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-          <li>Choose a plan on the Billing page.</li>
-          <li>{setup}</li>
-          <li>Your agent then works with your real data, live.</li>
-        </ol>
-      </div>
-      <Link to={BILLING_PATH}
-        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-transparent bg-[var(--ops-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--ops-accent-hover)]">
-        <Sparkles className="h-4 w-4" aria-hidden="true" /> Buy a plan <ArrowRight className="h-4 w-4" aria-hidden="true" />
-      </Link>
     </article>
   );
 }
