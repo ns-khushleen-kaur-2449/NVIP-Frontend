@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -8,15 +8,16 @@ import { Button } from '@/components/ui/button';
 import { errorText } from '@/components/admin/userBits';
 import {
   getAgentCatalog, getAgentInstanceVersion, getAgentLanguages, listAgentInstances, listAvailableAgentTypes, listAvailableAgents,
-  getVoiceCampaigns, listOwnPhoneNumbers,
+  getDemoAgents, getVoiceCampaigns, listOwnPhoneNumbers,
 } from '@/lib/api';
+import { BookDemoButton, demoForCard, useCardDemoBooking } from '@/components/demos/CardDemoBooking';
 import { accountReadiness } from '@/lib/campaignRefusals';
 import { useAuth } from '@/lib/AuthContext';
 import { agentRoute, agentTypeLabel, canonicalAgentType, isConfigurableAgentType } from '@/lib/agents';
 import {
   INSTANCE_STATES, INSTANCE_STATE_LABELS, activeSummary, instanceState, languageNames,
 } from '@/lib/agentInstances';
-import { agentInstancesAvailable, canManageBilling, featureOn, isSharedMode } from '@/lib/rbac';
+import { ROLES, agentInstancesAvailable, canManageBilling, featureOn, isSharedMode } from '@/lib/rbac';
 import { formatDateTime, displayTimeZone } from '@/lib/ops';
 import { workspacePath } from '@/lib/agentWorkspace';
 import { cn } from '@/lib/utils';
@@ -91,7 +92,7 @@ function useOpenOnClick(to) {
 }
 
 /** Today's card: the agent and a link to its screen, or (`locked`: not in the plan) a Purchase button. */
-function LegacyCard({ agent, locked = false, user }) {
+function LegacyCard({ agent, locked = false, user, demo, onBookDemo }) {
   const route = locked ? null : agentRoute(agent);
   const nvip = getAgentByBackendKey(agent.key);
   const open = useOpenOnClick(route);
@@ -128,13 +129,16 @@ function LegacyCard({ agent, locked = false, user }) {
       </p>
       <ToolList tools={nvip?.tools} />
       <div className="relative mt-auto flex items-center justify-between gap-3 border-t border-border pt-4">
-        {locked ? (
-          <PurchaseAction agent={agent} user={user} />
-        ) : route ? (
-          <Button asChild className="group/btn px-5"><Link to={route}>Open<ArrowRight className="transition-transform duration-200 group-hover/btn:translate-x-0.5" aria-hidden="true" /></Link></Button>
-        ) : (
-          <span className="text-xs text-muted-foreground">Coming soon to your workspace</span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {locked ? (
+            <PurchaseAction agent={agent} user={user} />
+          ) : route ? (
+            <Button asChild className="group/btn px-5"><Link to={route}>Open<ArrowRight className="transition-transform duration-200 group-hover/btn:translate-x-0.5" aria-hidden="true" /></Link></Button>
+          ) : (
+            <span className="text-xs text-muted-foreground">Coming soon to your workspace</span>
+          )}
+          <BookDemoButton demo={demo} cardKey={agent.key} agentName={agent.name} onOpen={onBookDemo} />
+        </div>
         {nvip?.slug && (
           <Link to={`/marketplace/${nvip.slug}`} className="nvw-link text-sm">
             Details<span className="sr-only"> about {agent.name}</span>
@@ -152,7 +156,7 @@ const SETUP_HINTS = {
 const STATE_TONES = { not_set_up: 'warn', draft: 'warn', active: 'good', not_in_plan: 'neutral' };
 
 /** One agent type with its configuration state (agent instances). */
-function AgentTypeCard({ agentType, name, description, instance, payload, languages, user, primary, phoneNumbers = [], campaigns = [] }) {
+function AgentTypeCard({ agentType, name, description, instance, payload, languages, user, primary, phoneNumbers = [], campaigns = [], demo, onBookDemo }) {
   const state = instanceState(instance);
   const summary = state === INSTANCE_STATES.ACTIVE ? activeSummary(instance, payload) : null;
   const canConfigure = agentInstancesAvailable(user);
@@ -198,6 +202,7 @@ function AgentTypeCard({ agentType, name, description, instance, payload, langua
             </Link>
           </Button>
           {canConfigure && <Button asChild variant="outline"><Link to={workspacePath(agentType, 'configuration')}>Edit configuration</Link></Button>}
+          <BookDemoButton demo={demo} cardKey={agentType} agentName={name} onOpen={onBookDemo} />
         </div>
       </article>
     );
@@ -227,14 +232,17 @@ function AgentTypeCard({ agentType, name, description, instance, payload, langua
       ) : null}
       <ToolList tools={nvip?.tools} />
       <div className="relative mt-auto flex items-center justify-between gap-3 border-t border-border pt-4">
-        {canConfigure ? (
-          <Button asChild variant={primary ? 'default' : 'outline'} className="group/btn px-5">
-            <Link to={workspacePath(agentType, 'configuration')}>
-              {state === INSTANCE_STATES.DRAFT ? 'Continue setup' : 'Set up agent'}
-              <ArrowRight className="transition-transform duration-200 group-hover/btn:translate-x-0.5" aria-hidden="true" />
-            </Link>
-          </Button>
-        ) : <span className="text-xs text-muted-foreground">Your Tenant Admin manages agent setup.</span>}
+        <div className="flex flex-wrap items-center gap-2">
+          {canConfigure ? (
+            <Button asChild variant={primary ? 'default' : 'outline'} className="group/btn px-5">
+              <Link to={workspacePath(agentType, 'configuration')}>
+                {state === INSTANCE_STATES.DRAFT ? 'Continue setup' : 'Set up agent'}
+                <ArrowRight className="transition-transform duration-200 group-hover/btn:translate-x-0.5" aria-hidden="true" />
+              </Link>
+            </Button>
+          ) : <span className="text-xs text-muted-foreground">Your Tenant Admin manages agent setup.</span>}
+          <BookDemoButton demo={demo} cardKey={agentType} agentName={name} onOpen={onBookDemo} />
+        </div>
         {nvip?.slug && (
           <Link to={`/marketplace/${nvip.slug}`} className="nvw-link text-sm">
             Details<span className="sr-only"> about {name}</span>
@@ -345,6 +353,19 @@ export default function AgentsPage() {
   const newMode = featureOn(user, 'agent_instances');
   const [phoneNumbers, setPhoneNumbers] = useState(null);
   const [campaigns, setCampaigns] = useState([]);
+  // Book a demo from a card (Tenant Admins only; the backend answers 403 to anyone else): the demos offered, each
+  // with the card it belongs to (product_agent_key) and whether it is already used. Asked once, and after a booking.
+  const tenantAdmin = user?.role === ROLES.TENANT_ADMIN;
+  const [demos, setDemos] = useState([]);
+  const loadDemos = useCallback(() => {
+    if (!tenantAdmin) { setDemos([]); return; }
+    Promise.resolve().then(() => getDemoAgents())
+      .then((response) => setDemos(Array.isArray(response?.data) ? response.data : []))
+      .catch(() => setDemos([])); // no demos: no buttons
+  }, [tenantAdmin]);
+  useEffect(() => { loadDemos(); }, [loadDemos]);
+  const cardDemo = useCardDemoBooking(loadDemos);
+  const demoProps = (key) => ({ demo: demoForCard(demos, key), onBookDemo: cardDemo.openFor });
 
   useEffect(() => {
     let cancelled = false;
@@ -425,9 +446,9 @@ export default function AgentsPage() {
       const purchasable = catalog.filter((entry) => !entry.usable && entry.has_screen !== false && !owned.has(entry.id));
       (agents || []).forEach((agent) => {
         if (agentRoute(agent)) stats.ready += 1;
-        mineList.push(<LegacyCard key={agent.id} agent={agent} user={user} />);
+        mineList.push(<LegacyCard key={agent.id} agent={agent} user={user} {...demoProps(agent.key)} />);
       });
-      purchasable.forEach((agent) => lockedList.push(<LegacyCard key={agent.id} agent={agent} locked user={user} />));
+      purchasable.forEach((agent) => lockedList.push(<LegacyCard key={agent.id} agent={agent} locked user={user} {...demoProps(agent.key)} />));
       stats.locked = lockedList.length;
       return { mine: mineList, addable: lockedList };
     }
@@ -452,14 +473,15 @@ export default function AgentsPage() {
         addLocked(entry);
       } else if (!isConfigurableAgentType(type)) {
         if (agentRoute(entry)) stats.ready += 1;
-        mineList.push(<LegacyCard key={entry.id} agent={entry} user={user} />);
+        mineList.push(<LegacyCard key={entry.id} agent={entry} user={user} {...demoProps(entry.key)} />);
       } else {
         if (instanceState(instances.byType[type]) === INSTANCE_STATES.ACTIVE) stats.ready += 1;
         else if (configurable) stats.setup += 1;
         mineList.push(
           <AgentTypeCard key={entry.id} agentType={type} name={agentTypeLabel(type)} primary={type === 'sdr_outbound'}
             description={TYPE_DESCRIPTIONS[type] || entry.description}
-            instance={instances.byType[type]} payload={instances.payloads[type]} languages={languages} user={user} phoneNumbers={phoneNumbers || []} campaigns={campaigns} />,
+            instance={instances.byType[type]} payload={instances.payloads[type]} languages={languages} user={user} phoneNumbers={phoneNumbers || []} campaigns={campaigns}
+            {...demoProps(type)} />,
         );
       }
     });
@@ -470,7 +492,7 @@ export default function AgentsPage() {
       return i === -1 ? NVIP_AGENTS.length : i;
     };
     locked.sort((a, b) => rank(a) - rank(b));
-    locked.forEach((entry) => lockedList.push(<LegacyCard key={entry.id} agent={entry} locked user={user} />));
+    locked.forEach((entry) => lockedList.push(<LegacyCard key={entry.id} agent={entry} locked user={user} {...demoProps(entry.key)} />));
     stats.locked = lockedList.length;
     return { mine: mineList, addable: lockedList };
   })();
@@ -532,6 +554,7 @@ export default function AgentsPage() {
           </div>
         </section>
       )}
+      {cardDemo.dialog}
     </div>
   );
 }
