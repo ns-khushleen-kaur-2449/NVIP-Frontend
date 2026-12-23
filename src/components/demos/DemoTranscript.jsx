@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bot, Check, ChevronDown, Copy, FileText, Headphones, Play, User } from 'lucide-react';
+import { Bot, Check, ChevronDown, Copy, FileText, Headphones, Pause, Play, User } from 'lucide-react';
 import OpsButton from '@/components/ops/OpsButton';
 import { formatDuration } from '@/components/demos/demoUi';
 import { cn } from '@/lib/utils';
@@ -25,6 +25,61 @@ export function transcriptTurns(text) {
 
 const notFound = (failure) => failure?.response?.status === 404
   && failure.response.data?.detail?.code === 'recording_not_found';
+
+const clock = (seconds) => {
+  const total = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+};
+
+/**
+ * The player for a recording link.  The browser's own audio controls are not used: in a narrow column they crowd,
+ * and browser add-ons (playback-speed tools and the like) draw over them, so the time sat on the play button.  The
+ * <audio> element stays hidden and these controls drive it: play/pause, the elapsed and total time, and a seek bar.
+ */
+function RecordingPlayer({ url, duration, onError, onLoadedData }) {
+  const audio = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [current, setCurrent] = useState(0);
+  const [length, setLength] = useState(Number.isFinite(duration) ? duration : 0);
+
+  const learnLength = (event) => {
+    if (Number.isFinite(event.currentTarget.duration)) setLength(event.currentTarget.duration);
+  };
+  const toggle = () => {
+    const element = audio.current;
+    if (!element) return;
+    if (element.paused) {
+      const started = element.play();
+      if (started?.catch) started.catch(() => setPlaying(false));
+    } else {
+      element.pause();
+    }
+  };
+  const seek = (event) => {
+    const to = Number(event.target.value);
+    if (audio.current) audio.current.currentTime = to;
+    setCurrent(to);
+  };
+
+  return (
+    <div className="mt-2 flex items-center gap-3 rounded-lg bg-[hsl(var(--surface-2))] px-2 py-1.5">
+      <audio ref={audio} autoPlay preload="auto" src={url} className="hidden" data-testid="call-recording-audio"
+        onError={onError} onLoadedData={onLoadedData} onLoadedMetadata={learnLength} onDurationChange={learnLength}
+        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)} onTimeUpdate={(event) => setCurrent(event.currentTarget.currentTime)} />
+      <OpsButton size="sm" variant="outline" onClick={toggle} className="h-8 w-8 shrink-0 p-0"
+        aria-label={playing ? 'Pause recording' : 'Play recording'}>
+        {playing ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
+      </OpsButton>
+      <span className="ops-num shrink-0 whitespace-nowrap text-xs text-muted-foreground">
+        {clock(current)} / {clock(length)}
+      </span>
+      <input type="range" min={0} max={length || 0} step="any" value={Math.min(current, length || 0)}
+        onChange={seek} disabled={!length} aria-label="Seek recording"
+        className="h-1.5 min-w-0 flex-1 cursor-pointer accent-[color:var(--ops-accent)] disabled:cursor-default" />
+    </div>
+  );
+}
 
 /**
  * A demo call's recording.  It exists only when the person agreed to be recorded on the call (`has_recording`).
@@ -81,8 +136,7 @@ export function CallRecording({ load, hasRecording, duration }) {
       )}
       {!missing && url && (
         // A fresh link right after a press of play: it starts on its own; the controls stay for pausing and seeking.
-        <audio key={url} controls autoPlay preload="auto" src={url} className="mt-2 w-full"
-          data-testid="call-recording-audio" onError={onAudioError}
+        <RecordingPlayer key={url} url={url} duration={duration} onError={onAudioError}
           onLoadedData={() => { retried.current = false; }} />
       )}
       {!missing && !url && (
