@@ -2,13 +2,14 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SingleCallPage from './SingleCallPage';
 import * as api from '@/lib/api';
+import { toast } from 'sonner';
 import { USERS, renderWithAuth } from '@/test/renderWithAuth';
 
 jest.mock('@/lib/api', () => ({
   getProspects: jest.fn(), getVoiceCampaigns: jest.fn(), initiateCall: jest.fn(),
   getAgentInstance: jest.fn(), listAvailableAgentTypes: jest.fn(),
 }));
-jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn(), warning: jest.fn() } }));
 
 const SHARED = { features: { agent_instances: true, shared_assistants: true } };
 const OWN = { features: { agent_instances: true } };
@@ -184,4 +185,32 @@ test('Call again on an old call (only phone and name in the link) shows "No lead
   expect(button).toBeDisabled();
   await user.click(button);
   expect(api.initiateCall).not.toHaveBeenCalled();
+});
+
+
+describe('a callback the lead asked for is still scheduled', () => {
+  test('the call is placed and a warning names the callback time', async () => {
+    api.initiateCall.mockResolvedValue({ data: { call_id: 'call-1', warnings: ['x'],
+      pending_callback: { scheduled_call_id: 7, scheduled_at: '2026-12-23T12:35:00+00:00' } } });
+    const user = userEvent.setup();
+    renderWithAuth(<SingleCallPage />, { user: { ...USERS.manager, ...SHARED } });
+    await pickProspect(user);
+    const button = await screen.findByRole('button', { name: 'Call with Outbound SDR' });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('callback the lead asked for'));
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  test('no warning when there is no pending callback', async () => {
+    const user = userEvent.setup();
+    renderWithAuth(<SingleCallPage />, { user: { ...USERS.manager, ...SHARED } });
+    await pickProspect(user);
+    const button = await screen.findByRole('button', { name: 'Call with Outbound SDR' });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
 });

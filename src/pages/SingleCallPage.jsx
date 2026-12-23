@@ -71,12 +71,18 @@ export default function SingleCallPage() {
     setBusy(true);
     setCallError(null);
     try {
-      await initiateCall({ phone_number: phone.trim(), user_name: name.trim(),
+      const res = await initiateCall({ phone_number: phone.trim(), user_name: name.trim(),
         prospect_id: prospectId || undefined,
         leadless: prospectId ? undefined : true,
         campaign_id: purposeMode === 'campaign' ? campaignId : undefined,
         purpose: purposeMode === 'custom' ? purpose.trim() : undefined });
       toast.success('Call started. It will appear in Call logs.');
+      // A callback the lead asked for is still scheduled for this number: never a block, only a heads-up.
+      const pending = res?.data?.pending_callback;
+      if (pending?.scheduled_at) {
+        const when = new Date(pending.scheduled_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+        toast.warning(`This number has a callback the lead asked for, due ${when}. It is still scheduled.`);
+      }
     } catch (error) {
       const response = error.response?.data || {};
       const detail = response.detail;
