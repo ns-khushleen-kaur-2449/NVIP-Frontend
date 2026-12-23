@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Building2, CalendarCheck, CalendarPlus, ChevronDown, Clock, Globe, Mail, MessageSquare, Phone, PhoneCall, Sparkles,
+  CalendarCheck, CalendarPlus, ChevronDown, Clock, Globe, Mail, MessageSquare, Phone, PhoneCall, Sparkles,
   Timer,
 } from 'lucide-react';
 import {
@@ -59,35 +59,16 @@ function CallBadge({ call, empty = 'Not started' }) {
   );
 }
 
-// Optional business context for personalising the demo call (all optional; blanks are never sent).
-export const CONTEXT_FIELDS = [
-  { name: 'product_name', label: 'What do you sell?', max: 120, placeholder: 'e.g. Appointment booking app for clinics',
-    hint: 'For the Real Estate demo, enter your project name: the demo call then uses it.' },
-  { name: 'target_audience', label: 'Who do you sell to?', max: 200, placeholder: 'e.g. Independent dental clinics' },
-  { name: 'sales_pitch', label: 'Your one-line pitch', max: 300, placeholder: 'e.g. Fewer no-shows with automatic reminders',
-    wide: true },
-];
-const EMPTY_CONTEXT = Object.fromEntries(CONTEXT_FIELDS.map(({ name }) => [name, '']));
-
-/** The filled context fields only, trimmed; null when none is filled (then nothing extra is sent). */
-export function demoContextOf(values) {
-  const filled = Object.fromEntries(CONTEXT_FIELDS
-    .map(({ name }) => [name, (values?.[name] || '').trim()])
-    .filter(([, value]) => value));
-  return Object.keys(filled).length ? filled : null;
-}
-
 // What the page says when every demo is booked or used, if the backend sent no message of its own.
 export const ALL_DEMOS_USED_TEXT = 'All demos for your workspace have been booked or used. To try a product further, choose a plan.';
 
 /**
- * The request form: number and consent (name and email are the signed-in profile's), plus optional business context.
+ * The request form: number and consent (name and email are the signed-in profile's).
  * `blocked` (every demo booked or used): the button stays off, so no Receptionist call is wasted.
  */
 function RequestForm({ user, blocked, onCreated, onInProgress, onAllDemosUsed }) {
   const [phone, setPhone] = useState('');
   const [consent, setConsent] = useState(false);
-  const [context, setContext] = useState(EMPTY_CONTEXT);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const key = useRef(newIdempotencyKey());
@@ -95,7 +76,6 @@ function RequestForm({ user, blocked, onCreated, onInProgress, onAllDemosUsed })
   const timezone = browserTimezone();
   // Shown: the zone the demo calls really use (the workspace's, chosen at sign-up), else the browser's.
   const shownTimezone = timeZoneLabel(user?.tenant?.default_timezone || timezone);
-  const filledContext = CONTEXT_FIELDS.filter(({ name }) => context[name].trim()).length;
 
   const submit = async (event) => {
     event.preventDefault();
@@ -110,17 +90,14 @@ function RequestForm({ user, blocked, onCreated, onInProgress, onAllDemosUsed })
       return;
     }
     setBusy(true);
-    const demoContext = demoContextOf(context);
     try {
       const { data } = await createDemoRequest({
         phone_number: e164, call_consent: true, consent_text_version: CONSENT_TEXT_VERSION,
         idempotency_key: key.current, ...(timezone ? { timezone } : {}),
-        ...(demoContext ? { demo_context: demoContext } : {}),
       });
       key.current = newIdempotencyKey();
       setPhone('');
       setConsent(false);
-      setContext(EMPTY_CONTEXT);
       onCreated(data);
     } catch (failure) {
       const detail = failure?.response?.data?.detail;
@@ -187,42 +164,6 @@ function RequestForm({ user, blocked, onCreated, onInProgress, onAllDemosUsed })
           <p id="demo-phone-help" className="text-xs text-muted-foreground">Include the country code.</p>
         </div>
 
-        <details className="group rounded-xl border border-border">
-          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 hover:bg-[hsl(var(--surface-2))] [&::-webkit-details-marker]:hidden">
-            <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="flex-1 text-sm font-medium">
-              Tell us about your business <span className="font-normal text-muted-foreground">(optional)</span>
-            </span>
-            {filledContext > 0 && (
-              <span className="text-xs text-muted-foreground">{filledContext} of {CONTEXT_FIELDS.length} filled</span>
-            )}
-            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-              aria-hidden="true" />
-          </summary>
-          <div className="space-y-4 border-t border-border px-4 pb-4 pt-3">
-            <p className="text-xs text-muted-foreground">
-              We use this to personalise the demo call to your business. It is optional: leave it empty and the demo
-              follows its standard script.
-            </p>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {CONTEXT_FIELDS.map(({ name, label, max, placeholder, hint, wide }) => (
-                <div key={name} className={cn('min-w-0 space-y-1.5', wide && 'sm:col-span-2')}>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <label htmlFor={`demo-${name}`} className={LABEL}>{label}</label>
-                    <span aria-hidden="true" className="ops-num text-[11px] text-muted-foreground">
-                      {context[name].length}/{max}
-                    </span>
-                  </div>
-                  <input id={`demo-${name}`} type="text" maxLength={max} value={context[name]} placeholder={placeholder}
-                    aria-describedby={hint ? `demo-${name}-hint` : undefined}
-                    onChange={(event) => setContext((current) => ({ ...current, [name]: event.target.value }))}
-                    className={INPUT} />
-                  {hint && <p id={`demo-${name}-hint`} className="text-xs text-muted-foreground">{hint}</p>}
-                </div>
-              ))}
-            </div>
-          </div>
-        </details>
 
         <label className={cn('flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm transition-colors',
           consent ? 'border-[color:color-mix(in_srgb,var(--ops-accent)_50%,transparent)] bg-[hsl(var(--surface-2))]' : 'border-border')}>
@@ -555,7 +496,7 @@ function Tabs({ label, tabs, current, onChange }) {
     refs.current[next.id]?.focus();
   };
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-border">
+    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {tabs.map((tab, index) => {
         const selected = tab.id === current;
         return (

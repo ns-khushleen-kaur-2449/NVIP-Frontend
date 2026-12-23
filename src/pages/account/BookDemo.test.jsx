@@ -149,30 +149,16 @@ describe('Book a Demo page', () => {
     expect(screen.queryByRole('form', { name: 'Request a demo call' })).not.toBeInTheDocument();
   });
 
-  it('sends no business context when none is filled (the optional fields stay optional)', async () => {
+  it('has no business details section and sends no business context', async () => {
     renderPage();
     await screen.findByText('No demos booked yet.');
-    expect(within(form()).getByText(/personalise the demo call to your business/)).toBeInTheDocument();
+    expect(within(form()).queryByText(/Tell us about your business/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('What do you sell?')).not.toBeInTheDocument();
     api.createDemoRequest.mockResolvedValue({ data: request() });
     fill('+91 98765 43210');
-    fireEvent.change(screen.getByLabelText('Who do you sell to?'), { target: { value: '   ' } });
     fireEvent.click(within(form()).getByRole('button', { name: /Request a call/ }));
     await waitFor(() => expect(api.createDemoRequest).toHaveBeenCalledTimes(1));
     expect(Object.keys(api.createDemoRequest.mock.calls[0][0])).not.toContain('demo_context');
-  });
-
-  it('sends only the business context fields that are filled, trimmed', async () => {
-    renderPage();
-    await screen.findByText('No demos booked yet.');
-    api.createDemoRequest.mockResolvedValue({ data: request() });
-    fill('+91 98765 43210');
-    fireEvent.change(screen.getByLabelText('What do you sell?'), { target: { value: '  Clinic booking app ' } });
-    fireEvent.change(screen.getByLabelText('Your one-line pitch'), { target: { value: 'Fewer no-shows' } });
-    expect(screen.getByLabelText('What do you sell?')).toHaveAttribute('maxLength', '120');
-    fireEvent.click(within(form()).getByRole('button', { name: /Request a call/ }));
-    await waitFor(() => expect(api.createDemoRequest).toHaveBeenCalledTimes(1));
-    expect(api.createDemoRequest.mock.calls[0][0].demo_context).toEqual(
-      { product_name: 'Clinic booking app', sales_pitch: 'Fewer no-shows' });
   });
 
   it('shows the backend refusal and never a success', async () => {
@@ -422,7 +408,8 @@ describe('call transcripts', () => {
     expect(api.getDemoRequestTranscript).not.toHaveBeenCalled();
     fireEvent.click(within(row).getByRole('button', { name: 'Show transcript' }));
     expect(await within(row).findByText(/Book the Outbound SDR demo/)).toBeInTheDocument();
-    expect(within(row).getByText('Booked a demo.')).toBeInTheDocument();
+    expect(within(row).queryByText('Booked a demo.')).not.toBeInTheDocument();
+    expect(within(row).queryByTestId('call-summary')).not.toBeInTheDocument();
     expect(api.getDemoRequestTranscript).toHaveBeenCalledWith(request().id);
     fireEvent.click(within(row).getByRole('button', { name: 'Hide transcript' }));
     expect(within(row).queryByText(/Book the Outbound SDR demo/)).not.toBeInTheDocument();
@@ -763,14 +750,5 @@ describe('demo results (after a completed demo call)', () => {
       routes: <Route path="/billing" element={<p>Billing page</p>} /> });
     fireEvent.click(within(await results()).getByRole('link', { name: /Buy a plan/ }));
     expect(await screen.findByText('Billing page')).toBeInTheDocument();
-  });
-});
-
-describe('Real Estate project name hint', () => {
-  it('tells the customer the project name goes in "What do you sell?"', async () => {
-    renderPage();
-    await screen.findByText('No demos booked yet.');
-    expect(screen.getByLabelText('What do you sell?'))
-      .toHaveAccessibleDescription('For the Real Estate demo, enter your project name: the demo call then uses it.');
   });
 });

@@ -28,6 +28,20 @@ const notFound = (failure) => failure?.response?.status === 404
 
 const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
 
+// Vapi writes a call's summary a little after the call ends. Until then the panel asks again this often, for this long.
+export const SUMMARY_POLL_MS = 5000;
+export const SUMMARY_WAIT_MS = 10 * 60 * 1000;
+
+/** A call that was answered (it has a transcript or a recording), so it should have a summary. */
+export const expectsSummary = (call) => Boolean(call?.transcript || call?.has_recording);
+
+/** Its summary is not there yet but should arrive soon: the call ended within SUMMARY_WAIT_MS. */
+export function summaryPending(call, now = Date.now()) {
+  if (!expectsSummary(call) || call.summary) return false;
+  const ended = Date.parse(call.ended_at || '');
+  return Number.isFinite(ended) && now - ended < SUMMARY_WAIT_MS;
+}
+
 const clock = (seconds) => {
   const total = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
@@ -207,10 +221,12 @@ function CopyButton({ text }) {
   );
 }
 
-function CallDetails({ call, numbered, loadRecording }) {
+function CallDetails({ call, numbered, loadRecording, showSummary }) {
   const turns = call.transcript ? transcriptTurns(call.transcript) : [];
   // Recordings exist for demo calls only: a Receptionist call's panel has no recording section.
-  const side = Boolean(call.summary || loadRecording);
+  const summaryBox = showSummary && Boolean(call.summary || expectsSummary(call));
+  const side = Boolean(summaryBox || loadRecording);
+  const pending = summaryPending(call);
   return (
     <section aria-label={`Call ${call.attempt_number} transcript`} className="space-y-3">
       {numbered && (
@@ -220,10 +236,15 @@ function CallDetails({ call, numbered, loadRecording }) {
       )}
       <div className={cn('grid gap-4', side && 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')}>
         {side && <div className="space-y-3">
-          {call.summary && (
-            <div className="rounded-xl border border-border bg-card p-3">
+          {summaryBox && (
+            <div className="rounded-xl border border-border bg-card p-3" data-testid="call-summary">
               <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Summary</h5>
-              <p className="mt-1.5 text-sm leading-relaxed">{call.summary}</p>
+              {call.summary
+                ? <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed">{call.summary}</p>
+                : <p className="mt-1.5 text-sm text-muted-foreground" aria-live="polite">
+                    {pending ? 'Preparing the summary… It appears here a few minutes after the call ends.'
+                      : 'No summary is available for this call.'}
+                  </p>}
             </div>
           )}
           {loadRecording && (
@@ -250,12 +271,14 @@ function CallDetails({ call, numbered, loadRecording }) {
 }
 
 /**
- * The recordings, summaries and transcripts of a request's Receptionist calls or a booking's demo calls, loaded when
- * the panel appears.  `load()` returns the API answer `{ calls: [{ attempt_number, status, outcome, duration_seconds,
+ * The transcripts of a request's Receptionist calls, or the recordings, summaries and transcripts of a booking's demo
+ * calls, loaded when the panel appears.  `load()` returns the API answer `{ calls: [{ attempt_number, status, outcome, duration_seconds,
  * transcript, summary, has_recording }] }`.  `loadRecording(attempt_number)` (demo calls only) fetches one call's
  * playback link; without it no recording section is shown.
  */
 export function TranscriptPanel({ load, loadRecording }) {
+  // Summaries are for demo calls only (the ones with a recording); a Receptionist call shows its transcript alone.
+  const showSummary = Boolean(loadRecording);
   const [loading, setLoading] = useState(true);
   const [calls, setCalls] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -277,7 +300,22 @@ export function TranscriptPanel({ load, loadRecording }) {
 
   useEffect(() => { fetchCalls(); }, [fetchCalls]);
 
-  const withText = (calls || []).filter((call) => call.transcript || call.summary || call.has_recording);
+  // A summary still on its way: ask again quietly (no loading state, a failed try keeps what is shown) until it
+  // arrives or the wait is over.
+  const waiting = showSummary && (calls || []).some((call) => summaryPending(call));
+  useEffect(() => {
+    if (!waiting) return undefined;
+    let alive = true;
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await loader.current();
+        if (alive && Array.isArray(data?.calls)) setCalls(data.calls);
+      } catch { /* keep the calls shown; the next render tries again */ }
+    }, SUMMARY_POLL_MS);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [waiting, calls]);
+
+  const withText = (calls || []).filter((call) => call.transcript || (showSummary && call.summary) || call.has_recording);
 
   return (
     <div className="space-y-5">
@@ -292,7 +330,8 @@ export function TranscriptPanel({ load, loadRecording }) {
         <p className="text-sm text-muted-foreground">No transcript for this call yet.</p>
       )}
       {!loading && !failed && withText.map((call) => (
-        <CallDetails key={call.attempt_number} call={call} numbered={calls.length > 1} loadRecording={loadRecording} />
+        <CallDetails key={call.attempt_number} call={call} numbered={calls.length > 1} loadRecording={loadRecording}
+          showSummary={showSummary} />
       ))}
     </div>
   );
