@@ -80,7 +80,12 @@ export default function CallSidePanel({ call, agentType, onClose }) {
     }
   };
   const callAgain = phone
-    ? `${workspacePath('sdr_outbound', 'single-call')}?${new URLSearchParams({ phone, ...(detail?.customer_name ? { name: detail.customer_name } : {}) })}`
+    // Keeps the original call's choice: its lead (prospect_id) or a deliberate call without one (leadless=1).
+    ? `${workspacePath('sdr_outbound', 'single-call')}?${new URLSearchParams({
+      phone,
+      ...(detail?.customer_name ? { name: detail.customer_name } : {}),
+      ...(detail?.prospect_id ? { prospect_id: detail.prospect_id } : detail?.leadless ? { leadless: '1' } : {}),
+    })}`
     : null;
 
   return (

@@ -228,6 +228,25 @@ describe('Overview', () => {
       .toBe('/agents/outbound-sdr/single-call?phone=%2B919800000010&name=Asha+Rao');
   });
 
+  test('Call again keeps the original call\'s lead, or its deliberate call without a lead', async () => {
+    const base = { id: 41, phone_number: '+919800000010', customer_name: 'Asha Rao', summary: 'Wants a demo next week.',
+      recording_url: null };
+    for (const [data, query] of [
+      [{ ...base, prospect_id: 'p-9', leadless: false }, '&prospect_id=p-9'],
+      [{ ...base, prospect_id: null, leadless: true }, '&leadless=1'],
+      [{ ...base, prospect_id: null, leadless: false }, ''], // a call from before the migration: nothing guessed
+      [base, ''], // a backend that does not return the fields yet: nothing guessed
+    ]) {
+      api.getCallLogDetail.mockResolvedValue({ data });
+      const { unmount } = open();
+      await userEvent.click(await screen.findByRole('button', { name: /Asha Rao/ }));
+      const panel = await screen.findByTestId('call-side-panel');
+      expect((await within(panel).findByRole('link', { name: 'Call again' })).getAttribute('href'))
+        .toBe(`/agents/outbound-sdr/single-call?phone=%2B919800000010&name=Asha+Rao${query}`);
+      unmount();
+    }
+  });
+
 
   test('the search box opens this agent\'s call logs searched', async () => {
     open();

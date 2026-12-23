@@ -94,3 +94,94 @@ test('there is no assistant selector, regardless of the retired flag', async () 
   expect(await screen.findByLabelText('Use a short purpose')).toBeInTheDocument();
   expect(screen.queryByLabelText(/^Assistant/)).not.toBeInTheDocument();
 });
+
+describe('who the call is for: a lead, or a ticked call without one', () => {
+  const callButton = () => screen.findByRole('button', { name: 'Call with Outbound SDR' });
+
+  test('a selected lead locks the phone; editing the name keeps the lead and is only this call\'s greeting', async () => {
+    const user = userEvent.setup();
+    renderWithAuth(<SingleCallPage />, { user: { ...USERS.manager, ...SHARED } });
+    await pickProspect(user);
+    expect(screen.getByLabelText('Phone number')).toBeDisabled();
+    expect(screen.queryByText(/No lead linked/)).not.toBeInTheDocument();
+    const nameField = screen.getByLabelText('Name');
+    await user.clear(nameField);
+    await user.type(nameField, 'Alex');
+    const button = await callButton();
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    await waitFor(() => expect(api.initiateCall).toHaveBeenCalledWith(expect.objectContaining({
+      user_name: 'Alex', prospect_id: 'p1', leadless: undefined })));
+  });
+
+  test('Unlink lead unlocks the phone and asks for the tick', async () => {
+    const user = userEvent.setup();
+    renderWithAuth(<SingleCallPage />, { user: { ...USERS.manager, ...SHARED } });
+    await pickProspect(user);
+    await user.click(screen.getByRole('button', { name: 'Unlink lead' }));
+    expect(screen.getByLabelText('Phone number')).toBeEnabled();
+    expect(screen.getByText("No lead linked: this call won't use or update any lead's history.")).toBeInTheDocument();
+    expect(screen.getByLabelText('Call without a lead')).not.toBeChecked();
+    expect(await callButton()).toBeDisabled();
+  });
+
+  test('a typed number without the tick cannot be submitted; with it the call is leadless', async () => {
+    const user = userEvent.setup();
+    renderWithAuth(<SingleCallPage />, { user: { ...USERS.manager, ...SHARED } });
+    await user.type(screen.getByLabelText('Name'), 'Walk-in');
+    await user.type(screen.getByLabelText('Phone number'), '+15550001111');
+    const button = await callButton();
+    expect(button).toBeDisabled();
+    await user.click(button);
+    expect(api.initiateCall).not.toHaveBeenCalled();
+    await user.click(screen.getByLabelText('Call without a lead'));
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    await waitFor(() => expect(api.initiateCall).toHaveBeenCalledWith(expect.objectContaining({
+      phone_number: '+15550001111', prospect_id: undefined, leadless: true })));
+  });
+
+  test('the backend\'s 422 message is shown', async () => {
+    const user = userEvent.setup();
+    api.initiateCall.mockRejectedValue({ response: { status: 422, data: { detail: 'Choose a lead, or tick "Call without a lead".' } } });
+    renderWithAuth(<SingleCallPage />, { user: { ...USERS.manager, ...SHARED } });
+    await pickProspect(user);
+    const button = await callButton();
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choose a lead, or tick "Call without a lead".');
+  });
+
+  test('Call again keeps the original choice: its lead, or the leadless tick', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderWithAuth(<SingleCallPage />, { user: { ...USERS.manager, ...SHARED },
+      path: '/single-call?phone=%2B15551234567&name=Alex&prospect_id=p1' });
+    expect(await screen.findByLabelText('Phone number')).toBeDisabled();
+    let button = await callButton();
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    await waitFor(() => expect(api.initiateCall).toHaveBeenLastCalledWith(expect.objectContaining({ prospect_id: 'p1' })));
+    unmount();
+    renderWithAuth(<SingleCallPage />, { user: { ...USERS.manager, ...SHARED },
+      path: '/single-call?phone=%2B15550001111&name=Walk-in&leadless=1' });
+    expect(await screen.findByLabelText('Call without a lead')).toBeChecked();
+    button = await callButton();
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    await waitFor(() => expect(api.initiateCall).toHaveBeenLastCalledWith(expect.objectContaining({
+      prospect_id: undefined, leadless: true })));
+  });
+});
+
+test('Call again on an old call (only phone and name in the link) shows "No lead linked" and needs the tick', async () => {
+  const user = userEvent.setup();
+  renderWithAuth(<SingleCallPage />, { user: { ...USERS.manager, ...SHARED },
+    path: '/single-call?phone=%2B15550002222&name=Old+Caller' });
+  expect(await screen.findByText("No lead linked: this call won't use or update any lead's history.")).toBeInTheDocument();
+  expect(screen.getByLabelText('Phone number')).toBeEnabled();
+  expect(screen.getByLabelText('Call without a lead')).not.toBeChecked();
+  const button = await screen.findByRole('button', { name: 'Call with Outbound SDR' });
+  expect(button).toBeDisabled();
+  await user.click(button);
+  expect(api.initiateCall).not.toHaveBeenCalled();
+});

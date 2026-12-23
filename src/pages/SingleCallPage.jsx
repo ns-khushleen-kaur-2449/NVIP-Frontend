@@ -16,11 +16,14 @@ export default function SingleCallPage() {
   const [readiness, setReadiness] = useState(null);
   const [prospects, setProspects] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
-  const [prospectId, setProspectId] = useState('');
-  // ?phone= and ?name= prefill the form ("Call again" from an agent's Overview).
+  // ?phone= and ?name= prefill the form ("Call again" from an agent's Overview), with the original call's choice:
+  // ?prospect_id= (its lead, the phone locked) or ?leadless=1 (it was a deliberate call without a lead).
   const [searchParams] = useSearchParams();
+  const [prospectId, setProspectId] = useState(() => searchParams.get('prospect_id') || '');
   const [name, setName] = useState(() => searchParams.get('name') || '');
   const [phone, setPhone] = useState(() => searchParams.get('phone') || '');
+  // A call without a lead is always a ticked choice, never set by the page (Call again only keeps the original one).
+  const [leadless, setLeadless] = useState(() => !searchParams.get('prospect_id') && searchParams.get('leadless') === '1');
   const [purposeMode, setPurposeMode] = useState('default');
   const [campaignId, setCampaignId] = useState('');
   const [purpose, setPurpose] = useState('');
@@ -58,15 +61,19 @@ export default function SingleCallPage() {
   // A chosen campaign or a typed purpose must be filled before calling.
   const purposeReady = purposeMode === 'campaign' ? Boolean(campaignId)
     : purposeMode === 'custom' ? Boolean(purpose.trim()) : true;
+  // Exactly one: a selected lead, or "Call without a lead" ticked.
+  const leadReady = Boolean(prospectId) || leadless;
+  const unlink = () => { setProspectId(''); setLeadless(false); };
 
   const submit = async (event) => {
     event.preventDefault();
-    if (!phone.trim() || !name.trim() || !ready || !purposeReady) return;
+    if (!phone.trim() || !name.trim() || !ready || !purposeReady || !leadReady) return;
     setBusy(true);
     setCallError(null);
     try {
       await initiateCall({ phone_number: phone.trim(), user_name: name.trim(),
         prospect_id: prospectId || undefined,
+        leadless: prospectId ? undefined : true,
         campaign_id: purposeMode === 'campaign' ? campaignId : undefined,
         purpose: purposeMode === 'custom' ? purpose.trim() : undefined });
       toast.success('Call started. It will appear in Call logs.');
@@ -97,13 +104,30 @@ export default function SingleCallPage() {
         <label className="block space-y-1 text-sm font-medium">Prospect
           <select className="w-full rounded-md border bg-background px-3 py-2" value={prospectId} onChange={(e) => {
             const row = prospects.find((item) => String(item.prospect_id || item.id) === e.target.value);
-            setProspectId(e.target.value); setName(row?.full_name || row?.name || ''); setPhone(row?.phone || row?.phone_number || '');
+            setProspectId(e.target.value); setLeadless(false);
+            if (e.target.value) { setName(row?.full_name || row?.name || ''); setPhone(row?.phone || row?.phone_number || ''); }
           }}><option value="">Enter details manually</option>{prospects.map((row) => <option key={row.prospect_id || row.id} value={row.prospect_id || row.id}>{row.full_name || row.name || row.phone}</option>)}</select>
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="space-y-1 text-sm font-medium">Name<Input required value={name} onChange={(e) => { setName(e.target.value); setProspectId(''); }} /></label>
-          <label className="space-y-1 text-sm font-medium">Phone number<Input required type="tel" value={phone} onChange={(e) => { setPhone(e.target.value); setProspectId(''); }} /></label>
+          {/* The name is this call's greeting only: editing it keeps the lead and never changes the lead's record. */}
+          <label className="space-y-1 text-sm font-medium">Name<Input required value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label className="space-y-1 text-sm font-medium">Phone number
+            <Input required type="tel" value={phone} disabled={Boolean(prospectId)} onChange={(e) => setPhone(e.target.value)} />
+          </label>
         </div>
+        {prospectId ? (
+          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+            <span>The phone number is the lead's. The name above is used only to greet them on this call.</span>
+            <Button type="button" variant="outline" size="sm" onClick={unlink}>Unlink lead</Button>
+          </div>
+        ) : (
+          <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            <p>No lead linked: this call won't use or update any lead's history.</p>
+            <label className="flex items-center gap-2 font-medium">
+              <input type="checkbox" checked={leadless} onChange={(e) => setLeadless(e.target.checked)} /> Call without a lead
+            </label>
+          </div>
+        )}
         <fieldset className="space-y-3"><legend className="text-sm font-semibold">Call purpose</legend>
           <label className="flex items-center gap-2 text-sm"><input type="radio" name="purpose" checked={purposeMode === 'default'} onChange={() => setPurposeMode('default')} /> Use the agent's default call reason</label>
           <label className="flex items-center gap-2 text-sm"><input type="radio" name="purpose" checked={purposeMode === 'campaign'} onChange={() => setPurposeMode('campaign')} /> Use an existing campaign's pitch</label>
@@ -113,7 +137,7 @@ export default function SingleCallPage() {
           {purposeMode === 'default' && <p className="text-xs text-muted-foreground">The agent says its default call reason (Agent identity → Default call reason).</p>}
           {purposeMode === 'campaign' && <p className="text-xs text-muted-foreground">The call uses this campaign's pitch and purpose but isn't counted as one of its calls.</p>}
         </fieldset>
-        <div className="flex items-center justify-between gap-4"><Button type="submit" disabled={busy || !ready || !purposeReady}>{busy ? 'Starting call…' : 'Call with Outbound SDR'}</Button><Link className="text-sm underline" to="/call-logs">View call logs</Link></div>
+        <div className="flex items-center justify-between gap-4"><Button type="submit" disabled={busy || !ready || !purposeReady || !leadReady}>{busy ? 'Starting call…' : 'Call with Outbound SDR'}</Button><Link className="text-sm underline" to="/call-logs">View call logs</Link></div>
         {readiness && !readiness.ok && (
           <p role="status" className="text-sm text-muted-foreground">
             {readiness.reason === 'not_published'
