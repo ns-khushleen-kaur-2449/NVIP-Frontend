@@ -26,6 +26,8 @@ export function transcriptTurns(text) {
 const notFound = (failure) => failure?.response?.status === 404
   && failure.response.data?.detail?.code === 'recording_not_found';
 
+const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
+
 const clock = (seconds) => {
   const total = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
@@ -34,13 +36,14 @@ const clock = (seconds) => {
 /**
  * The player for a recording link.  The browser's own audio controls are not used: in a narrow column they crowd,
  * and browser add-ons (playback-speed tools and the like) draw over them, so the time sat on the play button.  The
- * <audio> element stays hidden and these controls drive it: play/pause, the elapsed and total time, and a seek bar.
+ * <audio> element stays hidden and these controls drive it: play/pause, the elapsed and total time, a seek bar and the playback speed.
  */
 function RecordingPlayer({ url, duration, onError, onLoadedData }) {
   const audio = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
   const [length, setLength] = useState(Number.isFinite(duration) ? duration : 0);
+  const [speed, setSpeed] = useState(1);
 
   const learnLength = (event) => {
     if (Number.isFinite(event.currentTarget.duration)) setLength(event.currentTarget.duration);
@@ -54,6 +57,11 @@ function RecordingPlayer({ url, duration, onError, onLoadedData }) {
     } else {
       element.pause();
     }
+  };
+  const nextSpeed = () => {
+    const to = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+    if (audio.current) audio.current.playbackRate = to;
+    setSpeed(to);
   };
   const seek = (event) => {
     const to = Number(event.target.value);
@@ -77,6 +85,10 @@ function RecordingPlayer({ url, duration, onError, onLoadedData }) {
       <input type="range" min={0} max={length || 0} step="any" value={Math.min(current, length || 0)}
         onChange={seek} disabled={!length} aria-label="Seek recording"
         className="h-1.5 min-w-0 flex-1 cursor-pointer accent-[color:var(--ops-accent)] disabled:cursor-default" />
+      <OpsButton size="sm" variant="outline" onClick={nextSpeed} className="ops-num h-8 w-12 shrink-0 px-0"
+        aria-label={`Playback speed ${speed}×, change speed`} title="Playback speed">
+        {speed}×
+      </OpsButton>
     </div>
   );
 }
