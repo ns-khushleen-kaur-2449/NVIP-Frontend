@@ -21,6 +21,15 @@ export const getDemoBookingRecording = (id, attemptNumber) =>
   api.get(`/api/v1/demo-bookings/${id}/calls/${attemptNumber}/recording`);
 // Whether the tenant can still ask for a demo: { can_request, all_demos_used, offered, remaining, message }.
 export const getDemoAllowance = () => api.get('/api/v1/demo-agents/allowance');
+// Book a demo from an agent card (Tenant Admins only, 403 otherwise). The demos offered to the tenant, each with
+// product_agent_key (the card it belongs to), job_roles, already_used, used_status and used_message.
+export const getDemoAgents = () => api.get('/api/v1/demo-agents');
+// The free times of one demo, by day: { timezone, job_roles, days: [{ date, slots: [{ start, end, time_label }] }] }.
+// Asked every time the form opens: never cached, never shared between cards.
+export const getDemoCardSlots = (slug, timezone) =>
+  api.get(`/api/v1/demo-agents/${encodeURIComponent(slug)}/slots`, { params: timezone ? { timezone } : {} });
+// Books at once, with no Receptionist call: 201 booked, 200 the same idempotency_key sent again (also a success).
+export const bookDemoFromCard = (slug, body) => api.post(`/api/v1/demo-agents/${encodeURIComponent(slug)}/book`, body);
 export const getBillingSubscription = () => api.get('/api/v1/billing/subscription');
 export const syncBillingSubscription = () => api.post('/api/v1/billing/sync');
 export const getBillingInvoices = () => api.get('/api/v1/billing/invoices');
