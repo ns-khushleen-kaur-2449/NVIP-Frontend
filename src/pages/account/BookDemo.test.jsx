@@ -52,8 +52,8 @@ const fill = (phone, consent = true) => {
 // The demos and calls sit under tabs, and a demo's details open in its row.
 const openTab = async (name) => fireEvent.click(await screen.findByRole('tab', { name: new RegExp(name) }));
 const callHistory = async () => {
-  await openTab('Receptionist calls');
-  return screen.getByRole('tabpanel', { name: /Receptionist calls/ });
+  await openTab('Your requests');
+  return screen.getByRole('tabpanel', { name: /Your requests/ });
 };
 const openDetails = (row) => fireEvent.click(within(row).getByRole('button', { name: /Details/ }));
 
@@ -263,7 +263,7 @@ describe('Book a Demo page', () => {
   it('opens on the tab that has something to show and moves between tabs with the arrow keys', async () => {
     respond({ requests: [request({ id: 'r-only', status: 'failed' })] });
     renderPage();
-    const history = await screen.findByRole('tab', { name: /Receptionist calls/ });
+    const history = await screen.findByRole('tab', { name: /Your requests/ });
     expect(history).toHaveAttribute('aria-selected', 'true');
     fireEvent.keyDown(history, { key: 'ArrowRight' });
     expect(screen.getByRole('tab', { name: /Upcoming/ })).toHaveAttribute('aria-selected', 'true');
@@ -284,8 +284,8 @@ describe('Book a Demo page', () => {
       await waitFor(() => expect(screen.queryByRole('region', { name: 'Your demo request' })).not.toBeInTheDocument());
       expect(screen.getByTestId(`booking-${booking().id}`)).toBeInTheDocument();
       expect(screen.getByTestId('next-demo')).toHaveTextContent('Your next demo');
-      fireEvent.click(screen.getByRole('tab', { name: /Receptionist calls/ }));
-      expect(within(screen.getByRole('tabpanel', { name: /Receptionist calls/ })).getByText('Booked')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('tab', { name: /Your requests/ }));
+      expect(within(screen.getByRole('tabpanel', { name: /Your requests/ })).getByText('Booked')).toBeInTheDocument();
       const calls = api.getDemoRequests.mock.calls.length;
       await act(async () => { jest.advanceTimersByTime(POLL_MS * 3); });
       expect(api.getDemoRequests.mock.calls.length).toBe(calls); // settled: no more polling
@@ -324,7 +324,7 @@ describe('Book a Demo page', () => {
     const card = await screen.findByRole('region', { name: 'Your demo request' });
     const said = `The call couldn't be connected (phone line problem). We'll try again at ${formatClock(retryAt)}.`;
     expect(within(card).getByText(said)).toBeInTheDocument();
-    expect(within(screen.getByRole('tabpanel', { name: /Receptionist calls/ })).getByText(said)).toBeInTheDocument();
+    expect(within(screen.getByRole('tabpanel', { name: /Your requests/ })).getByText(said)).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Cancel request' })).toBeInTheDocument(); // queued again: cancellable
   });
 
@@ -655,6 +655,20 @@ describe('agents chosen on a Receptionist call', () => {
     const row = within(await callHistory()).getByTestId(`request-${request().id}`);
     expect(within(row).getByText('Agents chosen')).toBeInTheDocument();
     expect(within(row).getByTestId('agents-chosen')).toHaveTextContent('Outbound SDR and HireSmartz');
+  });
+
+  it('labels a demo booked from an agent card, with no call result or transcript', async () => {
+    respond({ requests: [request({ status: 'booked', source: 'agent_card', status_reason: 'booked_from_agent_card',
+      next_attempt_at: null, receptionist_call: null, booked_demo_agents: [agent('hiring', 'HireSmartz')] })] });
+    renderPage();
+    const row = within(await callHistory()).getByTestId(`request-${request().id}`);
+    expect(within(row).getByText('Agent card')).toBeInTheDocument();
+    expect(within(row).getByTestId('request-source')).toHaveTextContent('no receptionist call');
+    expect(within(row).getByTestId('agents-chosen')).toHaveTextContent('HireSmartz');
+    expect(within(row).queryByText('Receptionist call')).not.toBeInTheDocument();
+    expect(within(row).queryByText('Duration')).not.toBeInTheDocument();
+    expect(within(row).queryByText('booked_from_agent_card')).not.toBeInTheDocument();
+    expect(api.getDemoRequestTranscript).not.toHaveBeenCalled();
   });
 
   it('says none is chosen while the list is empty', async () => {

@@ -82,6 +82,7 @@ export const REASONS = {
   no_call_consent: 'Call consent is missing.',
   dispatch_window_missed: 'The demo call could not be started on time.',
   no_published_demo_assistant: 'The demo agent is not available right now.',
+  booked_from_agent_card: 'Booked from the agent card, without a receptionist call.',
 };
 
 export const reasonText = (code) => (code ? REASONS[code] || code : null);

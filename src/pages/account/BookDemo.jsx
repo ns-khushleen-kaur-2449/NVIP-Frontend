@@ -357,20 +357,28 @@ function OpenRequest({ request, onCancel }) {
   );
 }
 
-/** One receptionist call request, as a compact row; its transcript opens below it. */
+/** A request booked straight from an agent card (`source: agent_card`): it had no Receptionist call. */
+export const fromAgentCard = (row) => row?.source === 'agent_card';
+
+/**
+ * One request, as a compact row: a Receptionist call (its result and transcript open below it), or a demo booked
+ * from an agent card (labelled so, with no call result or transcript: there was no call).
+ */
 function RequestItem({ row }) {
-  const reason = requestReason(row);
+  const card = fromAgentCard(row);
+  const reason = card ? null : requestReason(row);
   // One Receptionist call may book several demos: every agent it booked, the first booked first.
-  const chosen = row.booked_demo_agents || [];
+  const chosen = row.booked_demo_agents?.length ? row.booked_demo_agents : card && row.demo_agent ? [row.demo_agent] : [];
   return (
-    <li className="ops-card p-3 sm:px-4" data-testid={`request-${row.id}`}>
+    <li className="ops-card p-3 sm:px-4" data-testid={`request-${row.id}`} data-source={row.source || undefined}>
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-6">
         <div className="min-w-0 lg:w-60 lg:shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-sm font-semibold">{shortId(row.id)}</span>
             <Status value={row.status} map={requestStatus} />
+            {card && <StatusBadge label="Agent card" tone="accent" />}
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">Requested {formatWhen(row.created_at)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{card ? 'Booked' : 'Requested'} {formatWhen(row.created_at)}</p>
         </div>
         <dl className="grid flex-1 grid-cols-2 gap-3 text-sm sm:grid-cols-4">
           <div className="min-w-0">
@@ -385,22 +393,29 @@ function RequestItem({ row }) {
                 : <span className="text-muted-foreground">Not chosen yet</span>}
             </dd>
           </div>
-          <div className="min-w-0">
-            <dt className={EYEBROW}>Receptionist call</dt>
-            <dd className="mt-1"><CallBadge call={row.receptionist_call} empty="Not called yet" /></dd>
-          </div>
-          <div className="min-w-0">
-            <dt className={EYEBROW}>Duration</dt>
-            <dd className="mt-1">
-              {row.call_duration_seconds !== null && row.call_duration_seconds !== undefined
-                ? <span>{formatDuration(row.call_duration_seconds)}</span>
-                : <span className="text-muted-foreground">—</span>}
-            </dd>
-          </div>
+          {card ? (
+            <div className="min-w-0 sm:col-span-2">
+              <dt className={EYEBROW}>Booked from</dt>
+              <dd className="mt-1" data-testid="request-source">Agents page <span className="text-muted-foreground">· no receptionist call</span></dd>
+            </div>
+          ) : <>
+            <div className="min-w-0">
+              <dt className={EYEBROW}>Receptionist call</dt>
+              <dd className="mt-1"><CallBadge call={row.receptionist_call} empty="Not called yet" /></dd>
+            </div>
+            <div className="min-w-0">
+              <dt className={EYEBROW}>Duration</dt>
+              <dd className="mt-1">
+                {row.call_duration_seconds !== null && row.call_duration_seconds !== undefined
+                  ? <span>{formatDuration(row.call_duration_seconds)}</span>
+                  : <span className="text-muted-foreground">—</span>}
+              </dd>
+            </div>
+          </>}
         </dl>
       </div>
       {reason && <p className="mt-2 text-xs text-muted-foreground">{reason}</p>}
-      {transcriptAvailable(row.receptionist_call) && (
+      {!card && transcriptAvailable(row.receptionist_call) && (
         <div className="mt-3 border-t border-border pt-3">
           <DemoTranscript load={() => getDemoRequestTranscript(row.id)} />
         </div>
@@ -742,7 +757,7 @@ export default function BookDemo() {
   const tabs = [
     { id: 'upcoming', label: 'Upcoming demos', count: activeBookings.length },
     { id: 'past', label: 'Past demos', count: pastBookings.length },
-    { id: 'history', label: 'Receptionist calls', count: totals.requests },
+    { id: 'history', label: 'Your requests', count: totals.requests },
   ];
   const moreDemos = bookings && bookings.length < totals.bookings && (
     <OpsButton size="sm" busy={more === 'bookings'} onClick={() => showMore('bookings')}>Show more demos</OpsButton>
@@ -795,7 +810,7 @@ export default function BookDemo() {
             <p className="text-sm text-muted-foreground">Demos you have booked. The AI agent you chose calls you at the booked time.</p>
             {activeBookings.length === 0
               ? <EmptyState title="No demos booked yet."
-                  body="When you book a demo on the call with our AI receptionist, it appears here." />
+                  body="When you book a demo with our AI receptionist, or from an agent card on the Agents page, it appears here." />
               : <ul className="space-y-3">
                   {activeBookings.map((row) => <BookingItem key={row.id} row={row} onCancel={cancelBookingOf} />)}
                 </ul>}
@@ -819,7 +834,7 @@ export default function BookDemo() {
           <TabPanel id="history" current={currentTab}>
             <p className="text-sm text-muted-foreground">
               Each time you click Request a call, our AI receptionist calls you to help you choose and book a demo. Every
-              call is listed here with what came of it.
+              call is listed here with what came of it, with the demos you booked straight from an agent card.
             </p>
             {requests.length === 0
               ? <EmptyState title="No demo requests yet." body="Request a call above and it appears here." />
